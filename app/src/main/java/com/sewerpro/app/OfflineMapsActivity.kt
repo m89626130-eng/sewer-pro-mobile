@@ -120,14 +120,14 @@ class OfflineMapsActivity : Activity() {
     private fun observePack(pack: MTOfflinePack) {
         progressJob?.cancel()
         stateJob?.cancel()
-        progressJob = lifecycleScope.launch {
+        progressJob = activityScope.launch {
             pack.progressFlow.collect { p ->
                 val pct = (p.percentage * 100.0).toInt().coerceIn(0, 100)
                 progress.progress = pct
                 status.text = "التنزيل: $pct% — ${p.downloadedResources} من ${p.totalResources} ملف"
             }
         }
-        stateJob = lifecycleScope.launch {
+        stateJob = activityScope.launch {
             pack.stateFlow.collect { s ->
                 when (s) {
                     MTOfflinePackState.COMPLETED -> {
@@ -153,7 +153,7 @@ class OfflineMapsActivity : Activity() {
     }
 
     private fun refreshPacks() {
-        lifecycleScope.launch {
+        activityScope.launch {
             try {
                 val packs = MTOfflineManager.getPacks(applicationContext)
                 packList.removeAllViews()
@@ -185,7 +185,7 @@ class OfflineMapsActivity : Activity() {
                         text = "استكمال"
                         isEnabled = pack.state == MTOfflinePackState.PAUSED || pack.state == MTOfflinePackState.FAILED
                         setOnClickListener {
-                            lifecycleScope.launch {
+                            activityScope.launch {
                                 try {
                                     activePack = pack
                                     observePack(pack)
@@ -198,7 +198,7 @@ class OfflineMapsActivity : Activity() {
                     val remove = Button(this@OfflineMapsActivity).apply {
                         text = "حذف"
                         setOnClickListener {
-                            lifecycleScope.launch {
+                            activityScope.launch {
                                 try {
                                     MTOfflineManager.removePack(applicationContext, pack)
                                     if (activePack?.id == pack.id) {
@@ -228,7 +228,7 @@ class OfflineMapsActivity : Activity() {
     }
 
     private fun openPack(pack: MTOfflinePack) {
-        lifecycleScope.launch {
+        activityScope.launch {
             try {
                 controller.loadOfflinePack(pack, limitToRegion = true)
                 activePack = pack
