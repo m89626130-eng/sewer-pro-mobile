@@ -534,6 +534,7 @@ table td,table th{border-color:#4a4a4a!important}
  <button data-page="roads">أعمال الطرق</button>
  <button data-page="quantities">حساب الكميات</button>
  <button class="utm-nav-btn" data-page="utm" type="button">📍 UTM الإحداثيات</button>
+ <button data-page="map" type="button">🗺️ MAP الخرائط</button>
 </nav>
 <nav class="nav no-print secondary-nav" id="sewerNav">
  <span class="nav-caption">شبكات الصرف الصحي:</span>
@@ -748,6 +749,23 @@ table td,table th{border-color:#4a4a4a!important}
  </div></article>
 </section>
 <div class="footer">ARKAN SURVEY · Survey & Infrastructure Works</div>
+
+<section class="page" id="map">
+ <div class="page-head"><div><h2>MAP — الخرائط</h2><p>خريطة مباشرة، تحديد الموقع الحالي، وإحداثيات UTM Zone 38N.</p></div><span class="tag">MAP · GPS · UTM</span></div>
+ <article class="card full"><div class="card-head"><h3>الخريطة المباشرة</h3><span class="tag" id="mapStatus">بانتظار تحديد الموقع</span></div><div class="card-body">
+  <div class="inline" style="margin-bottom:10px"><button class="btn btn-primary" type="button" id="mapLocateBtn">📍 تحديد موقعي الحالي</button><button class="btn btn-ghost" type="button" id="mapDefaultBtn">العودة إلى خريطة العراق</button></div>
+  <div style="width:100%;height:min(62vh,560px);min-height:340px;border:1px solid #59636f;border-radius:12px;overflow:hidden;background:#20252d"><iframe id="arkanMapIframe" title="ARKAN online map" style="width:100%;height:100%;border:0" loading="lazy" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?bbox=45.8%2C30.7%2C47.2%2C32.2&layer=mapnik"></iframe></div>
+  <p class="help">الخريطة الأساسية تعرض الشوارع عبر الإنترنت، وتحتاج اتصالاً بالإنترنت لتحميلها.</p>
+ </div></article>
+ <div class="grid" style="margin-top:14px">
+  <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
+   <div class="roads-field"><label>Latitude — خط العرض</label><input id="mapLat" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>Longitude — خط الطول</label><input id="mapLon" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>UTM Zone</label><input id="mapZone" type="number" min="1" max="60" value="38"></div>
+   <div class="roads-output"><span>Easting — E (m)</span><strong id="mapE">—</strong></div><div class="roads-output"><span>Northing — N (m)</span><strong id="mapN">—</strong></div><button class="btn btn-primary" type="button" id="mapSavePointBtn">حفظ نقطة الموقع على هذا الجهاز</button><div class="status" id="mapPointStatus">لم يتم تحديد موقع بعد.</div>
+  </div></article>
+  <article class="card"><div class="card-head"><h3>النقاط المحفوظة</h3><span class="tag" id="mapPointCount">0 نقطة</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>النقطة</th><th>Latitude</th><th>Longitude</th><th>إجراء</th></tr></thead><tbody id="mapSavedPoints"><tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr></tbody></table></div><p class="help">تحفظ النقاط محلياً على الهاتف ضمن بيانات التطبيق.</p></div></article>
+ </div>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>الخرائط دون إنترنت</h3><span class="tag">Offline Maps</span></div><div class="card-body"><p class="help">تنزيل المناطق دون إنترنت يحتاج ربط مزوّد خرائط يدعم التنزيل المسبق ومفتاح خدمة مرخّص. لم يتم تفعيل تنزيل المناطق في هذه النسخة، ولن نستخدم خوادم تمنع التنزيل الجماعي أو نخزن خرائط دون ترخيص.</p><div class="status warn">حالة الخرائط دون إنترنت: بانتظار إعداد مزوّد الخرائط.</div></div></article>
+</section>
 </main>
 <script src="xlsx.full.min.js"></script>
 <script>
@@ -946,6 +964,9 @@ function saveTextFile(filename,mime,content){
 }
 function printDocument(){if(window.SewerNative && typeof window.SewerNative.printPage==='function'){window.SewerNative.printPage();}else{window.print();}}
 window.printDocument=printDocument;
+
+// ARKAN MAP: online map, GPS and WGS84 / UTM conversion.
+(function(){const el=id=>document.getElementById(id);let current=null;function status(m,w){['mapStatus','mapPointStatus'].forEach(id=>{const n=el(id);if(n){n.textContent=m;if(id==='mapPointStatus')n.className=w?'status warn':'status';}});}function utm(lat,lon,z){const a=6378137,e=0.00669437999014,k=.9996,ep=e/(1-e),p=lat*Math.PI/180,l=lon*Math.PI/180,o=((z-1)*6-180+3)*Math.PI/180,N=a/Math.sqrt(1-e*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(l-o),M=a*((1-e/4-3*e*e/64-5*e**3/256)*p-(3*e/8+3*e*e/32+45*e**3/1024)*Math.sin(2*p)+(15*e*e/256+45*e**3/1024)*Math.sin(4*p)-(35*e**3/3072)*Math.sin(6*p));let E=k*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000,Q=k*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720));if(lat<0)Q+=1e7;return{E,Q};}function show(lat,lon){current={lat,lon};el('mapLat').value=lat.toFixed(7);el('mapLon').value=lon.toFixed(7);const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);el('mapE').textContent=v.E.toFixed(3);el('mapN').textContent=v.Q.toFixed(3);const d=.015;el('arkanMapIframe').src='https://www.openstreetmap.org/export/embed.html?bbox='+(lon-d)+','+(lat-d)+','+(lon+d)+','+(lat+d)+'&layer=mapnik&marker='+lat+','+lon;status('تم تحديد الموقع بنجاح',false);}el('mapLocateBtn')?.addEventListener('click',()=>{if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}status('جارٍ تحديد الموقع…',false);navigator.geolocation.getCurrentPosition(p=>show(p.coords.latitude,p.coords.longitude),e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});});el('mapDefaultBtn')?.addEventListener('click',()=>{el('arkanMapIframe').src='https://www.openstreetmap.org/export/embed.html?bbox=45.8%2C30.7%2C47.2%2C32.2&layer=mapnik';status('خريطة عامة للعراق',false);});el('mapZone')?.addEventListener('change',()=>{if(current)show(current.lat,current.lon);});function render(){const a=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');el('mapPointCount').textContent=a.length+' نقطة';el('mapSavedPoints').innerHTML=a.length?a.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+p.lat.toFixed(6)+'</td><td>'+p.lon.toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';}el('mapSavePointBtn')?.addEventListener('click',()=>{if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}const a=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');a.push(current);localStorage.setItem('arkan_map_points',JSON.stringify(a));render();status('تم حفظ النقطة على الهاتف',false);});el('mapSavedPoints')?.addEventListener('click',e=>{const b=e.target.closest('[data-map-point]');if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)show(p.lat,p.lon);}});render();})();
 window.SewerAppBack=function(){const active=document.querySelector('.page.active');if(!active||active.id==='home')return false;if(sewerPages.includes(active.id)){showPage('infrastructure');return true;}showPage('home');return true;};
 $('saveBtn').addEventListener('click',()=>saveTextFile('SEWER_PRO_Project.json','application/json',JSON.stringify(saveData(),null,2)));
 $('loadBtn').addEventListener('click',()=>$('fileInput').click());
