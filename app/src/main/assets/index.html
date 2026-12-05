@@ -1358,6 +1358,72 @@ html body section#roads.page .road-swatch {
 }
 </style>
 
+
+<style id="arkan-layer-heights-charcoal-final">
+/* Remove the old cyan/blue palette from the layer-heights page entirely. */
+html body section#layerHeights .layer-heights-entry-card,
+html body section#layerHeights .layer-heights-entry-card>.card-head,
+html body section#layerHeights .layer-heights-entry-card>.card-body,
+html body section#layerHeights .layer-heights-card,
+html body section#layerHeights .layer-height-row,
+html body section#layerHeights .layer-readings,
+html body section#layerHeights .layer-readings h3 {
+  background:#252b33!important;
+  background-color:#252b33!important;
+  color:#f5f6f8!important;
+  border-color:#59636f!important;
+  box-shadow:none!important;
+}
+html body section#layerHeights .layer-heights-entry-card {
+  border:1px solid #59636f!important;
+}
+html body section#layerHeights .layer-heights-entry-card h3,
+html body section#layerHeights .layer-heights-entry-card label,
+html body section#layerHeights .layer-heights-entry-card .help,
+html body section#layerHeights .layer-readings th,
+html body section#layerHeights .layer-readings td {
+  color:#f5f6f8!important;
+}
+html body section#layerHeights .layer-height-row input,
+html body section#layerHeights input {
+  background:#171b21!important;
+  background-color:#171b21!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  border:1px solid #697584!important;
+}
+html body section#layerHeights .layer-readings {
+  border:1px solid #59636f!important;
+  border-radius:10px!important;
+  overflow:hidden!important;
+}
+html body section#layerHeights .layer-readings table,
+html body section#layerHeights .layer-readings thead,
+html body section#layerHeights .layer-readings tbody,
+html body section#layerHeights .layer-readings tr,
+html body section#layerHeights .layer-readings th,
+html body section#layerHeights .layer-readings td {
+  background:#252b33!important;
+  background-color:#252b33!important;
+  color:#f5f6f8!important;
+  border-color:#59636f!important;
+}
+html body section#layerHeights .layer-readings th {
+  background:#303842!important;
+  background-color:#303842!important;
+  color:#fff!important;
+}
+html body section#layerHeights #layerPipeReading,
+html body section#layerHeights #layerBaseReading,
+html body section#layerHeights #layerSpaceReading,
+html body section#layerHeights #layerGilmoodReading,
+html body section#layerHeights #layerExcavationReading {
+  color:#ff4055!important;
+  -webkit-text-fill-color:#ff4055!important;
+  font-weight:700!important;
+}
+</style>
+
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
