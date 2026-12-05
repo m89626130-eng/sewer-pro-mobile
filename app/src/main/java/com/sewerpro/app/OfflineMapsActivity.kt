@@ -1,10 +1,13 @@
 package com.sewerpro.app
 
-import androidx.activity.ComponentActivity
+import android.app.Activity
 import android.os.Bundle
 import android.view.View
 import android.widget.*
-import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import com.maptiler.maptilersdk.MTConfig
 import com.maptiler.maptilersdk.map.MTMapOptions
 import com.maptiler.maptilersdk.map.MTMapViewClassic
@@ -16,7 +19,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
 
-class OfflineMapsActivity : ComponentActivity() {
+class OfflineMapsActivity : Activity() {
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var mapView: MTMapViewClassic
     private lateinit var controller: MTMapViewController
     private lateinit var status: TextView
@@ -98,9 +102,9 @@ class OfflineMapsActivity : ComponentActivity() {
         progress.visibility = View.VISIBLE
         progress.progress = 0
         status.text = "جارٍ تجهيز منطقة التنزيل..."
-        lifecycleScope.launch {
+        activityScope.launch {
             try {
-                val pack = MTOfflineManager.createPack(this@OfflineMapsActivity, definition, metadata)
+                val pack = MTOfflineManager.createPack(applicationContext, definition, metadata)
                 activePack = pack
                 observePack(pack)
                 status.text = "بدأ تنزيل: $name"
@@ -151,7 +155,7 @@ class OfflineMapsActivity : ComponentActivity() {
     private fun refreshPacks() {
         lifecycleScope.launch {
             try {
-                val packs = MTOfflineManager.getPacks(this@OfflineMapsActivity)
+                val packs = MTOfflineManager.getPacks(applicationContext)
                 packList.removeAllViews()
                 if (packs.isEmpty()) {
                     packList.addView(TextView(this@OfflineMapsActivity).apply { text = "لا توجد مناطق محفوظة بعد." })
@@ -166,7 +170,7 @@ class OfflineMapsActivity : ComponentActivity() {
                         setBackgroundColor(0xFFF1F6FB.toInt())
                     }
                     val label = TextView(this@OfflineMapsActivity).apply {
-                        text = "$name — ${pack.state.name} — ${android.text.format.Formatter.formatFileSize(this@OfflineMapsActivity, pack.metadata.size)}"
+                        text = "$name — ${pack.state.name} — ${android.text.format.Formatter.formatFileSize(applicationContext, pack.metadata.size)}"
                         textSize = 13f
                         setTextColor(0xFF123C66.toInt())
                     }
@@ -196,7 +200,7 @@ class OfflineMapsActivity : ComponentActivity() {
                         setOnClickListener {
                             lifecycleScope.launch {
                                 try {
-                                    MTOfflineManager.removePack(this@OfflineMapsActivity, pack)
+                                    MTOfflineManager.removePack(applicationContext, pack)
                                     if (activePack?.id == pack.id) {
                                         activePack = null
                                         progressJob?.cancel()
