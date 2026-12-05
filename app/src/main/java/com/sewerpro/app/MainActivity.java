@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private static final int REQUEST_MIC_PERMISSION = 703;
     private static final int REQUEST_NATIVE_SPEECH_PERMISSION = 704;
     private static final int REQUEST_NATIVE_SPEECH = 705;
+    private static final int REQUEST_MAP_LOCATION = 706;
+    private android.webkit.GeolocationPermissions.Callback pendingGeoCallback;
+    private String pendingGeoOrigin;
     private String pendingSpeechLanguage = "ar-IQ";
     private PermissionRequest pendingWebPermissionRequest;
     private WebView webView;
@@ -54,6 +57,7 @@ public class MainActivity extends Activity {
         webView.setBackgroundColor(0xFFEEF3F8);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setGeolocationEnabled(true);
         webView.getSettings().setAllowFileAccess(true);
         webView.getSettings().setAllowContentAccess(true);
         webView.getSettings().setBuiltInZoomControls(false);
@@ -67,7 +71,7 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("file".equals(uri.getScheme()) || "about".equals(uri.getScheme())) return false;
-                return true;
+                return !"https".equals(uri.getScheme());
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -85,6 +89,17 @@ public class MainActivity extends Activity {
                         if (pendingWebPermissionRequest != null) pendingWebPermissionRequest.deny();
                         pendingWebPermissionRequest = request;
                         requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQUEST_MIC_PERMISSION);
+                    }
+                });
+            }
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                runOnUiThread(() -> {
+                    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        callback.invoke(origin, true, false);
+                    } else {
+                        pendingGeoOrigin = origin;
+                        pendingGeoCallback = callback;
+                        requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, REQUEST_MAP_LOCATION);
                     }
                 });
             }
@@ -169,6 +184,16 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_MAP_LOCATION) {
+            boolean granted = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            if (pendingGeoCallback != null) {
+                pendingGeoCallback.invoke(pendingGeoOrigin, granted, false);
+                pendingGeoCallback = null;
+                pendingGeoOrigin = null;
+            }
+            if (!granted) Toast.makeText(this, "اسمح للتطبيق بالوصول إلى الموقع لتفعيل GPS", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (requestCode == REQUEST_NATIVE_SPEECH_PERMISSION) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) launchNativeSpeechRecognition();
             else Toast.makeText(this, "اسمح للتطبيق باستخدام المايكروفون أولاً", Toast.LENGTH_LONG).show();
