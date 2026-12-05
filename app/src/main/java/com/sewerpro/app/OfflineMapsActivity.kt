@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
+import java.net.URL
 
 class OfflineMapsActivity : Activity() {
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -32,8 +33,8 @@ class OfflineMapsActivity : Activity() {
     private var stateJob: Job? = null
 
     private val apiKey = "3DxWNIjohUXgNMwYM28B"
-    private val styles = listOf("شوارع", "أقمار صناعية", "تضاريس", "خارجي")
-    private val styleValues = listOf(MTMapReferenceStyle.STREETS, MTMapReferenceStyle.SATELLITE, MTMapReferenceStyle.TOPO, MTMapReferenceStyle.OUTDOOR)
+    private val styles = listOf("شوارع", "فضائية", "هجينة", "تضاريس")
+    private val styleValues = listOf(MTMapReferenceStyle.STREETS, MTMapReferenceStyle.SATELLITE, MTMapReferenceStyle.CUSTOM(URL("https://api.maptiler.com/maps/hybrid/style.json?key=$apiKey")), MTMapReferenceStyle.TOPO)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,14 +63,15 @@ class OfflineMapsActivity : Activity() {
         findViewById<EditText>(R.id.offMaxLat).setText("31.15")
         findViewById<EditText>(R.id.offName).setText("منطقة العمل")
 
-        download.setOnClickListener { startDownload() }
+        download.setOnClickListener { startDownload(false) }
+        findViewById<Button>(R.id.offDownloadAll).setOnClickListener { startDownload(true) }
         refreshPacks()
     }
 
     private fun number(id: Int): Double? =
         findViewById<EditText>(id).text.toString().trim().replace(',', '.').toDoubleOrNull()
 
-    private fun startDownload() {
+    private fun startDownload(allStyles: Boolean) {
         val minLon = number(R.id.offMinLon)
         val minLat = number(R.id.offMinLat)
         val maxLon = number(R.id.offMaxLon)
@@ -88,31 +90,28 @@ class OfflineMapsActivity : Activity() {
             return
         }
         val bounds = MTBoundingBox(minLon, minLat, maxLon, maxLat)
-        val definition = MTOfflineRegionDefinition(
-            bbox = bounds, minZoom = 5, maxZoom = maxZoom,
-            referenceStyle = styleValues[styleIndex], maxTileCount = 150000
-        )
-        val metadata = JSONObject()
-            .put("name", name)
-            .put("minLon", minLon).put("minLat", minLat)
-            .put("maxLon", maxLon).put("maxLat", maxLat)
-            .toString().toByteArray(Charsets.UTF_8)
-
+        val targets = if (allStyles) styleValues.indices.toList() else listOf(styleIndex)
         download.isEnabled = false
+        findViewById<Button>(R.id.offDownloadAll).isEnabled = false
         progress.visibility = View.VISIBLE
         progress.progress = 0
-        status.text = "جارٍ تجهيز منطقة التنزيل..."
+        status.text = if (allStyles) "جارٍ تجهيز تنزيل الخرائط الأربع..." else "جارٍ تجهيز منطقة التنزيل..."
         activityScope.launch {
             try {
-                val pack = MTOfflineManager.createPack(applicationContext, definition, metadata)
-                activePack = pack
-                observePack(pack)
-                status.text = "بدأ تنزيل: $name"
-                pack.download(useBackground = true)
+                targets.forEach { index ->
+                    val definition = MTOfflineRegionDefinition(bbox = bounds, minZoom = 5, maxZoom = maxZoom, referenceStyle = styleValues[index], maxTileCount = 150000)
+                    val packMetadata = JSONObject().put("name", "$name - ${styles[index]}").put("style", styles[index]).put("minLon", minLon).put("minLat", minLat).put("maxLon", maxLon).put("maxLat", maxLat).toString().toByteArray(Charsets.UTF_8)
+                    val pack = MTOfflineManager.createPack(applicationContext, definition, packMetadata)
+                    activePack = pack
+                    observePack(pack)
+                    pack.download(useBackground = true)
+                }
+                status.text = if (allStyles) "بدأ تنزيل الخرائط الأربع للمنطقة نفسها. تابع قائمة المناطق المحفوظة." else "بدأ تنزيل: $name"
                 refreshPacks()
             } catch (e: Exception) {
                 status.text = "فشل بدء التنزيل: ${e.localizedMessage ?: e.javaClass.simpleName}"
                 download.isEnabled = true
+                findViewById<Button>(R.id.offDownloadAll).isEnabled = true
             }
         }
     }
