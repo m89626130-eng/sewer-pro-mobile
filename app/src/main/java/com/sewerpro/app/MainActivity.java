@@ -151,7 +151,17 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void openOfflineMaps() {\n            runOnUiThread(() -> {\n                try { startActivity(new Intent(MainActivity.this, OfflineMapsActivity.class)); }\n                catch (Exception e) { Toast.makeText(MainActivity.this, "تعذر فتح شاشة الخرائط دون إنترنت", Toast.LENGTH_LONG).show(); }\n            });\n        }\n\n        @JavascriptInterface public void printPage() {
+        @JavascriptInterface public void openOfflineMaps() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(MainActivity.this, OfflineMapsActivity.class));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح شاشة الخرائط دون إنترنت", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void printPage() {
             runOnUiThread(() -> {
                 try {
                     PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
