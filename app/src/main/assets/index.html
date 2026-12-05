@@ -766,7 +766,7 @@ table td,table th{border-color:#4a4a4a!important}
    <button type="button" data-map-style="STREETS" class="active">🗺️ شوارع</button>
    <button type="button" data-map-style="SATELLITE">🛰️ أقمار صناعية</button>
    <button type="button" data-map-style="HYBRID">🌐 هجين</button>
-   <button type="button" data-map-style="OUTDOOR">⛰️ تضاريس</button>
+   <button type="button" data-map-style="TOPO">⛰️ تضاريس</button>
   </div>
   <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
   <p class="help">اختر نوع الخريطة من الأزرار أعلاه. الخرائط المباشرة تحتاج اتصالاً بالإنترنت.</p>
@@ -960,7 +960,7 @@ function showPage(page){
  document.querySelectorAll('#mainNav button').forEach(b=>b.classList.toggle('active',b.dataset.page===pageToShow || (b.dataset.page==='infrastructure' && !!sewerTarget)));
  document.querySelectorAll('#sewerNav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(sewerTarget||'dashboard')));
  $('sewerNav').classList.toggle('visible',!!sewerTarget);
- if(sewerTarget && sewerTarget!=='dashboard'){
+ if(pageToShow==='map' && window.arkanMapResize){requestAnimationFrame(()=>window.arkanMapResize());}\n if(sewerTarget && sewerTarget!=='dashboard'){
   const section=document.getElementById('sewer-section-'+sewerTarget);
   if(section)requestAnimationFrame(()=>section.scrollIntoView({behavior:'smooth',block:'start'}));
  }
@@ -1465,7 +1465,7 @@ maptilersdk.config.apiKey = "3DxWNIjohUXgNMwYM28B";
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, savedMarkers=[];
- const styles={STREETS:maptilersdk.MapStyle.STREETS,SATELLITE:maptilersdk.MapStyle.SATELLITE,HYBRID:maptilersdk.MapStyle.HYBRID,OUTDOOR:maptilersdk.MapStyle.OUTDOOR};
+ const styles={STREETS:maptilersdk.MapStyle.STREETS,SATELLITE:maptilersdk.MapStyle.SATELLITE,HYBRID:maptilersdk.MapStyle.HYBRID,TOPO:maptilersdk.MapStyle.TOPO};
  function status(message,warning=false){
   const a=el('mapStatus'),b=el('mapPointStatus');
   if(a)a.textContent=message;
@@ -1497,10 +1497,10 @@ maptilersdk.config.apiKey = "3DxWNIjohUXgNMwYM28B";
   if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
  }
  map=new maptilersdk.Map({container:'arkanMap',style:styles.STREETS,center:[46.2,31.0],zoom:6,navigationControl:true,geolocateControl:false,terrain:false});
- map.on('load',()=>{renderSaved();status('الخريطة جاهزة — اختر نوع العرض');});
+ map.on('load',()=>{renderSaved();status('الخريطة جاهزة — اختر نوع العرض');});\n window.arkanMapResize=()=>{if(map)map.resize();};
  document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
   const name=btn.dataset.mapStyle;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
-  map.setStyle(styles[name]);if(name==='OUTDOOR')map.setTerrain(true);else map.setTerrain(false);
+  map.setStyle(styles[name]);
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
   map.once('style.load',renderSaved);
  }));
