@@ -1,6 +1,6 @@
 package com.sewerpro.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.os.Bundle
 import android.view.View
 import android.widget.*
@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
 
-class OfflineMapsActivity : Activity() {
+class OfflineMapsActivity : ComponentActivity() {
     private lateinit var mapView: MTMapViewClassic
     private lateinit var controller: MTMapViewController
     private lateinit var status: TextView
