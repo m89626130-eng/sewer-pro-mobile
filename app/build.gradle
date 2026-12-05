@@ -24,4 +24,5 @@ android {
 dependencies {
     implementation 'com.maptiler:maptiler-sdk-kotlin:2.0.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'androidx.activity:activity-ktx:1.9.3'
 }
