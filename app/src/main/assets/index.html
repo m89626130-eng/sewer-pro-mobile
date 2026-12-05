@@ -960,7 +960,8 @@ function showPage(page){
  document.querySelectorAll('#mainNav button').forEach(b=>b.classList.toggle('active',b.dataset.page===pageToShow || (b.dataset.page==='infrastructure' && !!sewerTarget)));
  document.querySelectorAll('#sewerNav button').forEach(b=>b.classList.toggle('active',b.dataset.page===(sewerTarget||'dashboard')));
  $('sewerNav').classList.toggle('visible',!!sewerTarget);
- if(pageToShow==='map' && window.arkanMapResize){requestAnimationFrame(()=>window.arkanMapResize());}\n if(sewerTarget && sewerTarget!=='dashboard'){
+ if(pageToShow==='map' && window.arkanMapResize){requestAnimationFrame(()=>window.arkanMapResize());}
+ if(sewerTarget && sewerTarget!=='dashboard'){
   const section=document.getElementById('sewer-section-'+sewerTarget);
   if(section)requestAnimationFrame(()=>section.scrollIntoView({behavior:'smooth',block:'start'}));
  }
@@ -1518,7 +1519,7 @@ maptilersdk.config.apiKey = "3DxWNIjohUXgNMwYM28B";
  el('mapSavedPoints')?.addEventListener('click',e=>{const b=e.target.closest('[data-map-point]');if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)showOnMap(p.lat,p.lon);}});
  renderSaved();
 })();
-</script>
+<\/script>
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
