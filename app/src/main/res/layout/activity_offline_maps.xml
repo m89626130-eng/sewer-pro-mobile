@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#EEF3F8">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:padding="10dp"
+        android:background="#082B55">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="خرائط ARKAN دون إنترنت" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
+        <Button android:id="@+id/offlineBack" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="رجوع"/>
+    </LinearLayout>
+    <com.maptiler.maptilersdk.map.MTMapViewClassic
+        android:id="@+id/offlineMapView" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1"/>
+    <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fillViewport="true" android:background="#FFFFFF">
+      <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="12dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:text="حدد حدود المنطقة المراد حفظها (خط الطول والعرض)" android:textColor="#082B55"
+          android:textStyle="bold" android:textSize="14sp"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <EditText android:id="@+id/offMinLon" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="أدنى Longitude" android:inputType="numberDecimal|numberSigned"/>
+          <EditText android:id="@+id/offMinLat" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="أدنى Latitude" android:inputType="numberDecimal|numberSigned"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <EditText android:id="@+id/offMaxLon" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="أعلى Longitude" android:inputType="numberDecimal|numberSigned"/>
+          <EditText android:id="@+id/offMaxLat" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="أعلى Latitude" android:inputType="numberDecimal|numberSigned"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <EditText android:id="@+id/offName" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="اسم المنطقة" android:singleLine="true"/>
+          <Spinner android:id="@+id/offStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+          <Spinner android:id="@+id/offMaxZoom" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"/>
+          <Button android:id="@+id/offDownload" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="تنزيل المنطقة"/>
+        </LinearLayout>
+        <ProgressBar android:id="@+id/offProgress" android:layout_width="match_parent" android:layout_height="wrap_content"
+          style="?android:attr/progressBarStyleHorizontal" android:max="100" android:progress="0" android:visibility="gone"/>
+        <TextView android:id="@+id/offStatus" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:text="أدخل حدود المنطقة ثم اضغط تنزيل." android:textColor="#23435F" android:padding="6dp"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:text="المناطق المحفوظة على الهاتف" android:textColor="#082B55" android:textStyle="bold" android:textSize="14sp"
+          android:paddingTop="8dp"/>
+        <LinearLayout android:id="@+id/offPackList" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:orientation="vertical"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:text="ملاحظة: حجم التنزيل يعتمد على مساحة المنطقة ومستوى التكبير ونوع الخريطة. ابدأ بمستوى 12 لتقليل استهلاك البيانات والمساحة."
+          android:textColor="#64748B" android:textSize="11sp" android:paddingTop="8dp"/>
+      </LinearLayout>
+    </ScrollView>
+</LinearLayout>
