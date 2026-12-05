@@ -526,6 +526,14 @@ table td,table th{border-color:#4a4a4a!important}
 #pipeRunResultTable td.inside-manhole{color:#ff3030!important;font-weight:700!important}
 @media(max-width:600px){#pipeRunCard .table-wrap:has(#pipeRunResultTable){overflow-x:hidden!important}#pipeRunResultTable{font-size:9px!important}#pipeRunResultTable th,#pipeRunResultTable td{padding:5px 2px!important;font-size:9px!important;letter-spacing:-.15px}}
 </style>
+<link href="https://cdn.maptiler.com/maptiler-sdk-js/v5.0.0/maptiler-sdk.css" rel="stylesheet" />
+<style>
+#arkanMap{width:100%;height:min(62vh,560px);min-height:340px;border:1px solid #59636f;border-radius:12px;overflow:hidden;background:#20252d}
+.map-layer-bar{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px}
+.map-layer-bar button{background:#293746;color:#eaf2fa;border:1px solid #536579;padding:8px 12px;font-size:12px}
+.map-layer-bar button.active{background:#7b1838;border-color:#c16b86;color:#fff}
+.map-status-note{font-size:12px;color:#b7c4d2;margin-top:8px}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
@@ -754,8 +762,14 @@ table td,table th{border-color:#4a4a4a!important}
  <div class="page-head"><div><h2>MAP — الخرائط</h2><p>خريطة مباشرة، تحديد الموقع الحالي، وإحداثيات UTM Zone 38N.</p></div><span class="tag">MAP · GPS · UTM</span></div>
  <article class="card full"><div class="card-head"><h3>الخريطة المباشرة</h3><span class="tag" id="mapStatus">بانتظار تحديد الموقع</span></div><div class="card-body">
   <div class="inline" style="margin-bottom:10px"><button class="btn btn-primary" type="button" id="mapLocateBtn">📍 تحديد موقعي الحالي</button><button class="btn btn-ghost" type="button" id="mapDefaultBtn">العودة إلى خريطة العراق</button></div>
-  <div style="width:100%;height:min(62vh,560px);min-height:340px;border:1px solid #59636f;border-radius:12px;overflow:hidden;background:#20252d"><iframe id="arkanMapIframe" title="ARKAN online map" style="width:100%;height:100%;border:0" loading="lazy" referrerpolicy="no-referrer" src="https://www.openstreetmap.org/export/embed.html?bbox=45.8%2C30.7%2C47.2%2C32.2&layer=mapnik"></iframe></div>
-  <p class="help">الخريطة الأساسية تعرض الشوارع عبر الإنترنت، وتحتاج اتصالاً بالإنترنت لتحميلها.</p>
+  <div class="map-layer-bar" role="group" aria-label="أنواع الخرائط">
+   <button type="button" data-map-style="STREETS" class="active">🗺️ شوارع</button>
+   <button type="button" data-map-style="SATELLITE">🛰️ أقمار صناعية</button>
+   <button type="button" data-map-style="HYBRID">🌐 هجين</button>
+   <button type="button" data-map-style="OUTDOOR">⛰️ تضاريس</button>
+  </div>
+  <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
+  <p class="help">اختر نوع الخريطة من الأزرار أعلاه. الخرائط المباشرة تحتاج اتصالاً بالإنترنت.</p>
  </div></article>
  <div class="grid" style="margin-top:14px">
   <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
@@ -965,8 +979,7 @@ function saveTextFile(filename,mime,content){
 function printDocument(){if(window.SewerNative && typeof window.SewerNative.printPage==='function'){window.SewerNative.printPage();}else{window.print();}}
 window.printDocument=printDocument;
 
-// ARKAN MAP: online map, GPS and WGS84 / UTM conversion.
-(function(){const el=id=>document.getElementById(id);let current=null;function status(m,w){['mapStatus','mapPointStatus'].forEach(id=>{const n=el(id);if(n){n.textContent=m;if(id==='mapPointStatus')n.className=w?'status warn':'status';}});}function utm(lat,lon,z){const a=6378137,e=0.00669437999014,k=.9996,ep=e/(1-e),p=lat*Math.PI/180,l=lon*Math.PI/180,o=((z-1)*6-180+3)*Math.PI/180,N=a/Math.sqrt(1-e*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(l-o),M=a*((1-e/4-3*e*e/64-5*e**3/256)*p-(3*e/8+3*e*e/32+45*e**3/1024)*Math.sin(2*p)+(15*e*e/256+45*e**3/1024)*Math.sin(4*p)-(35*e**3/3072)*Math.sin(6*p));let E=k*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000,Q=k*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720));if(lat<0)Q+=1e7;return{E,Q};}function show(lat,lon){current={lat,lon};el('mapLat').value=lat.toFixed(7);el('mapLon').value=lon.toFixed(7);const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);el('mapE').textContent=v.E.toFixed(3);el('mapN').textContent=v.Q.toFixed(3);const d=.015;el('arkanMapIframe').src='https://www.openstreetmap.org/export/embed.html?bbox='+(lon-d)+','+(lat-d)+','+(lon+d)+','+(lat+d)+'&layer=mapnik&marker='+lat+','+lon;status('تم تحديد الموقع بنجاح',false);}el('mapLocateBtn')?.addEventListener('click',()=>{if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}status('جارٍ تحديد الموقع…',false);navigator.geolocation.getCurrentPosition(p=>show(p.coords.latitude,p.coords.longitude),e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});});el('mapDefaultBtn')?.addEventListener('click',()=>{el('arkanMapIframe').src='https://www.openstreetmap.org/export/embed.html?bbox=45.8%2C30.7%2C47.2%2C32.2&layer=mapnik';status('خريطة عامة للعراق',false);});el('mapZone')?.addEventListener('change',()=>{if(current)show(current.lat,current.lon);});function render(){const a=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');el('mapPointCount').textContent=a.length+' نقطة';el('mapSavedPoints').innerHTML=a.length?a.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+p.lat.toFixed(6)+'</td><td>'+p.lon.toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';}el('mapSavePointBtn')?.addEventListener('click',()=>{if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}const a=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');a.push(current);localStorage.setItem('arkan_map_points',JSON.stringify(a));render();status('تم حفظ النقطة على الهاتف',false);});el('mapSavedPoints')?.addEventListener('click',e=>{const b=e.target.closest('[data-map-point]');if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)show(p.lat,p.lon);}});render();})();
+
 window.SewerAppBack=function(){const active=document.querySelector('.page.active');if(!active||active.id==='home')return false;if(sewerPages.includes(active.id)){showPage('infrastructure');return true;}showPage('home');return true;};
 $('saveBtn').addEventListener('click',()=>saveTextFile('SEWER_PRO_Project.json','application/json',JSON.stringify(saveData(),null,2)));
 $('loadBtn').addEventListener('click',()=>$('fileInput').click());
@@ -1445,6 +1458,67 @@ html body section#layerHeights #layerExcavationReading {
 }
 </style>
 
+
+<script type="module">
+import * as maptilersdk from "https://cdn.maptiler.com/maptiler-sdk-js/v5.0.0/maptiler-sdk.min.mjs";
+maptilersdk.config.apiKey = "3DxWNIjohUXgNMwYM28B";
+(function(){
+ const el=id=>document.getElementById(id);
+ let current=null, map=null, currentMarker=null, savedMarkers=[];
+ const styles={STREETS:maptilersdk.MapStyle.STREETS,SATELLITE:maptilersdk.MapStyle.SATELLITE,HYBRID:maptilersdk.MapStyle.HYBRID,OUTDOOR:maptilersdk.MapStyle.OUTDOOR};
+ function status(message,warning=false){
+  const a=el('mapStatus'),b=el('mapPointStatus');
+  if(a)a.textContent=message;
+  if(b){b.textContent=message;b.className=warning?'status warn':'status';}
+ }
+ function utm(lat,lon,z){
+  const a=6378137,e=.00669437999014,k=.9996,ep=e/(1-e),p=lat*Math.PI/180,l=lon*Math.PI/180,o=((z-1)*6-180+3)*Math.PI/180;
+  const N=a/Math.sqrt(1-e*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(l-o);
+  const M=a*((1-e/4-3*e*e/64-5*e**3/256)*p-(3*e/8+3*e*e/32+45*e**3/1024)*Math.sin(2*p)+(15*e*e/256+45*e**3/1024)*Math.sin(4*p)-(35*e**3/3072)*Math.sin(6*p));
+  let E=k*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep)*A**5/120)+500000;
+  let Q=k*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep)*A**6/720));
+  if(lat<0)Q+=1e7;return{E,Q};
+ }
+ function renderCoordinates(lat,lon){
+  current={lat,lon};el('mapLat').value=lat.toFixed(7);el('mapLon').value=lon.toFixed(7);
+  const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);
+  el('mapE').textContent=v.E.toFixed(3);el('mapN').textContent=v.Q.toFixed(3);
+ }
+ function showOnMap(lat,lon,zoom=15){
+  renderCoordinates(lat,lon);
+  if(map){map.flyTo({center:[lon,lat],zoom});if(currentMarker)currentMarker.remove();currentMarker=new maptilersdk.Marker({color:'#e53935'}).setLngLat([lon,lat]).addTo(map);}
+  status('تم تحديد الموقع بنجاح');
+ }
+ function renderSaved(){
+  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');
+  el('mapPointCount').textContent=points.length+' نقطة';
+  el('mapSavedPoints').innerHTML=points.length?points.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+Number(p.lat).toFixed(6)+'</td><td>'+Number(p.lon).toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';
+  savedMarkers.forEach(m=>m.remove());savedMarkers=[];
+  if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
+ }
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.STREETS,center:[46.2,31.0],zoom:6,navigationControl:true,geolocateControl:false,terrain:false});
+ map.on('load',()=>{renderSaved();status('الخريطة جاهزة — اختر نوع العرض');});
+ document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
+  const name=btn.dataset.mapStyle;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
+  map.setStyle(styles[name]);if(name==='OUTDOOR')map.setTerrain(true);else map.setTerrain(false);
+  status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
+  map.once('style.load',renderSaved);
+ }));
+ el('mapLocateBtn')?.addEventListener('click',()=>{
+  if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}
+  status('جارٍ تحديد الموقع…');
+  navigator.geolocation.getCurrentPosition(p=>showOnMap(p.coords.latitude,p.coords.longitude),e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+ });
+ el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});if(currentMarker){currentMarker.remove();currentMarker=null;}status('عرض العراق');});
+ el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);});
+ el('mapSavePointBtn')?.addEventListener('click',()=>{
+  if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}
+  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');points.push(current);localStorage.setItem('arkan_map_points',JSON.stringify(points));renderSaved();status('تم حفظ النقطة على الهاتف');
+ });
+ el('mapSavedPoints')?.addEventListener('click',e=>{const b=e.target.closest('[data-map-point]');if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)showOnMap(p.lat,p.lon);}});
+ renderSaved();
+})();
+</script>
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
