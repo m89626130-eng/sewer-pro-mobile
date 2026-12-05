@@ -1,15 +1,6 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-}
-
- dependencies {
-    implementation 'com.maptiler:maptiler-sdk-kotlin:2.0.0'
-    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 }
 
 android {
@@ -20,7 +11,17 @@ android {
         applicationId 'com.sewerpro.app'
         minSdk 23
         targetSdk 35
-        versionCode 25
+        versionCode 26
         versionName '1.0.31'
     }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.maptiler:maptiler-sdk-kotlin:2.0.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 }
