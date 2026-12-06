@@ -16,6 +16,8 @@ import com.maptiler.maptilersdk.map.style.MTMapReferenceStyle
 import com.maptiler.maptilersdk.offline.*
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import java.util.Locale
 import java.net.URL
@@ -95,27 +97,63 @@ class OfflineMapsActivity : Activity() {
         findViewById<Button>(R.id.offDownloadAll).isEnabled = false
         progress.visibility = View.VISIBLE
         progress.progress = 0
-        status.text = if (allStyles) "جارٍ تجهيز تنزيل الخرائط الأربع..." else "جارٍ تجهيز منطقة التنزيل..."
+        status.text = if (allStyles) "سيتم تنزيل الخرائط الأربع بالتتابع، خريطة واحدة في كل مرة." else "جارٍ تجهيز منطقة التنزيل..."
+
         activityScope.launch {
             try {
-                targets.forEach { index ->
+                for ((position, index) in targets.withIndex()) {
+                    status.text = "تنزيل ${styles[index]} (${position + 1} من ${targets.size}) — انتظر اكتمالها قبل بدء التالية."
                     val definition = MTOfflineRegionDefinition(bbox = bounds, minZoom = 5, maxZoom = maxZoom, referenceStyle = styleValues[index], maxTileCount = 150000)
-                    val packMetadata = JSONObject().put("name", "$name - ${styles[index]}").put("style", styles[index]).put("minLon", minLon).put("minLat", minLat).put("maxLon", maxLon).put("maxLat", maxLat).toString().toByteArray(Charsets.UTF_8)
+                    val packMetadata = JSONObject()
+                        .put("name", "$name - ${styles[index]}")
+                        .put("style", styles[index])
+                        .put("minLon", minLon).put("minLat", minLat)
+                        .put("maxLon", maxLon).put("maxLat", maxLat)
+                        .toString().toByteArray(Charsets.UTF_8)
                     val pack = MTOfflineManager.createPack(applicationContext, definition, packMetadata)
                     activePack = pack
                     observePack(pack)
-                    pack.download(useBackground = true)
+
+                    var state: MTOfflinePackState? = null
+                    for (attempt in 0..3) {
+                        if (attempt == 0) {
+                            pack.download(useBackground = true)
+                        } else {
+                            val waitSeconds = 30L * (1L shl (attempt - 1))
+                            status.text = "الخادم يطلب تهدئة التنزيل (429). إعادة محاولة $attempt بعد $waitSeconds ثانية..."
+                            delay(waitSeconds * 1000L)
+                            pack.resume(useBackground = true)
+                        }
+                        state = pack.stateFlow.first {
+                            it == MTOfflinePackState.COMPLETED ||
+                            it == MTOfflinePackState.FAILED ||
+                            it == MTOfflinePackState.PAUSED
+                        }
+                        if (state == MTOfflinePackState.COMPLETED) break
+                        if (state == MTOfflinePackState.PAUSED) {
+                            status.text = "تم إيقاف التنزيل مؤقتاً. استكمله من قائمة المناطق."
+                            return@launch
+                        }
+                    }
+                    if (state != MTOfflinePackState.COMPLETED) {
+                        status.text = "تعذر تنزيل ${styles[index]} بعد عدة محاولات. أوقفنا بقية الخرائط لتجنب زيادة طلبات الخادم. تحقق من حالة حساب MapTiler والإنترنت."
+                        refreshPacks()
+                        return@launch
+                    }
+                    progress.progress = 100
+                    status.text = "اكتمل تنزيل ${styles[index]} (${position + 1} من ${targets.size})."
+                    refreshPacks()
                 }
-                status.text = if (allStyles) "بدأ تنزيل الخرائط الأربع للمنطقة نفسها. تابع قائمة المناطق المحفوظة." else "بدأ تنزيل: $name"
-                refreshPacks()
+                status.text = if (allStyles) "اكتملت الخرائط الأربع بالتتابع وأصبحت محفوظة على الهاتف." else "اكتمل تنزيل ${styles[styleIndex]} وأصبحت المنطقة محفوظة على الهاتف."
             } catch (e: Exception) {
-                status.text = "فشل بدء التنزيل: ${e.localizedMessage ?: e.javaClass.simpleName}"
+                status.text = "فشل التنزيل: ${e.localizedMessage ?: e.javaClass.simpleName}"
+            } finally {
                 download.isEnabled = true
                 findViewById<Button>(R.id.offDownloadAll).isEnabled = true
+                refreshPacks()
             }
         }
     }
-
     private fun observePack(pack: MTOfflinePack) {
         progressJob?.cancel()
         stateJob?.cancel()
