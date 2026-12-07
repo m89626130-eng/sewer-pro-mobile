@@ -36,20 +36,6 @@
 
       </LinearLayout>
     </HorizontalScrollView>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:orientation="horizontal" android:gravity="center" android:background="#242832" android:padding="3dp">
-      <Button android:id="@+id/offToolPoint" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:text="● إحداثي المركز"/>
-      <Button android:id="@+id/offToolDistance" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:text="↔ قياس"/>
-      <Button android:id="@+id/offToolArea" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:text="⬠ مساحة"/>
-      <Button android:id="@+id/offFinishArea" android:layout_width="wrap_content" android:layout_height="42dp" android:text="إنهاء"/>
-      <Button android:id="@+id/offClearMeasure" android:layout_width="wrap_content" android:layout_height="42dp" android:text="مسح"/>
-    </LinearLayout>
-    <TextView android:id="@+id/offCoordinateResult" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:background="#242832" android:textColor="#FFFFFF" android:text="N = —     E = —"
-      android:textStyle="bold" android:textSize="13sp" android:padding="6dp" android:gravity="center"/>
-    <TextView android:id="@+id/offMeasureResult" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:background="#242832" android:textColor="#D9FBE4" android:text="حرّك الخريطة واجعل الموقع تحت النقطة الحمراء ثم اضغط إحداثي المركز"
-      android:textStyle="bold" android:textSize="12sp" android:padding="5dp" android:gravity="center"/>
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
       <com.maptiler.maptilersdk.map.MTMapViewClassic
           android:id="@+id/offlineMapView" android:layout_width="match_parent" android:layout_height="match_parent"/>
