@@ -1842,6 +1842,7 @@ maptilersdk.config.session = false;
   if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
  }
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
+ window.arkanSurveyMap=map;
  map.on('load',()=>{renderSaved();status('الخريطة الجوية جاهزة — اختر نوع العرض');});
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
  map.on('error',event=>{const detail=event&&event.error&&event.error.message?event.error.message:'تعذر تحميل بيانات الخريطة';status('خطأ تحميل الخريطة: '+detail,true);console.error('ARKAN map error',event);});
@@ -1866,4 +1867,5 @@ maptilersdk.config.session = false;
  renderSaved();
 })();
 </script>
+<script src="arkan-survey-tools.js"></script>
 </body></html>
