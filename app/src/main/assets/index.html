@@ -770,7 +770,7 @@ table td,table th{border-color:#4a4a4a!important}
    <button type="button" data-map-style="TOPO">⛰️ تضاريس</button>
   </div>
   <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
-  <p class="help">اختر نوع الخريطة من الأزرار أعلاه. الخرائط المباشرة تحتاج اتصالاً بالإنترنت.</p>
+  <p class="help">اختر نوع الخريطة من الأزرار أعلاه. الخرائط المباشرة تحتاج اتصالاً بالإنترنت. عند أقصى تقريب قد تُكبَّر آخر صورة متاحة رقمياً؛ هذا لا يضيف تفاصيل تصويرية جديدة.</p>
  </div></article>
  <div class="grid" style="margin-top:14px">
   <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
@@ -1800,7 +1800,7 @@ maptilersdk.config.session = false;
  const attribution='Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
  const rasterStyle=(id,url,extraSources={},extraLayers=[])=>({
   version:8,
-  sources:{base:{type:'raster',tiles:[url],tileSize:256,attribution},...extraSources},
+  sources:{base:{type:'raster',tiles:[url],tileSize:256,attribution,maxzoom:19},...extraSources},
   layers:[{id:'base-raster',type:'raster',source:'base'},...extraLayers]
  });
  const styles={
@@ -1841,7 +1841,7 @@ maptilersdk.config.session = false;
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
   if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
  }
- map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,navigationControl:true,geolocateControl:false,terrain:false});
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
  map.on('load',()=>{renderSaved();status('الخريطة الجوية جاهزة — اختر نوع العرض');});
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
  map.on('error',event=>{const detail=event&&event.error&&event.error.message?event.error.message:'تعذر تحميل بيانات الخريطة';status('خطأ تحميل الخريطة: '+detail,true);console.error('ARKAN map error',event);});
