@@ -11,8 +11,8 @@ android {
         applicationId 'com.sewerpro.app'
         minSdk 26
         targetSdk 35
-        versionCode 27
-        versionName '1.0.32'
+        versionCode 28
+        versionName '1.0.33'
     }
 
     compileOptions {
@@ -22,5 +22,6 @@ android {
 }
 
 dependencies {
+    implementation 'com.maptiler:maptiler-sdk-kotlin:2.0.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 }
