@@ -1,19 +1,13 @@
 package com.sewerpro.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.*
-import android.graphics.Color
-import com.maptiler.maptilersdk.annotations.MTMarker
 import com.maptiler.maptilersdk.events.MTEvent
 import com.maptiler.maptilersdk.map.LngLat
 import com.maptiler.maptilersdk.map.MTMapViewDelegate
 import com.maptiler.maptilersdk.map.types.MTData
-import com.maptiler.maptilersdk.map.style.source.MTGeoJSONSource
-import com.maptiler.maptilersdk.map.style.layer.line.MTLineLayer
-import com.maptiler.maptilersdk.map.style.layer.fill.MTFillLayer
 import java.text.DecimalFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,12 +38,6 @@ class OfflineMapsActivity : Activity() {
     private var activePack: MTOfflinePack? = null
     private var progressJob: Job? = null
     private var stateJob: Job? = null
-    private var toolMode = "POINT"
-    private val picked = mutableListOf<LngLat>()
-    private val pointMarkers = mutableListOf<MTMarker>()
-    private var drawingColor = Color.RED
-    private lateinit var resultText: TextView
-    private lateinit var coordinateText: TextView
     private lateinit var centerCoordinateOverlay: TextView
     private var centerReadJob: Job? = null
 
@@ -65,15 +53,15 @@ class OfflineMapsActivity : Activity() {
         controller = MTMapViewController(this)
         mapView.initialize(MTMapReferenceStyle.SATELLITE, MTMapOptions(), controller)
         controller.delegate = object : MTMapViewDelegate {
-            override fun onMapViewInitialized() { statusOrNull("الخريطة جاهزة — حرّكها تحت النقطة الحمراء الثابتة") }
+            override fun onMapViewInitialized() {
+                statusOrNull("الخريطة جاهزة")
+                scheduleCenterCoordinateUpdate()
+            }
             override fun onEventTriggered(event: MTEvent, data: MTData?) {
-                if (event == MTEvent.ON_TAP && data?.coordinate != null) handleMapTap(data.coordinate!!)
                 if (event == MTEvent.ON_MOVE || event == MTEvent.ON_MOVE_END || event == MTEvent.ON_ZOOM || event == MTEvent.ON_ZOOM_END) scheduleCenterCoordinateUpdate()
             }
         }
         status = findViewById(R.id.offStatus)
-        resultText = findViewById(R.id.offMeasureResult)
-        coordinateText = findViewById(R.id.offCoordinateResult)
         centerCoordinateOverlay = findViewById(R.id.offCenterCoordinate)
         findViewById<Button>(R.id.offLocateCurrent).setOnClickListener { locateGps() }
         findViewById<Button>(R.id.offReturnIraq).setOnClickListener {
@@ -81,11 +69,6 @@ class OfflineMapsActivity : Activity() {
             findViewById<TextView>(R.id.offLocationStatus).text = "تمت العودة إلى خريطة العراق"
             scheduleCenterCoordinateUpdate()
         }
-        findViewById<Button>(R.id.offToolPoint).setOnClickListener { setMode("POINT"); readCenterCoordinate() }
-        findViewById<Button>(R.id.offToolDistance).setOnClickListener { setMode("DISTANCE") }
-        findViewById<Button>(R.id.offToolArea).setOnClickListener { setMode("AREA") }
-        findViewById<Button>(R.id.offFinishArea).setOnClickListener { finishArea() }
-        findViewById<Button>(R.id.offClearMeasure).setOnClickListener { clearMeasurement() }
         findViewById<Button>(R.id.offStyleStreets).setOnClickListener { changeStyle(MTMapReferenceStyle.STREETS) }
         findViewById<Button>(R.id.offStyleSatellite).setOnClickListener { changeStyle(MTMapReferenceStyle.SATELLITE) }
         findViewById<Button>(R.id.offStyleHybrid).setOnClickListener { changeStyle(styleValues[2]) }
@@ -121,47 +104,6 @@ class OfflineMapsActivity : Activity() {
 
     private fun statusOrNull(message: String) { if (::status.isInitialized) status.text = message }
 
-    private fun setMode(mode: String) {
-        toolMode = mode
-        picked.clear()
-        clearMapDrawing()
-        resultText.text = when (mode) {
-            "DISTANCE" -> "قياس المسافة: انقر على النقطة الأولى ثم الثانية"
-            "AREA" -> "قياس المساحة: انقر على أركان المنطقة ثم اضغط إنهاء المساحة"
-            else -> "حرّك الخريطة حتى يصبح الموقع تحت النقطة الحمراء؛ الإحداثي يظهر أعلى اليسار"
-        }
-        status.text = resultText.text
-    }
-
-    private fun handleMapTap(point: LngLat) {
-        when (toolMode) {
-            "POINT" -> {
-                // Fixed screen-center crosshair; map taps never create point markers.
-                return
-            }
-            "DISTANCE" -> {
-                if (picked.size >= 2) { picked.clear(); clearMapDrawing() }
-                picked.add(point)
-                addPointMarker(point)
-                if (picked.size == 2) {
-                    val distance = haversine(picked[0], picked[1])
-                    val azimuth = bearing(picked[0], picked[1])
-                    drawGeoJson(false, "#FFD400")
-                    resultText.text = "المسافة: ${DecimalFormat("0.00").format(distance)} م   |   الزاوية: ${DecimalFormat("0.00").format(azimuth)}°"
-                } else resultText.text = "تم تحديد النقطة الأولى — اختر النقطة الثانية"
-            }
-            "AREA" -> {
-                picked.add(point)
-                addPointMarker(point)
-                if (picked.size >= 3) {
-                    val (area, perimeter) = polygonMetrics(picked)
-                    resultText.text = "المساحة: ${DecimalFormat("0.00").format(area)} م²   |   المحيط: ${DecimalFormat("0.00").format(perimeter)} م"
-                    drawGeoJson(true, "#FF0000")
-                } else resultText.text = "تم تحديد ${picked.size} من الأركان — أضف بقية الأركان"
-            }
-        }
-    }
-
     private fun scheduleCenterCoordinateUpdate() {
         centerReadJob?.cancel()
         centerReadJob = activityScope.launch {
@@ -182,97 +124,6 @@ class OfflineMapsActivity : Activity() {
         }
     }
 
-    private fun readCenterCoordinate() {
-        activityScope.launch {
-            updateCenterCoordinateOverlay()
-            status.text = "الإحداثي أعلى يسار الشاشة يطابق موقع النقطة الحمراء الثابتة."
-        }
-    }
-
-    private fun addPointMarker(p: LngLat) {
-        val marker = MTMarker(p, Color.WHITE)
-        controller.style?.addMarker(marker)
-        pointMarkers.add(marker)
-    }
-
-    private fun finishArea() {
-        if (picked.size < 3) { status.text = "حدد ثلاثة أركان على الأقل"; return }
-        val names = arrayOf("أحمر", "أخضر", "أزرق", "أصفر")
-        val colors = intArrayOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
-        AlertDialog.Builder(this).setTitle("اختر لون التظليل").setItems(names) { _, which ->
-            drawingColor = colors[which]
-            drawGeoJson(true, "#%06X".format(0xFFFFFF and drawingColor))
-            val (area, perimeter) = polygonMetrics(picked)
-            resultText.text = "المساحة: ${DecimalFormat("0.00").format(area)} م²   |   المحيط: ${DecimalFormat("0.00").format(perimeter)} م"
-            status.text = "تم إغلاق المساحة وتلوينها"
-        }.show()
-    }
-
-    private fun clearMeasurement() {
-        picked.clear()
-        clearMapDrawing()
-        resultText.text = "تم مسح القياس"
-    }
-
-    private fun clearMapDrawing() {
-        pointMarkers.forEach { runCatching { controller.style?.removeMarker(it) } }
-        pointMarkers.clear()
-        runCatching { controller.style?.removeLayerById("arkan-measure-line") }
-        runCatching { controller.style?.removeLayerById("arkan-measure-fill") }
-        runCatching { controller.style?.removeSourceById("arkan-measure-source") }
-    }
-
-    private fun drawGeoJson(polygon: Boolean, lineColor: String) {
-        val style = controller.style ?: return
-        runCatching { style.removeLayerById("arkan-measure-line") }
-        runCatching { style.removeLayerById("arkan-measure-fill") }
-        runCatching { style.removeSourceById("arkan-measure-source") }
-        val coordinates = org.json.JSONArray()
-        picked.forEach { coordinates.put(org.json.JSONArray().put(it.lng).put(it.lat)) }
-        val geometry = if (polygon) {
-            coordinates.put(org.json.JSONArray().put(picked.first().lng).put(picked.first().lat))
-            org.json.JSONObject().put("type", "Polygon").put("coordinates", org.json.JSONArray().put(coordinates))
-        } else org.json.JSONObject().put("type", "LineString").put("coordinates", coordinates)
-        val feature = org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject()).put("geometry", geometry)
-        val json = org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().put(feature)).toString()
-        runCatching {
-            style.addSource(MTGeoJSONSource.fromJsonString("arkan-measure-source", json))
-            if (polygon) style.addLayer(MTFillLayer("arkan-measure-fill", "arkan-measure-source").apply {
-                color = drawingColor
-                opacity = 0.38
-                outlineColor = drawingColor
-            })
-            style.addLayer(MTLineLayer("arkan-measure-line", "arkan-measure-source").apply {
-                color = Color.parseColor(lineColor)
-                width = 3.5
-            })
-        }.onFailure { status.text = "تعذر رسم القياس: ${it.localizedMessage}" }
-    }
-
-    private fun haversine(a: LngLat, b: LngLat): Double {
-        val r = 6371008.8
-        val p1 = Math.toRadians(a.lat); val p2 = Math.toRadians(b.lat)
-        val dp = Math.toRadians(b.lat - a.lat); val dl = Math.toRadians(b.lng - a.lng)
-        val h = kotlin.math.sin(dp / 2).let { it * it } + kotlin.math.cos(p1) * kotlin.math.cos(p2) * kotlin.math.sin(dl / 2).let { it * it }
-        return 2 * r * kotlin.math.asin(kotlin.math.sqrt(h))
-    }
-
-    private fun bearing(a: LngLat, b: LngLat): Double {
-        val p1 = Math.toRadians(a.lat); val p2 = Math.toRadians(b.lat); val dl = Math.toRadians(b.lng - a.lng)
-        return (Math.toDegrees(kotlin.math.atan2(kotlin.math.sin(dl) * kotlin.math.cos(p2), kotlin.math.cos(p1) * kotlin.math.sin(p2) - kotlin.math.sin(p1) * kotlin.math.cos(p2) * kotlin.math.cos(dl))) + 360) % 360
-    }
-
-    private fun polygonMetrics(points: List<LngLat>): Pair<Double, Double> {
-        val xy = points.map { toUtm(it.lat, it.lng) }
-        var twiceArea = 0.0; var perimeter = 0.0
-        for (i in xy.indices) {
-            val a = xy[i]; val b = xy[(i + 1) % xy.size]
-            twiceArea += a.first * b.second - b.first * a.second
-            perimeter += kotlin.math.hypot(b.first - a.first, b.second - a.second)
-        }
-        return kotlin.math.abs(twiceArea) / 2.0 to perimeter
-    }
-
     private fun toUtm(lat: Double, lon: Double): Pair<Double, Double> {
         val a=6378137.0; val e=0.00669437999014; val k=0.9996; val ep=e/(1-e)
         val p=Math.toRadians(lat); val l=Math.toRadians(lon); val o=Math.toRadians(9.0)
@@ -288,7 +139,6 @@ class OfflineMapsActivity : Activity() {
 
     private fun changeStyle(style: MTMapReferenceStyle) {
         controller.style?.setStyle(style)
-        picked.clear()
         status.text = "تم تغيير نوع الخريطة"
     }
 
