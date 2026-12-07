@@ -602,6 +602,14 @@ table td,table th{border-color:#4a4a4a!important}
 @media(max-width:360px){.map-layer-bar{gap:5px!important}.map-layer-bar button{font-size:10px!important;padding:7px 2px!important;min-height:44px!important}}
 </style>
 
+
+<style id="arkan-fixed-center-coordinate-ui">
+.arkan-fixed-center-pin{position:absolute;z-index:7;left:50%;top:50%;width:30px;height:38px;transform:translate(-50%,-50%);pointer-events:none;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 3px #000b)}
+.arkan-fixed-center-pin:before{content:"";position:absolute;width:18px;height:18px;background:#e31332;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.arkan-fixed-center-pin:after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;z-index:1}
+.arkan-center-coordinates{position:absolute;z-index:8;left:9px;bottom:9px;max-width:calc(100% - 18px);padding:7px 9px;border:1px solid #f16a7c;border-radius:7px;background:#171b22ed;color:#fff;font:600 11px/1.35 Arial,sans-serif;box-shadow:0 2px 8px #0008;pointer-events:none;white-space:normal}
+</style>
+
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
@@ -843,6 +851,8 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <div class="arkan-map-stage">
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
+   <div id="arkanFixedCenterPin" class="arkan-fixed-center-pin" aria-label="مركز الخريطة"><span></span></div>
+   <div id="arkanCenterCoordinates" class="arkan-center-coordinates" dir="ltr">Lat: — &nbsp; Lon: —</div>
    <div id="arkanTimeCompare" class="arkan-time-compare" hidden>
     <div id="arkanTimeLeftClip" class="arkan-time-left-clip"><div id="arkanTimeLeftMap"></div></div>
     <div id="arkanTimeRightClip" class="arkan-time-right-clip"><div id="arkanTimeRightMap"></div></div>
@@ -2046,7 +2056,15 @@ maptilersdk.config.session = false;
 
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
  window.arkanSurveyMap=map;
- map.on('load',()=>{renderSaved();status('الخريطة جاهزة — انقر على أي نقطة لعرض إحداثياتها');});
+ function updateMapCenterReadout(){
+  if(!map)return;
+  const c=map.getCenter(),lat=c.lat,lon=c.lng;
+  renderCoordinates(lat,lon);
+  const box=el('arkanCenterCoordinates');
+  if(box)box.textContent='Lat: '+lat.toFixed(7)+'   Lon: '+lon.toFixed(7);
+ }
+ map.on('load',()=>{renderSaved();updateMapCenterReadout();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('move',updateMapCenterReadout);
  function showPickedCoordinates(){
   if(!pickedMarker)return;
   const p=pickedMarker.getLngLat(),lat=p.lat,lon=p.lng;
@@ -2070,7 +2088,7 @@ maptilersdk.config.session = false;
   }
   status('انقر على النقطة البيضاء الصغيرة لتأكيد تحديث الإحداثي');
  }
- map.on('click',e=>pickMapPoint(e.lngLat));
+ // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
  map.on('error',event=>{const detail=event&&event.error&&event.error.message?event.error.message:'تعذر تحميل بيانات الخريطة';status('خطأ تحميل الخريطة: '+detail,true);console.error('ARKAN map error',event);});
