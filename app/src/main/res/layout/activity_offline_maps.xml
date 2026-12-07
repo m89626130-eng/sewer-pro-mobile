@@ -44,6 +44,12 @@
           android:layout_gravity="center" android:text="●" android:textColor="#F00018"
           android:textSize="28sp" android:includeFontPadding="false" android:elevation="12dp"
           android:clickable="false" android:focusable="false"/>
+      <TextView android:id="@+id/offCenterCoordinate" android:layout_width="wrap_content" android:layout_height="wrap_content"
+          android:layout_gravity="top|start" android:layout_margin="10dp"
+          android:background="#E6000000" android:textColor="#FFFFFF"
+          android:text="UTM 38N&#10;N: —&#10;E: —" android:textSize="13sp"
+          android:textStyle="bold" android:padding="9dp" android:elevation="14dp"
+          android:clickable="false" android:focusable="false"/>
     </FrameLayout>
     <ScrollView android:id="@+id/offDownloadPanel" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:visibility="gone" android:background="#FFFFFF" android:fillViewport="true">
