@@ -580,6 +580,28 @@ table td,table th{border-color:#4a4a4a!important}
 .arkan-time-target select{background:#292f38;color:#fff;border:1px solid #69717d;border-radius:7px;padding:6px}
 @media(max-width:600px){.arkan-time-selects{grid-template-columns:1fr}.arkan-red-map-btn{min-width:100%;}}
 </style>
+
+<style id="arkan-map-layer-buttons-fix">
+/* Keep the four map-type choices in a clear row ABOVE the map on phones. */
+.map-layer-bar{
+ position:relative!important;inset:auto!important;top:auto!important;right:auto!important;left:auto!important;
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ direction:rtl!important;justify-content:stretch!important;align-items:stretch!important;
+ width:100%!important;gap:8px!important;margin:10px 0 12px!important;padding:0 2px!important;
+ z-index:6!important;flex-wrap:nowrap!important;
+}
+.map-layer-bar button{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:100%!important;min-width:0!important;min-height:48px!important;height:auto!important;
+ padding:8px 5px!important;border-radius:13px!important;
+ background:#c8102e!important;border:1px solid #ef5269!important;color:#fff!important;
+ font-size:clamp(10px,3.1vw,14px)!important;font-weight:800!important;line-height:1.25!important;
+ white-space:normal!important;box-shadow:0 2px 6px #0004!important;
+}
+.map-layer-bar button.active{background:#a90d28!important;border:2px solid #ff9aaa!important;box-shadow:0 0 0 2px #c8102e55!important}
+@media(max-width:360px){.map-layer-bar{gap:5px!important}.map-layer-bar button{font-size:10px!important;padding:7px 2px!important;min-height:44px!important}}
+</style>
+
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
