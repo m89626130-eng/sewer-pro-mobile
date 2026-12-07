@@ -826,9 +826,9 @@ table td,table th{border-color:#4a4a4a!important}
    <section class="arkan-time-panel" id="arkanTimePanel">
     <div class="arkan-time-heading"><strong>⏳ الرجوع بالزمن – مقارنة الصور</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
     <div id="arkanTimeControls" hidden>
-     <div class="arkan-time-selects"><label>الصورة اليسرى <select id="arkanTimeLeftDate"><option>جارٍ تحميل التواريخ...</option></select></label><label>الصورة اليمنى <select id="arkanTimeRightDate"><option>جارٍ تحميل التواريخ...</option></select></label></div>
+     <div class="arkan-time-selects arkan-time-single"><div class="arkan-time-current"><strong>الصورة الأولى</strong><span>الأقمار الصناعية الحديثة — تلقائياً</span></div><label>الصورة الثانية — اختر السنة القديمة <select id="arkanTimeYear"><option>جارٍ تحميل السنوات...</option></select></label></div>
      <div class="arkan-time-slider-row"><span>يسار</span><input id="arkanTimeSlider" type="range" min="5" max="95" value="50"><span>يمين</span></div>
-     <small id="arkanTimeStatus">أرشيف Esri Wayback يبدأ من 20-02-2014؛ التواريخ المعروضة هي الإصدارات المتاحة.</small>
+     <small id="arkanTimeStatus">الصورة الأولى حديثة تلقائياً، واختر سنة الصورة التاريخية للمقارنة.</small>
     </div>
    </section>
   </div>
@@ -1924,18 +1924,22 @@ maptilersdk.config.session = false;
   return {version:8,sources:{wayback:{type:'raster',tiles:[tile],tileSize:256,attribution:'Esri World Imagery Wayback',maxzoom:19}},layers:[{id:'wayback-imagery',type:'raster',source:'wayback'}]};
  }
  async function loadWaybackCatalog(){
-  const selL=el('arkanTimeLeftDate'),selR=el('arkanTimeRightDate'),msg=el('arkanTimeStatus');
+  const sel=el('arkanTimeYear'),msg=el('arkanTimeStatus');
   try{
    const response=await fetch('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json');
    if(!response.ok)throw new Error('HTTP '+response.status);
    const raw=await response.json();
    waybackItems=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||''})).filter(x=>x.releaseDateLabel).sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel));
-   const options=waybackItems.map((x,i)=>'<option value="'+i+'">'+x.releaseDateLabel+'</option>').join('');
-   selL.innerHTML=options;selR.innerHTML=options;
-   const first=waybackItems.findIndex(x=>x.releaseDateLabel>='2014-02-20');
-   selL.value=String(Math.max(0,first));selR.value=String(Math.max(0,waybackItems.length-1));
-   msg.textContent='تم تحميل '+waybackItems.length+' إصداراً تاريخياً. أرشيف Esri يبدأ من 20-02-2014؛ لا تتوفر إصدارات Wayback لعام 2010.';
-  }catch(e){msg.textContent='تعذر تحميل فهرس الصور التاريخية. تحقق من اتصال الإنترنت ثم أعد فتح المقارنة.';console.error('Wayback catalog',e);}
+   const byYear=new Map();
+   waybackItems.forEach(item=>{const year=item.releaseDateLabel.slice(0,4);byYear.set(year,item);});
+   const years=[...byYear.keys()].sort();
+   sel.innerHTML=years.map(year=>'<option value="'+year+'">'+year+'</option>').join('');
+   if(years.length){
+    sel.value=years[years.length-1];
+    const selected=byYear.get(sel.value);
+    msg.textContent='تم تحميل '+years.length+' سنة تاريخية. الصورة الأولى حديثة، والثانية من سنة '+sel.value+' (إصدار الأرشيف '+selected.releaseDateLabel+').';
+   }else throw new Error('No dated Wayback releases');
+  }catch(e){msg.textContent='تعذر تحميل سنوات الصور التاريخية. تحقق من الإنترنت ثم أعد فتح المقارنة.';console.error('Wayback catalog',e);}
  }
  function updateTimeClip(){
   const value=Number(el('arkanTimeSlider').value);
@@ -1948,11 +1952,11 @@ maptilersdk.config.session = false;
   timeCompareMap.jumpTo({center:c,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()});
  }
  function applyTimeCompareDates(){
-  if(!waybackItems.length)return;
-  const left=waybackItems[Number(el('arkanTimeLeftDate').value)],right=waybackItems[Number(el('arkanTimeRightDate').value)];
-  if(left)map.setStyle(waybackStyle(left));
-  if(right&&timeCompareMap)timeCompareMap.setStyle(waybackStyle(right));
-  el('arkanTimeStatus').textContent='مقارنة إصدار '+(left?.releaseDateLabel||'—')+' مع '+(right?.releaseDateLabel||'—')+'. تاريخ الإصدار ليس بالضرورة تاريخ التقاط الصورة.';
+  if(!waybackItems.length||!timeCompareMap)return;
+  const year=el('arkanTimeYear').value;
+  const historical=waybackItems.filter(x=>x.releaseDateLabel.startsWith(year)).slice(-1)[0];
+  if(historical)timeCompareMap.setStyle(waybackStyle(historical));
+  el('arkanTimeStatus').textContent='الصورة الحديثة ثابتة في الجهة الأولى، وتقارنها بصورة أرشيف سنة '+year+' (إصدار '+(historical?.releaseDateLabel||'—')+'). تاريخ الإصدار ليس بالضرورة تاريخ التقاط الصورة.';
  }
  function toggleTimeCompare(open){
   const overlay=el('arkanTimeCompare'),controls=el('arkanTimeControls');
@@ -1967,14 +1971,12 @@ maptilersdk.config.session = false;
    setTimeout(()=>{map.resize();timeCompareMap.resize();syncTimeCompare();},100);
   }else{
    map.off('move',syncTimeCompare);
-   map.setStyle(styles[currentMapStyle]||styles.SATELLITE);
    setTimeout(()=>{map.resize();},100);
   }
  }
  el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
  el('arkanTimeSlider')?.addEventListener('input',updateTimeClip);
- el('arkanTimeLeftDate')?.addEventListener('change',applyTimeCompareDates);
- el('arkanTimeRightDate')?.addEventListener('change',applyTimeCompareDates);
+ el('arkanTimeYear')?.addEventListener('change',applyTimeCompareDates);
  loadWaybackCatalog();
 
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
