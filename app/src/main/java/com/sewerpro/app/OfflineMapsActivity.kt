@@ -90,6 +90,10 @@ class OfflineMapsActivity : Activity() {
         download = findViewById(R.id.offDownload)
 
         findViewById<Button>(R.id.offlineBack).setOnClickListener { finish() }
+        val downloadPanel = findViewById<ScrollView>(R.id.offDownloadPanel)
+        findViewById<Button>(R.id.offToggleDownloads).setOnClickListener {
+            downloadPanel.visibility = if (downloadPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
         findViewById<Spinner>(R.id.offStyle).adapter =
             ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, styles)
         findViewById<Spinner>(R.id.offMaxZoom).apply {
