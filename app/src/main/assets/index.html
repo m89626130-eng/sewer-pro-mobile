@@ -1497,8 +1497,10 @@ maptilersdk.config.apiKey = "3DxWNIjohUXgNMwYM28B";
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
   if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
  }
- map=new maptilersdk.Map({container:'arkanMap',style:styles.STREETS,center:[46.2,31.0],zoom:6,navigationControl:true,geolocateControl:false,terrain:false});
- map.on('load',()=>{renderSaved();status('الخريطة جاهزة — اختر نوع العرض');});\n window.arkanMapResize=()=>{if(map)map.resize();};
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,navigationControl:true,geolocateControl:false,terrain:false});
+ map.on('load',()=>{renderSaved();status('الخريطة الجوية جاهزة — اختر نوع العرض');});
+ window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
+ map.on('error',event=>{const detail=event&&event.error&&event.error.message?event.error.message:'تعذر تحميل بيانات الخريطة';status('خطأ تحميل الخريطة: '+detail,true);console.error('ARKAN map error',event);});
  document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
   const name=btn.dataset.mapStyle;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
   map.setStyle(styles[name]);
