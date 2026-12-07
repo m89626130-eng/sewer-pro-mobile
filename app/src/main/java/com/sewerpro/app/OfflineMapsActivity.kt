@@ -75,6 +75,12 @@ class OfflineMapsActivity : Activity() {
         resultText = findViewById(R.id.offMeasureResult)
         coordinateText = findViewById(R.id.offCoordinateResult)
         centerCoordinateOverlay = findViewById(R.id.offCenterCoordinate)
+        findViewById<Button>(R.id.offLocateCurrent).setOnClickListener { locateGps() }
+        findViewById<Button>(R.id.offReturnIraq).setOnClickListener {
+            controller.flyTo(com.maptiler.maptilersdk.map.options.MTCameraOptions(LngLat(44.4, 33.0)), null)
+            findViewById<TextView>(R.id.offLocationStatus).text = "تمت العودة إلى خريطة العراق"
+            scheduleCenterCoordinateUpdate()
+        }
         findViewById<Button>(R.id.offToolPoint).setOnClickListener { setMode("POINT"); readCenterCoordinate() }
         findViewById<Button>(R.id.offToolDistance).setOnClickListener { setMode("DISTANCE") }
         findViewById<Button>(R.id.offToolArea).setOnClickListener { setMode("AREA") }
@@ -84,7 +90,6 @@ class OfflineMapsActivity : Activity() {
         findViewById<Button>(R.id.offStyleSatellite).setOnClickListener { changeStyle(MTMapReferenceStyle.SATELLITE) }
         findViewById<Button>(R.id.offStyleHybrid).setOnClickListener { changeStyle(styleValues[2]) }
         findViewById<Button>(R.id.offStyleTopo).setOnClickListener { changeStyle(MTMapReferenceStyle.TOPO) }
-        findViewById<Button>(R.id.offStyleGps).setOnClickListener { locateGps() }
         progress = findViewById(R.id.offProgress)
         packList = findViewById(R.id.offPackList)
         download = findViewById(R.id.offDownload)
@@ -294,8 +299,13 @@ class OfflineMapsActivity : Activity() {
                 ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
             if (loc == null) { status.text = "لم يتم الحصول على موقع GPS بعد"; return }
             controller.flyTo(com.maptiler.maptilersdk.map.options.MTCameraOptions(LngLat(loc.longitude, loc.latitude)), null)
+            findViewById<TextView>(R.id.offLocationStatus).text = "تم تحديد موقعك الحالي"
             status.text = "تم الانتقال إلى موقع GPS"
-        } catch (_: SecurityException) { status.text = "اسمح للتطبيق بصلاحية الموقع أولاً" }
+            scheduleCenterCoordinateUpdate()
+        } catch (_: SecurityException) {
+            findViewById<TextView>(R.id.offLocationStatus).text = "اسمح للتطبيق بصلاحية الموقع أولاً"
+            status.text = "اسمح للتطبيق بصلاحية الموقع أولاً"
+        }
     }
 
     private fun number(id: Int): Double? =
