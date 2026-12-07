@@ -50,6 +50,8 @@ class OfflineMapsActivity : Activity() {
     private var drawingColor = Color.RED
     private lateinit var resultText: TextView
     private lateinit var coordinateText: TextView
+    private lateinit var centerCoordinateOverlay: TextView
+    private var centerReadJob: Job? = null
 
     private val apiKey = "3DxWNIjohUXgNMwYM28B"
     private val styles = listOf("شوارع", "فضائية", "هجينة", "تضاريس")
@@ -63,15 +65,17 @@ class OfflineMapsActivity : Activity() {
         controller = MTMapViewController(this)
         mapView.initialize(MTMapReferenceStyle.SATELLITE, MTMapOptions(), controller)
         controller.delegate = object : MTMapViewDelegate {
-            override fun onMapViewInitialized() { statusOrNull("الخريطة جاهزة — اختر أداة ثم انقر على الخريطة") }
+            override fun onMapViewInitialized() { statusOrNull("الخريطة جاهزة — حرّكها تحت النقطة الحمراء الثابتة") }
             override fun onEventTriggered(event: MTEvent, data: MTData?) {
                 if (event == MTEvent.ON_TAP && data?.coordinate != null) handleMapTap(data.coordinate!!)
+                if (event == MTEvent.ON_MOVE || event == MTEvent.ON_MOVE_END || event == MTEvent.ON_ZOOM || event == MTEvent.ON_ZOOM_END) scheduleCenterCoordinateUpdate()
             }
         }
         status = findViewById(R.id.offStatus)
         resultText = findViewById(R.id.offMeasureResult)
         coordinateText = findViewById(R.id.offCoordinateResult)
-        findViewById<Button>(R.id.offToolPoint).setOnClickListener { setMode("POINT") }
+        centerCoordinateOverlay = findViewById(R.id.offCenterCoordinate)
+        findViewById<Button>(R.id.offToolPoint).setOnClickListener { setMode("POINT"); readCenterCoordinate() }
         findViewById<Button>(R.id.offToolDistance).setOnClickListener { setMode("DISTANCE") }
         findViewById<Button>(R.id.offToolArea).setOnClickListener { setMode("AREA") }
         findViewById<Button>(R.id.offFinishArea).setOnClickListener { finishArea() }
@@ -115,7 +119,7 @@ class OfflineMapsActivity : Activity() {
         resultText.text = when (mode) {
             "DISTANCE" -> "قياس المسافة: انقر على النقطة الأولى ثم الثانية"
             "AREA" -> "قياس المساحة: انقر على أركان المنطقة ثم اضغط إنهاء المساحة"
-            else -> "تحديد إحداثي: انقر على الموقع المطلوب"
+            else -> "حرّك الخريطة حتى يصبح الموقع تحت النقطة الحمراء؛ الإحداثي يظهر أعلى اليسار"
         }
         status.text = resultText.text
     }
@@ -123,18 +127,8 @@ class OfflineMapsActivity : Activity() {
     private fun handleMapTap(point: LngLat) {
         when (toolMode) {
             "POINT" -> {
-                clearMapDrawing()
-                val marker = MTMarker(point, Color.WHITE)
-                controller.style?.addMarker(marker)
-                pointMarkers.add(marker)
-                val utm = toUtm(point.lat, point.lng)
-                AlertDialog.Builder(this).setTitle("تحديث الإحداثي؟")
-                    .setMessage("هل تريد تحديث إحداثي هذه النقطة؟")
-                    .setNegativeButton("لا", null)
-                    .setPositiveButton("نعم") { _, _ ->
-                        coordinateText.text = "N = ${DecimalFormat("0.000").format(utm.second)} m     E = ${DecimalFormat("0.000").format(utm.first)} m"
-                        status.text = "تم تحديث الإحداثي بنظام UTM Zone 38N"
-                    }.show()
+                // Fixed screen-center crosshair; map taps never create point markers.
+                return
             }
             "DISTANCE" -> {
                 if (picked.size >= 2) { picked.clear(); clearMapDrawing() }
@@ -156,6 +150,33 @@ class OfflineMapsActivity : Activity() {
                     drawGeoJson(true, "#FF0000")
                 } else resultText.text = "تم تحديد ${picked.size} من الأركان — أضف بقية الأركان"
             }
+        }
+    }
+
+    private fun scheduleCenterCoordinateUpdate() {
+        centerReadJob?.cancel()
+        centerReadJob = activityScope.launch {
+            delay(180)
+            updateCenterCoordinateOverlay()
+        }
+    }
+
+    private suspend fun updateCenterCoordinateOverlay() {
+        try {
+            val center = controller.getCenter()
+            val utm = toUtm(center.lat, center.lng)
+            val df = DecimalFormat("0.000")
+            centerCoordinateOverlay.text = "UTM 38N\\nN: " + df.format(utm.second) + " m\\nE: " + df.format(utm.first) + " m"
+            centerCoordinateOverlay.visibility = View.VISIBLE
+        } catch (_: Exception) {
+            centerCoordinateOverlay.text = "UTM 38N\\nN: —\\nE: —"
+        }
+    }
+
+    private fun readCenterCoordinate() {
+        activityScope.launch {
+            updateCenterCoordinateOverlay()
+            status.text = "الإحداثي أعلى يسار الشاشة يطابق موقع النقطة الحمراء الثابتة."
         }
     }
 
