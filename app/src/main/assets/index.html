@@ -1916,9 +1916,15 @@ maptilersdk.config.session = false;
  el('mapLocateBtn')?.addEventListener('click',()=>{
   if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}
   status('جارٍ تحديد الموقع…');
-  navigator.geolocation.getCurrentPosition(p=>showOnMap(p.coords.latitude,p.coords.longitude),e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+  navigator.geolocation.getCurrentPosition(p=>{
+   const lat=p.coords.latitude,lon=p.coords.longitude;showOnMap(lat,lon,17);
+   if(currentMarker){currentMarker.remove();currentMarker=null;}
+   const dot=document.createElement('div');dot.className='map-center-dot';dot.setAttribute('aria-label','موقع GPS الحالي');
+   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+   status('تم تحديد موقع GPS — النقطة الزرقاء هي موقعك الحالي');
+  },e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
  });
- el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});if(currentMarker){currentMarker.remove();currentMarker=null;}status('عرض العراق');});
+ el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});status('عرض العراق');});
  el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);});
  el('mapSavePointBtn')?.addEventListener('click',()=>{
   if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}
