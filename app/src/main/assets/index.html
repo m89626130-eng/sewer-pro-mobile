@@ -550,6 +550,10 @@ table td,table th{border-color:#4a4a4a!important}
 </style>
 
 <style id="arkan-time-map-ui">
+.map-layer-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0 10px;position:relative;z-index:5}
+.map-layer-bar button{min-height:39px;padding:7px 12px!important;border-radius:8px;background:#252a32;color:#fff;border:1px solid #77818f;font-size:13px;font-weight:700}
+.map-layer-bar button.active{background:#c8102e;border-color:#ff7185;color:#fff}
+.arkan-map-stage{position:relative;width:100%}
 .arkan-map-actions{display:flex;gap:9px;flex-wrap:wrap;margin:9px 0}
 .arkan-red-map-btn{flex:1;min-width:190px;min-height:48px;border:1px solid #ff6477!important;border-radius:10px!important;background:#c8102e!important;color:#fff!important;font-size:15px!important;font-weight:800!important;box-shadow:0 3px 10px #0007}
 .arkan-time-panel{margin-top:8px;padding:10px;background:#171b22;border:1px solid #a72b40;border-radius:10px;color:#fff}
@@ -803,17 +807,17 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" id="mapSearchBtn" title="بحث عن الإحداثيات" aria-label="بحث">⌕</button>
    </div>
    <div class="map-layer-bar" role="group" aria-label="أنواع الخرائط">
-    <button type="button" data-map-style="STREETS" title="شوارع" aria-label="شوارع">▤</button>
-    <button type="button" data-map-style="SATELLITE" class="active" title="أقمار صناعية" aria-label="أقمار صناعية">▧</button>
-    <button type="button" data-map-style="HYBRID" title="هجين" aria-label="هجين">◫</button>
-    <button type="button" data-map-style="TOPO" title="تضاريس" aria-label="تضاريس">⌁</button>
-    <button type="button" id="mapLocateBtn" class="map-compact-btn" title="موقعي الحالي" aria-label="موقعي الحالي">◎</button>
-    <button type="button" id="mapDefaultBtn" class="map-compact-btn" title="العراق" aria-label="العراق">⌂</button>
+    <button type="button" data-map-style="STREETS">شوارع</button>
+    <button type="button" data-map-style="SATELLITE" class="active">أقمار صناعية</button>
+    <button type="button" data-map-style="HYBRID">هجين</button>
+    <button type="button" data-map-style="TOPO">تضاريس</button>
    </div>
+   <div class="arkan-map-stage">
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
    <div id="arkanTimeCompare" class="arkan-time-compare" hidden>
     <div id="arkanTimeRightClip" class="arkan-time-right-clip"><div id="arkanTimeRightMap"></div></div>
     <div id="arkanTimeDivider" class="arkan-time-divider"></div>
+   </div>
    </div>
    <div class="arkan-map-actions">
     <button type="button" id="mapLocateBtn" class="arkan-red-map-btn">📍 تحديد موقعي الحالي</button>
