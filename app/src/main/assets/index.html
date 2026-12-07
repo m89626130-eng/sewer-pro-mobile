@@ -529,11 +529,18 @@ table td,table th{border-color:#4a4a4a!important}
 <link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
 <script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
 <style>
-#arkanMap{width:100%;height:min(62vh,560px);min-height:340px;border:1px solid #59636f;border-radius:12px;overflow:hidden;background:#20252d}
-.map-layer-bar{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 10px}
-.map-layer-bar button{background:#293746;color:#eaf2fa;border:1px solid #536579;padding:8px 12px;font-size:12px}
-.map-layer-bar button.active{background:#7b1838;border-color:#c16b86;color:#fff}
-.map-status-note{font-size:12px;color:#b7c4d2;margin-top:8px}
+#arkanMap{width:100%;height:min(78vh,820px);min-height:500px;border:1px solid #59636f;border-radius:10px;overflow:hidden;background:#20252d}
+.map-layer-bar{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-start;margin:0;position:absolute;z-index:5;top:58px;right:10px}
+.map-layer-bar button,.map-compact-btn{width:34px;height:34px;min-width:34px;padding:0!important;display:grid;place-items:center;border-radius:8px;background:#172536eF;color:#fff;border:1px solid #8ba0b7;font-size:16px;box-shadow:0 2px 8px #0005}
+.map-layer-bar button.active,.map-compact-btn:active{background:#1268ad;border-color:#8ecbff;color:#fff}
+.map-search{position:absolute;z-index:6;top:10px;left:10px;display:flex;gap:5px;padding:5px;background:#172536eF;border:1px solid #8ba0b7;border-radius:9px;box-shadow:0 2px 8px #0005;direction:ltr}
+.map-search input{width:105px;height:30px;padding:3px 6px;border:1px solid #73869b;border-radius:6px;background:#fff;color:#17283b;font-size:11px;direction:ltr}
+.map-search button{width:32px;height:30px;padding:0!important;border-radius:6px;background:#1478bc;color:#fff;font-size:16px}
+.map-toolbar{position:relative;margin:0}
+.map-toolbar .map-layer-bar button{font-size:16px}
+.map-center-dot{width:18px;height:18px;border-radius:50%;background:#1687ff;border:3px solid #fff;box-shadow:0 0 0 7px #1687ff35,0 1px 7px #0009}
+.map-status-note{font-size:11px;color:#b7c4d2;margin-top:5px}
+@media(max-width:600px){#arkanMap{height:78vh;min-height:470px}.map-search input{width:82px}.map-layer-bar{top:54px;right:8px}.map-layer-bar button,.map-compact-btn{width:31px;height:31px;min-width:31px}}
 </style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
@@ -762,15 +769,22 @@ table td,table th{border-color:#4a4a4a!important}
 <section class="page" id="map">
  <div class="page-head"><div><h2>MAP — الخرائط</h2><p>خريطة مباشرة، تحديد الموقع الحالي، وإحداثيات UTM Zone 38N.</p></div><span class="tag">MAP · GPS · UTM</span></div>
  <article class="card full"><div class="card-head"><h3>الخريطة المباشرة</h3><span class="tag" id="mapStatus">بانتظار تحديد الموقع</span></div><div class="card-body">
-  <div class="inline" style="margin-bottom:10px"><button class="btn btn-primary" type="button" id="mapLocateBtn">📍 تحديد موقعي الحالي</button><button class="btn btn-ghost" type="button" id="mapDefaultBtn">العودة إلى خريطة العراق</button></div>
-  <div class="map-layer-bar" role="group" aria-label="أنواع الخرائط">
-   <button type="button" data-map-style="STREETS" class="active">🗺️ شوارع</button>
-   <button type="button" data-map-style="SATELLITE">🛰️ أقمار صناعية</button>
-   <button type="button" data-map-style="HYBRID">🌐 هجين</button>
-   <button type="button" data-map-style="TOPO">⛰️ تضاريس</button>
+  <div class="map-toolbar">
+   <div class="map-search" role="search" aria-label="البحث بالإحداثيات">
+    <input id="mapSearchLat" type="number" step="any" placeholder="Latitude" aria-label="Latitude">
+    <input id="mapSearchLon" type="number" step="any" placeholder="Longitude" aria-label="Longitude">
+    <button type="button" id="mapSearchBtn" title="بحث عن الإحداثيات" aria-label="بحث">⌕</button>
+   </div>
+   <div class="map-layer-bar" role="group" aria-label="أنواع الخرائط">
+    <button type="button" data-map-style="STREETS" title="شوارع" aria-label="شوارع">▤</button>
+    <button type="button" data-map-style="SATELLITE" class="active" title="أقمار صناعية" aria-label="أقمار صناعية">▧</button>
+    <button type="button" data-map-style="HYBRID" title="هجين" aria-label="هجين">◫</button>
+    <button type="button" data-map-style="TOPO" title="تضاريس" aria-label="تضاريس">⌁</button>
+    <button type="button" id="mapLocateBtn" class="map-compact-btn" title="موقعي الحالي" aria-label="موقعي الحالي">◎</button>
+    <button type="button" id="mapDefaultBtn" class="map-compact-btn" title="العراق" aria-label="العراق">⌂</button>
+   </div>
+   <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
   </div>
-  <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
-  <p class="help">اختر نوع الخريطة من الأزرار أعلاه. الخرائط المباشرة تحتاج اتصالاً بالإنترنت. عند أقصى تقريب قد تُكبَّر آخر صورة متاحة رقمياً؛ هذا لا يضيف تفاصيل تصويرية جديدة.</p>
  </div></article>
  <div class="grid" style="margin-top:14px">
   <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
@@ -1831,7 +1845,12 @@ maptilersdk.config.session = false;
  }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
-  if(map){map.flyTo({center:[lon,lat],zoom});if(currentMarker)currentMarker.remove();currentMarker=new maptilersdk.Marker({color:'#e53935'}).setLngLat([lon,lat]).addTo(map);}
+  if(map){
+   map.flyTo({center:[lon,lat],zoom});
+   if(currentMarker)currentMarker.remove();
+   const dot=document.createElement('div');dot.className='map-center-dot';dot.setAttribute('aria-label','الموقع المحدد');
+   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+  }
   status('تم تحديد الموقع بنجاح');
  }
  function renderSaved(){
@@ -1852,6 +1871,12 @@ maptilersdk.config.session = false;
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
   map.once('style.load',renderSaved);
  }));
+ el('mapSearchBtn')?.addEventListener('click',()=>{
+  const lat=Number(el('mapSearchLat')?.value),lon=Number(el('mapSearchLon')?.value);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||el('mapSearchLat').value.trim()===''||el('mapSearchLon').value.trim()===''||lat < -90||lat > 90||lon < -180||lon > 180){status('أدخل خط عرض بين -90 و90 وخط طول بين -180 و180',true);return;}
+  showOnMap(lat,lon,17);
+ });
+ ['mapSearchLat','mapSearchLon'].forEach(id=>el(id)?.addEventListener('keydown',e=>{if(e.key==='Enter')el('mapSearchBtn')?.click();}));
  el('mapLocateBtn')?.addEventListener('click',()=>{
   if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}
   status('جارٍ تحديد الموقع…');
