@@ -1878,18 +1878,28 @@ maptilersdk.config.session = false;
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
  window.arkanSurveyMap=map;
  map.on('load',()=>{renderSaved();status('الخريطة جاهزة — انقر على أي نقطة لعرض إحداثياتها');});
- function pickMapPoint(lngLat){
-  const lat=lngLat.lat,lon=lngLat.lng;
+ function showPickedCoordinates(){
+  if(!pickedMarker)return;
+  const p=pickedMarker.getLngLat(),lat=p.lat,lon=p.lng;
+  if(!confirm('تحديث الإحداثي لهذه النقطة؟'))return;
   renderCoordinates(lat,lon);
-  if(!pickedMarker){
-   const dot=document.createElement('div');dot.className='map-picked-point';dot.setAttribute('aria-label','نقطة الإحداثيات المحددة');
-   pickedMarker=new maptilersdk.Marker({element:dot,anchor:'center',draggable:true}).setLngLat([lon,lat]).addTo(map);
-   pickedMarker.on('dragend',()=>{const p=pickedMarker.getLngLat();pickMapPoint(p);});
-  }else pickedMarker.setLngLat([lon,lat]);
   const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);
   const info='E: '+v.E.toFixed(3)+' m\\nN: '+v.Q.toFixed(3)+' m\\nLat: '+lat.toFixed(7)+'\\nLon: '+lon.toFixed(7);
-  pickedMarker.setPopup(new maptilersdk.Popup({offset:10}).setText(info));
-  status('إحداثيات النقطة المحددة: E '+v.E.toFixed(2)+' / N '+v.Q.toFixed(2));
+  pickedMarker.setPopup(new maptilersdk.Popup({offset:10}).setText(info)).togglePopup();
+  status('تم تحديث الإحداثي: E '+v.E.toFixed(2)+' / N '+v.Q.toFixed(2));
+ }
+ function pickMapPoint(lngLat){
+  const lat=lngLat.lat,lon=lngLat.lng;
+  if(!pickedMarker){
+   const dot=document.createElement('div');dot.className='map-picked-point';dot.setAttribute('aria-label','نقطة تحديد الإحداثيات');
+   pickedMarker=new maptilersdk.Marker({element:dot,anchor:'center',draggable:true}).setLngLat([lon,lat]).addTo(map);
+   dot.addEventListener('click',e=>{e.stopPropagation();showPickedCoordinates();});
+   pickedMarker.on('dragend',()=>{pickedMarker.getPopup()?.remove();});
+  }else{
+   pickedMarker.setLngLat([lon,lat]);
+   pickedMarker.getPopup()?.remove();
+  }
+  status('انقر على النقطة البيضاء الصغيرة لتأكيد تحديث الإحداثي');
  }
  map.on('click',e=>pickMapPoint(e.lngLat));
 
@@ -1919,7 +1929,7 @@ maptilersdk.config.session = false;
   },e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
  });
  el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});status('عرض العراق');});
- el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);if(pickedMarker){const p=pickedMarker.getLngLat();pickMapPoint(p);}});
+ el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);if(pickedMarker){pickedMarker.getPopup()?.remove();}});
  el('mapSavePointBtn')?.addEventListener('click',()=>{
   if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}
   const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');points.push(current);localStorage.setItem('arkan_map_points',JSON.stringify(points));renderSaved();status('تم حفظ النقطة على الهاتف');
