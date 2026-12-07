@@ -10,9 +10,34 @@
         <Button android:id="@+id/offlineBack" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:text="رجوع"/>
     </LinearLayout>
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:fillViewport="false" android:background="#102B45" android:scrollbars="none">
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:padding="5dp">
+        <Button android:id="@+id/offStyleStreets" android:layout_width="wrap_content" android:layout_height="42dp" android:text="▤ شوارع"/>
+        <Button android:id="@+id/offStyleSatellite" android:layout_width="wrap_content" android:layout_height="42dp" android:text="▧ فضائية"/>
+        <Button android:id="@+id/offStyleHybrid" android:layout_width="wrap_content" android:layout_height="42dp" android:text="◫ هجينة"/>
+        <Button android:id="@+id/offStyleTopo" android:layout_width="wrap_content" android:layout_height="42dp" android:text="⌁ تضاريس"/>
+        <Button android:id="@+id/offStyleGps" android:layout_width="wrap_content" android:layout_height="42dp" android:text="◎ موقعي"/>
+      </LinearLayout>
+    </HorizontalScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:orientation="horizontal" android:gravity="center" android:background="#172536" android:padding="5dp">
+      <Button android:id="@+id/offToolPoint" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:text="◎ إحداثي"/>
+      <Button android:id="@+id/offToolDistance" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:text="↔ قياس"/>
+      <Button android:id="@+id/offToolArea" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:text="⬠ مساحة"/>
+      <Button android:id="@+id/offFinishArea" android:layout_width="wrap_content" android:layout_height="44dp" android:text="إنهاء"/>
+      <Button android:id="@+id/offClearMeasure" android:layout_width="wrap_content" android:layout_height="44dp" android:text="مسح"/>
+    </LinearLayout>
+    <TextView android:id="@+id/offCoordinateResult" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:background="#26384A" android:textColor="#FFFFFF" android:text="N = —     E = —"
+      android:textStyle="bold" android:textSize="13sp" android:padding="8dp" android:gravity="center"/>
+    <TextView android:id="@+id/offMeasureResult" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:background="#1C3429" android:textColor="#D9FBE4" android:text="اختر أداة القياس"
+      android:textStyle="bold" android:textSize="13sp" android:padding="8dp" android:gravity="center"/>
     <com.maptiler.maptilersdk.map.MTMapViewClassic
         android:id="@+id/offlineMapView" android:layout_width="match_parent"
-        android:layout_height="220dp" android:layout_weight="0"/>
+        android:layout_height="0dp" android:layout_weight="1"/>
     <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:fillViewport="true" android:background="#FFFFFF">
       <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
