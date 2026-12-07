@@ -1930,14 +1930,12 @@ maptilersdk.config.session = false;
    if(!response.ok)throw new Error('HTTP '+response.status);
    const raw=await response.json();
    waybackItems=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||''})).filter(x=>x.releaseDateLabel).sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel));
-   const byYear=new Map();
-   waybackItems.forEach(item=>{const year=item.releaseDateLabel.slice(0,4);byYear.set(year,item);});
-   const years=[...byYear.keys()].sort();
-   sel.innerHTML=years.map(year=>'<option value="'+year+'">'+year+'</option>').join('');
-   if(years.length){
-    sel.value=years[years.length-1];
-    const selected=byYear.get(sel.value);
-    msg.textContent='تم تحميل '+years.length+' سنة تاريخية. الصورة الأولى حديثة، والثانية من سنة '+sel.value+' (إصدار الأرشيف '+selected.releaseDateLabel+').';
+   const datedReleases=[...waybackItems].sort((a,b)=>b.releaseDateLabel.localeCompare(a.releaseDateLabel)||b.releaseNum-a.releaseNum);
+   sel.innerHTML=datedReleases.map(item=>'<option value="'+item.releaseNum+'">'+item.releaseDateLabel+'</option>').join('');
+   if(datedReleases.length){
+    const selected=datedReleases[0];
+    sel.value=String(selected.releaseNum);
+    msg.textContent='تم تحميل '+datedReleases.length+' تاريخاً متاحاً. افتح السهم واختر تاريخ الصورة التاريخية باليوم والشهر والسنة. الصورة الأولى حديثة تلقائياً.';
    }else throw new Error('No dated Wayback releases');
   }catch(e){msg.textContent='تعذر تحميل سنوات الصور التاريخية. تحقق من الإنترنت ثم أعد فتح المقارنة.';console.error('Wayback catalog',e);}
  }
@@ -1953,10 +1951,10 @@ maptilersdk.config.session = false;
  }
  function applyTimeCompareDates(){
   if(!waybackItems.length||!timeCompareMap)return;
-  const year=el('arkanTimeYear').value;
-  const historical=waybackItems.filter(x=>x.releaseDateLabel.startsWith(year)).slice(-1)[0];
+  const releaseNum=Number(el('arkanTimeYear').value);
+  const historical=waybackItems.find(x=>x.releaseNum===releaseNum);
   if(historical)timeCompareMap.setStyle(waybackStyle(historical));
-  el('arkanTimeStatus').textContent='الصورة الحديثة ثابتة في الجهة الأولى، وتقارنها بصورة أرشيف سنة '+year+' (إصدار '+(historical?.releaseDateLabel||'—')+'). تاريخ الإصدار ليس بالضرورة تاريخ التقاط الصورة.';
+  el('arkanTimeStatus').textContent='الصورة الحديثة ثابتة في الجهة الأولى، وتقارنها بصورة الأرشيف بتاريخ '+(historical?.releaseDateLabel||'—')+'. تاريخ الإصدار ليس بالضرورة تاريخ التقاط الصورة.';
  }
  function toggleTimeCompare(open){
   const overlay=el('arkanTimeCompare'),controls=el('arkanTimeControls');
