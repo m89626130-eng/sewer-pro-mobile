@@ -1,6 +1,7 @@
 package com.sewerpro.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.*
@@ -267,7 +268,7 @@ class OfflineMapsActivity : Activity() {
             val loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
                 ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
             if (loc == null) { status.text = "لم يتم الحصول على موقع GPS بعد"; return }
-            controller.flyTo(com.maptiler.maptilersdk.map.options.MTCameraOptions(LngLat(loc.longitude, loc.latitude)))
+            controller.flyTo(com.maptiler.maptilersdk.map.options.MTCameraOptions(LngLat(loc.longitude, loc.latitude)), null)
             status.text = "تم الانتقال إلى موقع GPS"
         } catch (_: SecurityException) { status.text = "اسمح للتطبيق بصلاحية الموقع أولاً" }
     }
