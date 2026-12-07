@@ -4,6 +4,16 @@ import android.app.Activity
 import android.os.Bundle
 import android.view.View
 import android.widget.*
+import android.graphics.Color
+import com.maptiler.maptilersdk.annotations.MTMarker
+import com.maptiler.maptilersdk.events.MTEvent
+import com.maptiler.maptilersdk.map.LngLat
+import com.maptiler.maptilersdk.map.MTMapViewDelegate
+import com.maptiler.maptilersdk.map.types.MTData
+import com.maptiler.maptilersdk.map.style.source.MTGeoJSONSource
+import com.maptiler.maptilersdk.map.style.layer.line.MTLineLayer
+import com.maptiler.maptilersdk.map.style.layer.fill.MTFillLayer
+import java.text.DecimalFormat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +43,12 @@ class OfflineMapsActivity : Activity() {
     private var activePack: MTOfflinePack? = null
     private var progressJob: Job? = null
     private var stateJob: Job? = null
+    private var toolMode = "POINT"
+    private val picked = mutableListOf<LngLat>()
+    private val pointMarkers = mutableListOf<MTMarker>()
+    private var drawingColor = Color.RED
+    private lateinit var resultText: TextView
+    private lateinit var coordinateText: TextView
 
     private val apiKey = "3DxWNIjohUXgNMwYM28B"
     private val styles = listOf("شوارع", "فضائية", "هجينة", "تضاريس")
@@ -44,8 +60,26 @@ class OfflineMapsActivity : Activity() {
         setContentView(R.layout.activity_offline_maps)
         mapView = findViewById(R.id.offlineMapView)
         controller = MTMapViewController(this)
-        mapView.initialize(MTMapReferenceStyle.STREETS, MTMapOptions(), controller)
+        mapView.initialize(MTMapReferenceStyle.SATELLITE, MTMapOptions(), controller)
+        controller.delegate = object : MTMapViewDelegate {
+            override fun onMapViewInitialized() { statusOrNull("الخريطة جاهزة — اختر أداة ثم انقر على الخريطة") }
+            override fun onEventTriggered(event: MTEvent, data: MTData?) {
+                if (event == MTEvent.ON_TAP && data?.coordinate != null) handleMapTap(data.coordinate!!)
+            }
+        }
         status = findViewById(R.id.offStatus)
+        resultText = findViewById(R.id.offMeasureResult)
+        coordinateText = findViewById(R.id.offCoordinateResult)
+        findViewById<Button>(R.id.offToolPoint).setOnClickListener { setMode("POINT") }
+        findViewById<Button>(R.id.offToolDistance).setOnClickListener { setMode("DISTANCE") }
+        findViewById<Button>(R.id.offToolArea).setOnClickListener { setMode("AREA") }
+        findViewById<Button>(R.id.offFinishArea).setOnClickListener { finishArea() }
+        findViewById<Button>(R.id.offClearMeasure).setOnClickListener { clearMeasurement() }
+        findViewById<Button>(R.id.offStyleStreets).setOnClickListener { changeStyle(MTMapReferenceStyle.STREETS) }
+        findViewById<Button>(R.id.offStyleSatellite).setOnClickListener { changeStyle(MTMapReferenceStyle.SATELLITE) }
+        findViewById<Button>(R.id.offStyleHybrid).setOnClickListener { changeStyle(styleValues[2]) }
+        findViewById<Button>(R.id.offStyleTopo).setOnClickListener { changeStyle(MTMapReferenceStyle.TOPO) }
+        findViewById<Button>(R.id.offStyleGps).setOnClickListener { locateGps() }
         progress = findViewById(R.id.offProgress)
         packList = findViewById(R.id.offPackList)
         download = findViewById(R.id.offDownload)
@@ -68,6 +102,174 @@ class OfflineMapsActivity : Activity() {
         download.setOnClickListener { startDownload(false) }
         findViewById<Button>(R.id.offDownloadAll).setOnClickListener { startDownload(true) }
         refreshPacks()
+    }
+
+
+    private fun statusOrNull(message: String) { if (::status.isInitialized) status.text = message }
+
+    private fun setMode(mode: String) {
+        toolMode = mode
+        picked.clear()
+        clearMapDrawing()
+        resultText.text = when (mode) {
+            "DISTANCE" -> "قياس المسافة: انقر على النقطة الأولى ثم الثانية"
+            "AREA" -> "قياس المساحة: انقر على أركان المنطقة ثم اضغط إنهاء المساحة"
+            else -> "تحديد إحداثي: انقر على الموقع المطلوب"
+        }
+        status.text = resultText.text
+    }
+
+    private fun handleMapTap(point: LngLat) {
+        when (toolMode) {
+            "POINT" -> {
+                clearMapDrawing()
+                val marker = MTMarker(point, Color.WHITE)
+                controller.style?.addMarker(marker)
+                pointMarkers.add(marker)
+                val utm = toUtm(point.lat, point.lng)
+                AlertDialog.Builder(this).setTitle("تحديث الإحداثي؟")
+                    .setMessage("هل تريد تحديث إحداثي هذه النقطة؟")
+                    .setNegativeButton("لا", null)
+                    .setPositiveButton("نعم") { _, _ ->
+                        coordinateText.text = "N = ${DecimalFormat("0.000").format(utm.second)} m     E = ${DecimalFormat("0.000").format(utm.first)} m"
+                        status.text = "تم تحديث الإحداثي بنظام UTM Zone 38N"
+                    }.show()
+            }
+            "DISTANCE" -> {
+                if (picked.size >= 2) { picked.clear(); clearMapDrawing() }
+                picked.add(point)
+                addPointMarker(point)
+                if (picked.size == 2) {
+                    val distance = haversine(picked[0], picked[1])
+                    val azimuth = bearing(picked[0], picked[1])
+                    drawGeoJson(false, "#FFD400")
+                    resultText.text = "المسافة: ${DecimalFormat("0.00").format(distance)} م   |   الزاوية: ${DecimalFormat("0.00").format(azimuth)}°"
+                } else resultText.text = "تم تحديد النقطة الأولى — اختر النقطة الثانية"
+            }
+            "AREA" -> {
+                picked.add(point)
+                addPointMarker(point)
+                if (picked.size >= 3) {
+                    val (area, perimeter) = polygonMetrics(picked)
+                    resultText.text = "المساحة: ${DecimalFormat("0.00").format(area)} م²   |   المحيط: ${DecimalFormat("0.00").format(perimeter)} م"
+                    drawGeoJson(true, "#FF0000")
+                } else resultText.text = "تم تحديد ${picked.size} من الأركان — أضف بقية الأركان"
+            }
+        }
+    }
+
+    private fun addPointMarker(p: LngLat) {
+        val marker = MTMarker(p, Color.WHITE)
+        controller.style?.addMarker(marker)
+        pointMarkers.add(marker)
+    }
+
+    private fun finishArea() {
+        if (picked.size < 3) { status.text = "حدد ثلاثة أركان على الأقل"; return }
+        val names = arrayOf("أحمر", "أخضر", "أزرق", "أصفر")
+        val colors = intArrayOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW)
+        AlertDialog.Builder(this).setTitle("اختر لون التظليل").setItems(names) { _, which ->
+            drawingColor = colors[which]
+            drawGeoJson(true, "#%06X".format(0xFFFFFF and drawingColor))
+            val (area, perimeter) = polygonMetrics(picked)
+            resultText.text = "المساحة: ${DecimalFormat("0.00").format(area)} م²   |   المحيط: ${DecimalFormat("0.00").format(perimeter)} م"
+            status.text = "تم إغلاق المساحة وتلوينها"
+        }.show()
+    }
+
+    private fun clearMeasurement() {
+        picked.clear()
+        clearMapDrawing()
+        resultText.text = "تم مسح القياس"
+    }
+
+    private fun clearMapDrawing() {
+        pointMarkers.forEach { runCatching { controller.style?.removeMarker(it) } }
+        pointMarkers.clear()
+        runCatching { controller.style?.removeLayerById("arkan-measure-line") }
+        runCatching { controller.style?.removeLayerById("arkan-measure-fill") }
+        runCatching { controller.style?.removeSourceById("arkan-measure-source") }
+    }
+
+    private fun drawGeoJson(polygon: Boolean, lineColor: String) {
+        val style = controller.style ?: return
+        runCatching { style.removeLayerById("arkan-measure-line") }
+        runCatching { style.removeLayerById("arkan-measure-fill") }
+        runCatching { style.removeSourceById("arkan-measure-source") }
+        val coordinates = org.json.JSONArray()
+        picked.forEach { coordinates.put(org.json.JSONArray().put(it.lng).put(it.lat)) }
+        val geometry = if (polygon) {
+            coordinates.put(org.json.JSONArray().put(picked.first().lng).put(picked.first().lat))
+            org.json.JSONObject().put("type", "Polygon").put("coordinates", org.json.JSONArray().put(coordinates))
+        } else org.json.JSONObject().put("type", "LineString").put("coordinates", coordinates)
+        val feature = org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject()).put("geometry", geometry)
+        val json = org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().put(feature)).toString()
+        runCatching {
+            style.addSource(MTGeoJSONSource.fromJsonString("arkan-measure-source", json))
+            if (polygon) style.addLayer(MTFillLayer("arkan-measure-fill", "arkan-measure-source").apply {
+                color = drawingColor
+                opacity = 0.38
+                outlineColor = drawingColor
+            })
+            style.addLayer(MTLineLayer("arkan-measure-line", "arkan-measure-source").apply {
+                color = Color.parseColor(lineColor)
+                width = 3.5
+            })
+        }.onFailure { status.text = "تعذر رسم القياس: ${it.localizedMessage}" }
+    }
+
+    private fun haversine(a: LngLat, b: LngLat): Double {
+        val r = 6371008.8
+        val p1 = Math.toRadians(a.lat); val p2 = Math.toRadians(b.lat)
+        val dp = Math.toRadians(b.lat - a.lat); val dl = Math.toRadians(b.lng - a.lng)
+        val h = kotlin.math.sin(dp / 2).let { it * it } + kotlin.math.cos(p1) * kotlin.math.cos(p2) * kotlin.math.sin(dl / 2).let { it * it }
+        return 2 * r * kotlin.math.asin(kotlin.math.sqrt(h))
+    }
+
+    private fun bearing(a: LngLat, b: LngLat): Double {
+        val p1 = Math.toRadians(a.lat); val p2 = Math.toRadians(b.lat); val dl = Math.toRadians(b.lng - a.lng)
+        return (Math.toDegrees(kotlin.math.atan2(kotlin.math.sin(dl) * kotlin.math.cos(p2), kotlin.math.cos(p1) * kotlin.math.sin(p2) - kotlin.math.sin(p1) * kotlin.math.cos(p2) * kotlin.math.cos(dl))) + 360) % 360
+    }
+
+    private fun polygonMetrics(points: List<LngLat>): Pair<Double, Double> {
+        val xy = points.map { toUtm(it.lat, it.lng) }
+        var twiceArea = 0.0; var perimeter = 0.0
+        for (i in xy.indices) {
+            val a = xy[i]; val b = xy[(i + 1) % xy.size]
+            twiceArea += a.first * b.second - b.first * a.second
+            perimeter += kotlin.math.hypot(b.first - a.first, b.second - a.second)
+        }
+        return kotlin.math.abs(twiceArea) / 2.0 to perimeter
+    }
+
+    private fun toUtm(lat: Double, lon: Double): Pair<Double, Double> {
+        val a=6378137.0; val e=0.00669437999014; val k=0.9996; val ep=e/(1-e)
+        val p=Math.toRadians(lat); val l=Math.toRadians(lon); val o=Math.toRadians(9.0)
+        val n=a/kotlin.math.sqrt(1-e*kotlin.math.sin(p)*kotlin.math.sin(p))
+        val t=kotlin.math.tan(p).let { it*it }; val c=ep*kotlin.math.cos(p).let { it*it }
+        val aa=kotlin.math.cos(p)*(l-o)
+        val m=a*((1-e/4-3*e*e/64-5*e*e*e/256)*p-(3*e/8+3*e*e/32+45*e*e*e/1024)*kotlin.math.sin(2*p)+(15*e*e/256+45*e*e*e/1024)*kotlin.math.sin(4*p)-(35*e*e*e/3072)*kotlin.math.sin(6*p))
+        val east=k*n*(aa+(1-t+c)*aa*aa*aa/6+(5-18*t+t*t+72*c-58*ep)*aa*aa*aa*aa*aa/120)+500000
+        var north=k*(m+n*kotlin.math.tan(p)*(aa*aa/2+(5-t+9*c+4*c*c)*aa*aa*aa*aa/24+(61-58*t+t*t+600*c-330*ep)*aa*aa*aa*aa*aa*aa/720))
+        if (lat < 0) north += 10000000
+        return east to north
+    }
+
+    private fun changeStyle(style: MTMapReferenceStyle) {
+        controller.style?.setStyle(style)
+        picked.clear()
+        status.text = "تم تغيير نوع الخريطة"
+    }
+
+    private fun locateGps() {
+        val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
+        try {
+            val loc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+            if (loc == null) { status.text = "لم يتم الحصول على موقع GPS بعد"; return }
+            controller.flyTo(com.maptiler.maptilersdk.map.options.MTCameraOptions(LngLat(loc.longitude, loc.latitude)))
+            status.text = "تم الانتقال إلى موقع GPS"
+        } catch (_: SecurityException) { status.text = "اسمح للتطبيق بصلاحية الموقع أولاً" }
     }
 
     private fun number(id: Int): Double? =
