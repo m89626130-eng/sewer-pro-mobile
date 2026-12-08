@@ -881,7 +881,7 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" id="mapMeasureBtn" class="arkan-map-tool-icon" title="قياس الطول" aria-label="قياس الطول"><svg viewBox="0 0 24 24"><path d="M3 16.5 16.5 3 21 7.5 7.5 21 3 16.5Z M7 13l2 2m1-5 2 2m1-5 2 2"/></svg></button>
      <button type="button" id="mapAngleBtn" class="arkan-map-tool-icon" title="قياس الزاوية" aria-label="قياس الزاوية"><svg viewBox="0 0 24 24"><path d="M4 20h16M4 20V4m0 16 14-11M10 20a6 6 0 0 0-6-6"/></svg></button>
      <button type="button" id="mapAreaBtn" class="arkan-map-tool-icon" title="قياس المساحة" aria-label="قياس المساحة"><svg viewBox="0 0 24 24"><path d="m4 18 2-12 12-2 3 13-17 1Z M4 18l8-7 6 6"/></svg></button>
-     <button type="button" id="mapCoordinateSearchBtn" class="arkan-map-tool-icon" title="البحث بالإحداثيات" aria-label="البحث بالإحداثيات"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7v7M7 10.5h7"/></svg></button>
+     <button type="button" id="mapGpsGuideBtn" class="arkan-map-tool-icon" title="التوجيه إلى نقطة الهدف GPS" aria-label="التوجيه GPS"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-13a7 7 0 1 0-14 0c0 6.8 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/><path d="M12 2V0M22 9h2"/></svg></button><button type="button" id="mapCoordinateSearchBtn" class="arkan-map-tool-icon" title="البحث بالإحداثيات" aria-label="البحث بالإحداثيات"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7v7M7 10.5h7"/></svg></button>
      <div id="arkanMeasureFinish" class="arkan-measure-finish" hidden><button type="button" id="arkanMeasureDone" title="إنهاء القياس">✓</button><button type="button" id="arkanMeasureCancel" title="إلغاء القياس">×</button></div>
     </div>
    </div>
@@ -2118,14 +2118,14 @@ maptilersdk.config.session = false;
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('move',updateMapCenterReadout);
- let addingPointMode=false,measureMode=null,measureSelection=[],measureLineMarker=null,measureResultPopup=null,pendingConfirmPopup=null;
+ let addingPointMode=false,measureMode=null,measureSelection=[],measureLineMarker=null,measureResultPopup=null,pendingConfirmPopup=null,gpsGuidanceMode=false,gpsGuidanceStart=null,gpsGuidanceTarget=null,gpsGuidanceWatch=null,gpsGuidanceFeatureId=null;
  function surveyStatus(t){const n=el('mapSurveyToolStatus');if(n)n.textContent=t;}
  function geodesicDistance(a,b){const R=6371008.8,toRad=x=>x*Math.PI/180,dLat=toRad(b.lat-a.lat),dLon=toRad(b.lon-a.lon),q=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));}
  function bearingDegrees(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b.lon-a.lon))*Math.cos(r(b.lat)),x=Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
  function angleAt(a,b,c){let d1=(bearingDegrees(b,a)+360)%360,d2=(bearingDegrees(b,c)+360)%360,d=Math.abs(d2-d1);return Math.min(d,360-d);}
  function utmXY(p){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(p.lat,p.lon,z);return [v.E,v.Q];}
  function polygonArea(points){const xy=points.map(utmXY);let sum=0;for(let i=0;i<xy.length;i++){const j=(i+1)%xy.length;sum+=xy[i][0]*xy[j][1]-xy[j][0]*xy[i][1];}return Math.abs(sum)/2;}
- function setToolActive(id){['mapAddPointBtn','mapMeasureBtn','mapAngleBtn','mapAreaBtn'].forEach(x=>el(x)?.classList.toggle('active',x===id));}
+ function setToolActive(id){['mapAddPointBtn','mapMeasureBtn','mapAngleBtn','mapAreaBtn','mapCoordinateSearchBtn','mapGpsGuideBtn'].forEach(x=>el(x)?.classList.toggle('active',x===id));}
  const SAVED_MEASURE_KEY='arkan_saved_measurements_v1';
  let savedMeasurePopup=null;
  function savedMeasurements(){try{return JSON.parse(localStorage.getItem(SAVED_MEASURE_KEY)||'[]');}catch(_){return [];}}
@@ -2152,7 +2152,7 @@ maptilersdk.config.session = false;
   else if(measureMode==='angle'&&p.length===3){const deg=angleAt(p[0],p[1],p[2]);anchor=p[1];metric={value:deg,unit:'°',label:'الزاوية: '+deg.toFixed(2)+'°'};}
   else if(measureMode==='area'&&p.length>=3){const area=polygonArea(p);metric={value:area,unit:'m²',label:'المساحة: '+area.toFixed(2)+' متر مربع'};}
   else{surveyStatus(measureMode==='angle'?'قياس الزاوية يحتاج ثلاث نقاط.':measureMode==='area'?'قياس المساحة يحتاج ثلاث نقاط على الأقل.':'قياس الطول يحتاج نقطتين على الأقل.');return;}
-  const mode=measureMode;const savedFeature=persistFinishedMeasure(mode,p,metric);selectedMeasureId=savedFeature.properties.uid;refreshSavedMeasurements();drawMeasureGeometry(mode==='area');surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,mode==='length'?'<div style="font-size:17px;line-height:1.35">'+metric.value.toFixed(2)+' m</div><div style="font-size:16px;line-height:1.35">'+metric.bearing.toFixed(1)+'°</div>':'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
+  const mode=measureMode;const savedFeature=persistFinishedMeasure(mode,p,metric);selectedMeasureId=null;refreshSavedMeasurements();surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,mode==='length'?'<div style="font-size:17px;line-height:1.35">'+metric.value.toFixed(2)+' m</div><div style="font-size:16px;line-height:1.35">'+metric.bearing.toFixed(1)+'°</div>':'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
  }
  function showMeasureResult(p,html){if(measureResultPopup)measureResultPopup.remove();measureResultPopup=new maptilersdk.Popup({closeButton:false,closeOnClick:false,anchor:'center',offset:0,className:'arkan-measure-label-popup'}).setLngLat([p.lon,p.lat]).setHTML('<div style="direction:ltr;text-align:center;font-weight:900;color:#fff;text-shadow:-1px -1px 2px #111,1px 1px 2px #111;white-space:nowrap;padding:2px 5px;background:rgba(35,40,50,.18);border-radius:5px">'+html+'</div>').addTo(map);}
  function addMeasureVertex(ll){measureSelection.push({lat:ll.lat,lon:ll.lng});drawMeasureGeometry(false);if(measureMode==='length'&&measureSelection.length>=2)finishMeasurement();else if(measureMode==='angle'&&measureSelection.length===3)finishMeasurement();else{el('arkanMeasureFinish').hidden=measureMode==='length'||measureMode==='angle';surveyStatus(measureMode==='angle'?'اختر النقطة الثالثة لتحديد الزاوية.':measureMode==='area'?'أضف رؤوس المساحة، ثم اضغط ✓ لإنهاء المضلع.':'حدد النقطة الثانية لقياس الطول.');}}
@@ -2184,13 +2184,29 @@ maptilersdk.config.session = false;
 
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
  el('arkanMeasureCancel')?.addEventListener('click',cancelMeasurement);
- map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);});
+ function stopGpsGuidance(){gpsGuidanceMode=false;if(gpsGuidanceWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsGuidanceWatch);gpsGuidanceWatch=null;}setToolActive(null);}
+ function updateGpsGuidance(){
+  if(!gpsGuidanceStart||!gpsGuidanceTarget)return;
+  const distance=geodesicDistance(gpsGuidanceStart,gpsGuidanceTarget),bearing=bearingDegrees(gpsGuidanceStart,gpsGuidanceTarget);
+  const uid=gpsGuidanceFeatureId||('gps-guide-'+Date.now());gpsGuidanceFeatureId=uid;
+  const feature={type:'Feature',id:uid,geometry:{type:'LineString',coordinates:[[gpsGuidanceStart.lon,gpsGuidanceStart.lat],[gpsGuidanceTarget.lon,gpsGuidanceTarget.lat]]},properties:{uid,kind:'gps-guidance',label:'التوجيه GPS: '+distance.toFixed(2)+' متر | الاتجاه: '+bearing.toFixed(1)+'°',value:distance,unit:'m'}};
+  const all=savedMeasurements(),idx=all.findIndex(x=>String((x.properties&&x.properties.uid)||x.id)===String(uid));if(idx>=0)all[idx]=feature;else all.push(feature);persistSavedMeasurements(all);refreshSavedMeasurements();
+  showMeasureResult({lat:(gpsGuidanceStart.lat+gpsGuidanceTarget.lat)/2,lon:(gpsGuidanceStart.lon+gpsGuidanceTarget.lon)/2},'<div style="font-size:16px">'+distance.toFixed(2)+' m</div><div>'+bearing.toFixed(1)+'°</div>');
+ }
+ function startGpsGuidance(){
+  if(!navigator.geolocation){surveyStatus('خدمة GPS غير متاحة على هذا الجهاز.');return;}
+  cancelMeasurement();addingPointMode=false;gpsGuidanceMode=true;gpsGuidanceStart=null;gpsGuidanceTarget=null;gpsGuidanceFeatureId=null;setToolActive('mapGpsGuideBtn');surveyStatus('جارٍ تحديد موقع GPS الحقيقي؛ انتظر ثم انقر على نقطة الهدف بالخريطة.');
+  navigator.geolocation.getCurrentPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};surveyStatus('تم تثبيت موقع GPS كنقطة بداية. انقر على الموقع الهدف في الخريطة.');if(gpsGuidanceTarget)updateGpsGuidance();},err=>{stopGpsGuidance();surveyStatus(err.code===1?'يجب السماح للتطبيق باستخدام الموقع.':'تعذر تحديد GPS؛ تحقق من تشغيل الموقع.');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  if(gpsGuidanceWatch===null)gpsGuidanceWatch=navigator.geolocation.watchPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};if(gpsGuidanceTarget)updateGpsGuidance();},{}, {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+ }
+ el('mapGpsGuideBtn')?.addEventListener('click',startGpsGuidance);
+ map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){gpsGuidanceTarget={lat:e.lngLat.lat,lon:e.lngLat.lng};if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ أعد المحاولة بعد ظهور الموقع.');return;}updateGpsGuidance();surveyStatus('تم رسم خط التوجيه من موقع GPS إلى الهدف. يتحدث الخط مع تغير موقعك.');}});
  function selectSavedMeasurement(feature,lngLat){
   const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
   const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
   const title=document.createElement('div');title.textContent=feature.properties.label||'قياس محفوظ';title.style.cssText='margin:0 0 10px;line-height:1.8;color:#c8102e;overflow-wrap:anywhere';
   const del=document.createElement('button');del.type='button';del.textContent='🗑 حذف هذا الرسم';del.style.cssText='background:#c8102e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:bold;white-space:nowrap';
-  del.onclick=()=>{const all=savedMeasurements();const remaining=all.filter(x=>(x.properties&&x.properties.uid||x.id)!==uid);persistSavedMeasurements(remaining);selectedMeasureId=null;refreshSavedMeasurements();if(savedMeasurePopup){savedMeasurePopup.remove();savedMeasurePopup=null;}surveyStatus('تم حذف الرسم المحدد فقط.');};
+  del.onclick=()=>{const all=savedMeasurements();const remaining=all.filter(x=>String((x.properties&&x.properties.uid)||x.id)!==String(uid));persistSavedMeasurements(remaining);selectedMeasureId=null;refreshSavedMeasurements();if(savedMeasurePopup){savedMeasurePopup.remove();savedMeasurePopup=null;}if(measureResultPopup){measureResultPopup.remove();measureResultPopup=null;}surveyStatus('تم حذف الرسم ومعلوماته نهائياً.');};
   box.append(title,del);if(savedMeasurePopup)savedMeasurePopup.remove();savedMeasurePopup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-measure-delete-popup'}).setDOMContent(box).setLngLat(lngLat).addTo(map);
  }
  const onSavedShapeClick=e=>{if(measureMode||addingPointMode)return;const f=e.features&&e.features[0];if(f)selectSavedMeasurement(f,e.lngLat);};
