@@ -604,9 +604,9 @@ table td,table th{border-color:#4a4a4a!important}
 
 
 <style id="arkan-fixed-center-coordinate-ui">
-.arkan-fixed-center-pin{position:absolute;z-index:7;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;background:#e31332;border:2px solid #fff;box-shadow:0 1px 4px #000b}
+.arkan-fixed-center-pin{position:absolute;z-index:7;left:50%;top:50%;width:8px;height:8px;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;background:#e31332;border:1.5px solid #fff;box-shadow:0 1px 4px #000b}
 .arkan-fixed-center-pin:before,.arkan-fixed-center-pin:after{content:none}
-.arkan-center-coordinates{position:absolute;z-index:8;left:9px;bottom:9px;max-width:calc(100% - 18px);padding:7px 9px;border:1px solid #f16a7c;border-radius:7px;background:#171b22ed;color:#fff;font:700 11px/1.45 Arial,sans-serif;box-shadow:0 2px 8px #0008;pointer-events:none;white-space:normal;direction:ltr;text-align:left}
+.arkan-center-coordinates{position:absolute;z-index:8;left:9px;bottom:9px;max-width:calc(100% - 18px);padding:7px 9px;border:1px solid #f16a7c;border-radius:7px;background:#171b22ed;color:#fff;font:700 11px/1.45 Arial,sans-serif;box-shadow:0 2px 8px #0008;pointer-events:none;white-space:normal;direction:ltr;text-align:left}.arkan-map-tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.arkan-map-tools button{flex:1;min-width:145px;min-height:42px;background:#263547;color:#fff;border:1px solid #73869b;border-radius:8px;font-weight:800}.arkan-map-tools button.active{background:#16834f;border-color:#7bd69f}.arkan-map-tool-status{width:100%;font-size:12px;color:#b7c4d2}.map-measure-arrow{font-size:27px;line-height:1;color:#315dff;text-shadow:0 1px 3px #fff,0 1px 5px #000;transform-origin:center}
 </style>
 
 </head><body>
@@ -858,6 +858,11 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanTimeDivider" class="arkan-time-divider" role="separator" aria-label="اسحب للمقارنة"></div>
    </div>
    </div>
+   <div class="arkan-map-tools">
+    <button type="button" id="mapAddPointBtn">＋ إضافة نقطة</button>
+    <button type="button" id="mapMeasureBtn">📏 قياس الطول والزاوية</button>
+    <div id="mapSurveyToolStatus" class="arkan-map-tool-status">اختر «إضافة نقطة»، ثم المس موقعها على الخريطة واضغط على النقطة البيضاء لتثبيتها.</div>
+   </div>
    <div class="arkan-map-actions">
     <button type="button" id="mapLocateBtn" class="arkan-red-map-btn">📍 تحديد موقعي الحالي</button>
     <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
@@ -879,7 +884,7 @@ table td,table th{border-color:#4a4a4a!important}
  </div></article>
  <div class="grid" style="margin-top:14px">
   <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
-   <div class="roads-field"><label>Latitude — خط العرض</label><input id="mapLat" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>Longitude — خط الطول</label><input id="mapLon" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>UTM Zone</label><input id="mapZone" type="number" min="1" max="60" value="38"></div>
+   <div class="roads-field"><label>Latitude — خط العرض</label><input id="mapLat" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>Longitude — خط الطول</label><input id="mapLon" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>UTM Zone</label><input id="mapZone" type="number" min="1" max="60" value="38"></div><div class="roads-output"><span>UTM Zone + Band</span><strong id="mapUtmZoneBand">38R</strong></div>
    <div class="roads-output"><span>Easting — E (m)</span><strong id="mapE">—</strong></div><div class="roads-output"><span>Northing — N (m)</span><strong id="mapN">—</strong></div><button class="btn btn-primary" type="button" id="mapSavePointBtn">حفظ نقطة الموقع على هذا الجهاز</button><div class="status" id="mapPointStatus">لم يتم تحديد موقع بعد.</div>
   </div></article>
   <article class="card"><div class="card-head"><h3>النقاط المحفوظة</h3><span class="tag" id="mapPointCount">0 نقطة</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>النقطة</th><th>Latitude</th><th>Longitude</th><th>إجراء</th></tr></thead><tbody id="mapSavedPoints"><tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr></tbody></table></div><p class="help">تحفظ النقاط محلياً على الهاتف ضمن بيانات التطبيق.</p></div></article>
@@ -1922,6 +1927,7 @@ maptilersdk.config.session = false;
   if(a)a.textContent=message;
   if(b){b.textContent=message;b.className=warning?'status warn':'status';}
  }
+ function utmBand(lat){const bands='CDEFGHJKLMNPQRSTUVWXX';if(lat < -80 || lat > 84)return '—';return bands[Math.min(20,Math.max(0,Math.floor((lat+80)/8)))];}
  function utm(lat,lon,z){
   const a=6378137,e=.00669437999014,k=.9996,ep=e/(1-e),p=lat*Math.PI/180,l=lon*Math.PI/180,o=((z-1)*6-180+3)*Math.PI/180;
   const N=a/Math.sqrt(1-e*Math.sin(p)**2),T=Math.tan(p)**2,C=ep*Math.cos(p)**2,A=Math.cos(p)*(l-o);
@@ -1943,8 +1949,9 @@ maptilersdk.config.session = false;
  }
  function renderCoordinates(lat,lon){
   current={lat,lon};el('mapLat').value=lat.toFixed(7);el('mapLon').value=lon.toFixed(7);
-  const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);
+  const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);
   el('mapE').textContent=v.E.toFixed(3);el('mapN').textContent=v.Q.toFixed(3);
+  const zoneLabel=el('mapUtmZoneBand');if(zoneLabel)zoneLabel.textContent=z+band;
  }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
@@ -1959,7 +1966,7 @@ maptilersdk.config.session = false;
   el('mapPointCount').textContent=points.length+' نقطة';
   el('mapSavedPoints').innerHTML=points.length?points.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+Number(p.lat).toFixed(6)+'</td><td>'+Number(p.lon).toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
-  if(map)points.forEach((p,i)=>savedMarkers.push(new maptilersdk.Marker({color:'#d58a18'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('MAP-'+String(i+1).padStart(3,'0'))).addTo(map)));
+  if(map)points.forEach((p,i)=>{const marker=new maptilersdk.Marker({color:'#159447'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('P'+(i+1)+' | E '+(p.E??'—')+' | N '+(p.N??'—'))).addTo(map);marker.getElement().addEventListener('click',()=>{if(measureMode)selectMeasurePoint(i);});savedMarkers.push(marker);});
  }
  
  function waybackStyle(item){
@@ -2060,32 +2067,35 @@ maptilersdk.config.session = false;
   const c=map.getCenter(),lat=c.lat,lon=c.lng;
   renderCoordinates(lat,lon);
   const box=el('arkanCenterCoordinates');
-  if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);box.innerHTML='UTM Zone '+z+'<br>E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
+  if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('move',updateMapCenterReadout);
+ let addingPointMode=false,measureMode=false,measureSelection=[],measureLineMarker=null;
+ function surveyStatus(t){const n=el('mapSurveyToolStatus');if(n)n.textContent=t;}
+ function geodesicDistance(a,b){const R=6371008.8,toRad=x=>x*Math.PI/180,dLat=toRad(b.lat-a.lat),dLon=toRad(b.lon-a.lon),q=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.atan2(Math.sqrt(q),Math.sqrt(1-q));}
+ function bearingDegrees(a,b){const r=x=>x*Math.PI/180,y=Math.sin(r(b.lon-a.lon))*Math.cos(r(b.lat)),x=Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+ function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}}
+ function selectMeasurePoint(index){if(!measureMode)return;const pts=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');if(!pts[index])return;if(measureSelection.length===0){measureSelection=[index];surveyStatus('تم اختيار النقطة الأولى. اختر النقطة الخضراء الثانية.');return;}if(measureSelection[0]===index){surveyStatus('اختر نقطة مختلفة لإكمال القياس.');return;}measureSelection.push(index);const a=pts[measureSelection[0]],b=pts[measureSelection[1]],dist=geodesicDistance(a,b),angle=bearingDegrees(a,b),data={type:'Feature',geometry:{type:'LineString',coordinates:[[a.lon,a.lat],[b.lon,b.lat]]},properties:{}};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#526cff','line-width':3,'line-opacity':.95}});}const mid=[(a.lon+b.lon)/2,(a.lat+b.lat)/2],arrow=document.createElement('div');arrow.className='map-measure-arrow';arrow.textContent='➤';arrow.style.transform='rotate('+(angle-90)+'deg)';if(measureLineMarker)measureLineMarker.remove();measureLineMarker=new maptilersdk.Marker({element:arrow,anchor:'center'}).setLngLat(mid).addTo(map);new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:18}).setLngLat(mid).setHTML('<div style="direction:ltr;text-align:center;font-weight:800;color:#17283b">'+dist.toFixed(2)+' m<br>'+angle.toFixed(1)+'°</div>').addTo(map);surveyStatus('الطول: '+dist.toFixed(2)+' m — الزاوية: '+angle.toFixed(1)+'°. اختر نقطتين أخريين لإعادة القياس.');measureSelection=[];}
+ el('mapAddPointBtn')?.addEventListener('click',()=>{addingPointMode=!addingPointMode;measureMode=false;measureSelection=[];el('mapMeasureBtn')?.classList.remove('active');el('mapAddPointBtn')?.classList.toggle('active',addingPointMode);surveyStatus(addingPointMode?'المس الموقع المطلوب على الخريطة لوضع النقطة البيضاء المؤقتة.':'تم إيقاف وضع إضافة النقاط.');});
+ el('mapMeasureBtn')?.addEventListener('click',()=>{measureMode=!measureMode;addingPointMode=false;measureSelection=[];el('mapAddPointBtn')?.classList.remove('active');el('mapMeasureBtn')?.classList.toggle('active',measureMode);if(!measureMode)clearMeasure();surveyStatus(measureMode?'اختر نقطتين خضراوين بالتتابع لقياس المسافة والزاوية.':'تم إيقاف أداة القياس.');});
+ map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);});
  function showPickedCoordinates(){
   if(!pickedMarker)return;
-  const p=pickedMarker.getLngLat(),lat=p.lat,lon=p.lng;
-  if(!confirm('تحديث الإحداثي لهذه النقطة؟'))return;
-  renderCoordinates(lat,lon);
-  const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);
-  const info='E: '+v.E.toFixed(3)+' m\\nN: '+v.Q.toFixed(3)+' m\\nLat: '+lat.toFixed(7)+'\\nLon: '+lon.toFixed(7);
-  pickedMarker.setPopup(new maptilersdk.Popup({offset:10}).setText(info)).togglePopup();
-  status('تم تحديث الإحداثي: E '+v.E.toFixed(2)+' / N '+v.Q.toFixed(2));
+  const p=pickedMarker.getLngLat(),lat=p.lat,lon=p.lng,z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);
+  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');
+  if(!confirm('تثبيت النقطة P'+(points.length+1)+'؟\\nUTM '+z+band+'\\nE: '+v.E.toFixed(3)+' m\\nN: '+v.Q.toFixed(3)+' m'))return;
+  points.push({lat,lon,E:v.E,N:v.Q,zone:z,band});localStorage.setItem('arkan_map_points',JSON.stringify(points));
+  pickedMarker.remove();pickedMarker=null;renderSaved();status('تم تثبيت النقطة الخضراء وحفظ إحداثياتها.');surveyStatus('تم حفظ النقطة. لإضافة نقطة أخرى اضغط «إضافة نقطة» ثم اختر موقعها.');
  }
  function pickMapPoint(lngLat){
   const lat=lngLat.lat,lon=lngLat.lng;
-  if(!pickedMarker){
-   const dot=document.createElement('div');dot.className='map-picked-point';dot.setAttribute('aria-label','نقطة تحديد الإحداثيات');
-   pickedMarker=new maptilersdk.Marker({element:dot,anchor:'center',draggable:true}).setLngLat([lon,lat]).addTo(map);
-   dot.addEventListener('click',e=>{e.stopPropagation();showPickedCoordinates();});
-   pickedMarker.on('dragend',()=>{pickedMarker.getPopup()?.remove();});
-  }else{
-   pickedMarker.setLngLat([lon,lat]);
-   pickedMarker.getPopup()?.remove();
-  }
-  status('انقر على النقطة البيضاء الصغيرة لتأكيد تحديث الإحداثي');
+  if(pickedMarker)pickedMarker.remove();
+  const dot=document.createElement('div');dot.className='map-picked-point';dot.setAttribute('aria-label','نقطة مؤقتة — اضغط للتثبيت');
+  pickedMarker=new maptilersdk.Marker({element:dot,anchor:'center',draggable:true}).setLngLat([lon,lat]).addTo(map);
+  dot.addEventListener('click',e=>{e.stopPropagation();showPickedCoordinates();});
+  pickedMarker.on('dragend',()=>{pickedMarker.getPopup()?.remove();});
+  status('اضغط على النقطة البيضاء لتأكيد الإحداثيات وتثبيتها كنقطة خضراء.');surveyStatus('النقطة البيضاء مؤقتة؛ اضغط عليها ثم اختر نعم لتثبيتها.');
  }
  // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
