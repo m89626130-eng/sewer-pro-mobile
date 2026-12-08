@@ -428,7 +428,7 @@ table td,table th{border-color:#4a4a4a!important}
  .report-sheet,.report-sheet .card-body{background:#fff!important;color:#111!important}
 }
 
-</style>
+ .arkan-measure-label-popup .maplibregl-popup-content,.arkan-measure-label-popup .maptilersdk-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important}.arkan-measure-label-popup .maplibregl-popup-tip,.arkan-measure-label-popup .maptilersdk-popup-tip{display:none!important}</style>
 
 <style id="arkan-compact-all-fields-v1">
 /* Compact form controls consistently across every ARKAN module */
@@ -2121,13 +2121,13 @@ maptilersdk.config.session = false;
  }
  function finishMeasurement(){
   if(!measureMode)return;const p=measureSelection;let metric=null,anchor=p[p.length-1];
-  if(measureMode==='length'&&p.length>=2){let total=0;for(let i=1;i<p.length;i++)total+=geodesicDistance(p[i-1],p[i]);metric={value:total,unit:'m',label:'الطول: '+total.toFixed(2)+' متر'};}
+  if(measureMode==='length'&&p.length>=2){let total=0;for(let i=1;i<p.length;i++)total+=geodesicDistance(p[i-1],p[i]);const bearing=bearingDegrees(p[0],p[p.length-1]);metric={value:total,unit:'m',bearing,label:'الطول: '+total.toFixed(2)+' متر | الاتجاه: '+bearing.toFixed(1)+'°'};anchor={lat:(p[0].lat+p[p.length-1].lat)/2,lon:(p[0].lon+p[p.length-1].lon)/2};}
   else if(measureMode==='angle'&&p.length===3){const deg=angleAt(p[0],p[1],p[2]);anchor=p[1];metric={value:deg,unit:'°',label:'الزاوية: '+deg.toFixed(2)+'°'};}
   else if(measureMode==='area'&&p.length>=3){const area=polygonArea(p);metric={value:area,unit:'m²',label:'المساحة: '+area.toFixed(2)+' متر مربع'};}
   else{surveyStatus(measureMode==='angle'?'قياس الزاوية يحتاج ثلاث نقاط.':measureMode==='area'?'قياس المساحة يحتاج ثلاث نقاط على الأقل.':'قياس الطول يحتاج نقطتين على الأقل.');return;}
-  const mode=measureMode;persistFinishedMeasure(mode,p,metric);drawMeasureGeometry(mode==='area');surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
+  const mode=measureMode;persistFinishedMeasure(mode,p,metric);drawMeasureGeometry(mode==='area');surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,mode==='length'?'<div style="font-size:17px;line-height:1.35">'+metric.value.toFixed(2)+' m</div><div style="font-size:16px;line-height:1.35">'+metric.bearing.toFixed(1)+'°</div>':'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
  }
- function showMeasureResult(p,html){if(measureResultPopup)measureResultPopup.remove();measureResultPopup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:14}).setLngLat([p.lon,p.lat]).setHTML('<div style="direction:ltr;text-align:center;font-weight:800;color:#17283b">'+html+'</div>').addTo(map);}
+ function showMeasureResult(p,html){if(measureResultPopup)measureResultPopup.remove();measureResultPopup=new maptilersdk.Popup({closeButton:false,closeOnClick:false,anchor:'center',offset:0,className:'arkan-measure-label-popup'}).setLngLat([p.lon,p.lat]).setHTML('<div style="direction:ltr;text-align:center;font-weight:900;color:#fff;text-shadow:-1px -1px 2px #111,1px 1px 2px #111;white-space:nowrap;padding:2px 5px;background:rgba(35,40,50,.18);border-radius:5px">'+html+'</div>').addTo(map);}
  function addMeasureVertex(ll){measureSelection.push({lat:ll.lat,lon:ll.lng});drawMeasureGeometry(false);if(measureMode==='length'&&measureSelection.length>=2)finishMeasurement();else if(measureMode==='angle'&&measureSelection.length===3)finishMeasurement();else{el('arkanMeasureFinish').hidden=measureMode==='length'||measureMode==='angle';surveyStatus(measureMode==='angle'?'اختر النقطة الثالثة لتحديد الزاوية.':measureMode==='area'?'أضف رؤوس المساحة، ثم اضغط ✓ لإنهاء المضلع.':'حدد النقطة الثانية لقياس الطول.');}}
  function startMeasurement(mode,id){if(pickedMarker){pickedMarker.remove();pickedMarker=null;}if(pendingConfirmPopup){pendingConfirmPopup.remove();pendingConfirmPopup=null;}addingPointMode=false;clearMeasure();measureMode=mode;setToolActive(id);const done=el('arkanMeasureFinish');if(done)done.hidden=(mode!=='area');surveyStatus(mode==='length'?'اختر نقطتين على الخريطة لقياس الطول.':mode==='angle'?'اختر ثلاث نقاط: بداية الزاوية، رأس الزاوية، ثم نهايتها.':'حدد رؤوس المساحة، ثم اضغط ✓ لحساب المساحة.');}
  function cancelMeasurement(){clearMeasure();measureMode=null;setToolActive(null);surveyStatus('تم إلغاء القياس الحالي فقط؛ القياسات المحفوظة باقية.');}
