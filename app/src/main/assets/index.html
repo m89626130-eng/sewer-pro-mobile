@@ -881,8 +881,17 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" id="mapMeasureBtn" class="arkan-map-tool-icon" title="قياس الطول" aria-label="قياس الطول"><svg viewBox="0 0 24 24"><path d="M3 16.5 16.5 3 21 7.5 7.5 21 3 16.5Z M7 13l2 2m1-5 2 2m1-5 2 2"/></svg></button>
      <button type="button" id="mapAngleBtn" class="arkan-map-tool-icon" title="قياس الزاوية" aria-label="قياس الزاوية"><svg viewBox="0 0 24 24"><path d="M4 20h16M4 20V4m0 16 14-11M10 20a6 6 0 0 0-6-6"/></svg></button>
      <button type="button" id="mapAreaBtn" class="arkan-map-tool-icon" title="قياس المساحة" aria-label="قياس المساحة"><svg viewBox="0 0 24 24"><path d="m4 18 2-12 12-2 3 13-17 1Z M4 18l8-7 6 6"/></svg></button>
+     <button type="button" id="mapCoordinateSearchBtn" class="arkan-map-tool-icon" title="البحث بالإحداثيات" aria-label="البحث بالإحداثيات"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7v7M7 10.5h7"/></svg></button>
      <div id="arkanMeasureFinish" class="arkan-measure-finish" hidden><button type="button" id="arkanMeasureDone" title="إنهاء القياس">✓</button><button type="button" id="arkanMeasureCancel" title="إلغاء القياس">×</button></div>
     </div>
+   </div>
+   <div id="arkanCoordinateSearchPanel" hidden style="position:absolute;z-index:30;right:12px;bottom:64px;width:min(310px,calc(100% - 24px));padding:12px;background:#fff;border:1px solid #9aaabd;border-radius:10px;box-shadow:0 4px 18px #0005;color:#17283b;direction:rtl">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="color:#c8102e">البحث عن موقع بالإحداثيات</strong><button type="button" id="arkanCoordinateSearchClose" aria-label="إغلاق">×</button></div>
+    <label style="display:block;font-size:12px;margin:5px 0">رقم Zone</label><input id="arkanSearchZone" type="number" min="1" max="60" value="38" style="width:100%;padding:8px;direction:ltr">
+    <label style="display:block;font-size:12px;margin:5px 0">Easting — E (m)</label><input id="arkanSearchE" type="number" step="0.001" placeholder="مثال: 500000" style="width:100%;padding:8px;direction:ltr">
+    <label style="display:block;font-size:12px;margin:5px 0">Northing — N (m)</label><input id="arkanSearchN" type="number" step="0.001" placeholder="مثال: 3500000" style="width:100%;padding:8px;direction:ltr">
+    <div style="display:flex;gap:7px;margin-top:10px"><button type="button" id="arkanCoordinateSearchGo" style="flex:1;background:#1478bc;color:white;border:0;border-radius:7px;padding:9px;font-weight:bold">اذهب إلى الموقع</button><button type="button" id="arkanCoordinateSearchCancel" style="background:#64748b;color:white;border:0;border-radius:7px;padding:9px">إلغاء</button></div>
+    <div id="arkanCoordinateSearchStatus" style="font-size:12px;margin-top:7px;color:#c8102e"></div>
    </div>
    <div id="mapSurveyToolStatus" class="arkan-map-tool-status">أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.</div>
    </div>
@@ -2157,6 +2166,22 @@ maptilersdk.config.session = false;
  el('mapMeasureBtn')?.addEventListener('click',()=>startMeasurement('length','mapMeasureBtn'));
  el('mapAngleBtn')?.addEventListener('click',()=>startMeasurement('angle','mapAngleBtn'));
  el('mapAreaBtn')?.addEventListener('click',()=>startMeasurement('area','mapAreaBtn'));
+ let coordinateTargetMarker=null;
+ const coordinatePanel=el('arkanCoordinateSearchPanel');
+ function closeCoordinateSearch(){if(coordinatePanel)coordinatePanel.hidden=true;}
+ el('mapCoordinateSearchBtn')?.addEventListener('click',()=>{cancelMeasurement();addingPointMode=false;setToolActive('mapCoordinateSearchBtn');if(coordinatePanel){coordinatePanel.hidden=!coordinatePanel.hidden;el('arkanSearchZone').value=el('mapZone').value||38;}});
+ el('arkanCoordinateSearchClose')?.addEventListener('click',closeCoordinateSearch);
+ el('arkanCoordinateSearchCancel')?.addEventListener('click',closeCoordinateSearch);
+ el('arkanCoordinateSearchGo')?.addEventListener('click',()=>{
+  const z=Number(el('arkanSearchZone').value),E=Number(el('arkanSearchE').value),N=Number(el('arkanSearchN').value),msg=el('arkanCoordinateSearchStatus');
+  if(!Number.isInteger(z)||z<1||z>60||!Number.isFinite(E)||!Number.isFinite(N)||E<100000||E>900000||N<0||N>10000000){msg.textContent='تحقق من Zone وقيَم E وN المدخلة.';return;}
+  const p=inverseUtm(E,N,z);
+  if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat < -80||p.lat>84||p.lon < -180||p.lon>180){msg.textContent='الإحداثيات خارج نطاق UTM الصحيح.';return;}
+  el('mapZone').value=z;renderCoordinates(p.lat,p.lon);
+  if(map){map.flyTo({center:[p.lon,p.lat],zoom:17});if(coordinateTargetMarker)coordinateTargetMarker.remove();const dot=document.createElement('div');dot.style.cssText='width:12px;height:12px;border-radius:50%;background:#e11d48;border:2px solid white;box-shadow:0 1px 6px #0009';coordinateTargetMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(map);}
+  msg.textContent='تم الوصول إلى الموقع: Zone '+z+utmBand(p.lat)+' | E '+E.toFixed(3)+' | N '+N.toFixed(3);surveyStatus(msg.textContent);closeCoordinateSearch();setToolActive(null);
+ });
+
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
  el('arkanMeasureCancel')?.addEventListener('click',cancelMeasurement);
  map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);});
