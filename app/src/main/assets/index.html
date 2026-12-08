@@ -428,7 +428,7 @@ table td,table th{border-color:#4a4a4a!important}
  .report-sheet,.report-sheet .card-body{background:#fff!important;color:#111!important}
 }
 
- .arkan-measure-label-popup .maplibregl-popup-content,.arkan-measure-label-popup .maptilersdk-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important}.arkan-measure-label-popup .maplibregl-popup-tip,.arkan-measure-label-popup .maptilersdk-popup-tip{display:none!important}</style>
+ .arkan-measure-label-popup .maplibregl-popup-content,.arkan-measure-label-popup .maptilersdk-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important}.arkan-measure-label-popup .maplibregl-popup-tip,.arkan-measure-label-popup .maptilersdk-popup-tip{display:none!important}.arkan-point-coordinate-popup .maplibregl-popup-content,.arkan-point-coordinate-popup .maptilersdk-popup-content,.arkan-measure-delete-popup .maplibregl-popup-content,.arkan-measure-delete-popup .maptilersdk-popup-content{padding:0!important;background:#fff!important;color:#c8102e!important;border-radius:9px!important;box-shadow:0 3px 14px #0005!important;max-width:290px!important}.arkan-point-coordinate-popup .maplibregl-popup-tip,.arkan-point-coordinate-popup .maptilersdk-popup-tip{border-top-color:#fff!important;border-bottom-color:#fff!important}</style>
 
 <style id="arkan-compact-all-fields-v1">
 /* Compact form controls consistently across every ARKAN module */
@@ -1989,7 +1989,22 @@ maptilersdk.config.session = false;
   el('mapPointCount').textContent=points.length+' نقطة';
   el('mapSavedPoints').innerHTML=points.length?points.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+Number(p.lat).toFixed(6)+'</td><td>'+Number(p.lon).toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
-  if(map)points.forEach((p,i)=>{const dot=document.createElement('div');dot.className='arkan-saved-green-dot';const marker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).setPopup(new maptilersdk.Popup().setText('P'+(i+1)+' | E '+(p.E??'—')+' | N '+(p.N??'—'))).addTo(map);marker.getElement().addEventListener('click',()=>{if(measureMode)selectMeasurePoint(i);});savedMarkers.push(marker);});
+  if(map)points.forEach((p,i)=>{
+  const z=Number(p.zone||el('mapZone').value||38),band=p.band||utmBand(Number(p.lat)),v=utm(Number(p.lat),Number(p.lon),z);
+  const E=Number.isFinite(Number(p.E))?Number(p.E):v.E,N=Number.isFinite(Number(p.N))?Number(p.N):v.Q;
+  const card=document.createElement('div');card.style.cssText='min-width:230px;max-width:280px;box-sizing:border-box;padding:12px 14px;direction:rtl;text-align:right;background:#fff;color:#c8102e;font:800 14px/1.9 Arial,sans-serif;border-radius:9px';
+  const title=document.createElement('div');title.textContent='إحداثيات النقطة رقم '+(i+1);title.style.cssText='font-size:16px;color:#c8102e;margin-bottom:5px';
+  const zone=document.createElement('div');zone.textContent='UTM Zone: '+z+band;
+  const east=document.createElement('div');east.textContent='E: '+E.toFixed(3)+' m';
+  const north=document.createElement('div');north.textContent='N: '+N.toFixed(3)+' m';
+  const lat=document.createElement('div');lat.textContent='Latitude: '+Number(p.lat).toFixed(7);
+  const lon=document.createElement('div');lon.textContent='Longitude: '+Number(p.lon).toFixed(7);
+  card.append(title,zone,east,north,lat,lon);
+  const dot=document.createElement('div');dot.className='arkan-saved-green-dot';dot.title='P'+(i+1);
+  const popup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-point-coordinate-popup'}).setDOMContent(card);
+  const marker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).setPopup(popup).addTo(map);
+  savedMarkers.push(marker);
+ });
  }
  
  function waybackStyle(item){
@@ -2106,17 +2121,20 @@ maptilersdk.config.session = false;
  let savedMeasurePopup=null;
  function savedMeasurements(){try{return JSON.parse(localStorage.getItem(SAVED_MEASURE_KEY)||'[]');}catch(_){return [];}}
  function persistSavedMeasurements(items){localStorage.setItem(SAVED_MEASURE_KEY,JSON.stringify(items));}
+ let selectedMeasureId=null;
  function ensureSavedMeasurementLayers(){
   if(!map.getSource('arkanSavedMeasures'))map.addSource('arkanSavedMeasures',{type:'geojson',data:{type:'FeatureCollection',features:savedMeasurements()}});
-  if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.22}});
-  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',paint:{'line-color':'#315dff','line-width':3}});
+  if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':['case',['==',['get','uid'],selectedMeasureId||''],'#e11d48','#315dff'],'fill-opacity':.28}});
+  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',paint:{'line-color':['case',['==',['get','uid'],selectedMeasureId||''],'#e11d48','#315dff'],'line-width':4,'line-opacity':1,'line-cap':'round','line-join':'round'}});
+  if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',paint:{'line-color':'#000','line-opacity':0,'line-width':18}});
  }
  function refreshSavedMeasurements(){if(!map||!map.isStyleLoaded())return;ensureSavedMeasurementLayers();map.getSource('arkanSavedMeasures').setData({type:'FeatureCollection',features:savedMeasurements()});}
  function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}const done=el('arkanMeasureFinish');if(done)done.hidden=true;}
  function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#315dff','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
  function persistFinishedMeasure(mode,points,metric){
   const coords=points.map(p=>[p.lon,p.lat]),geometry=mode==='area'?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};
-  const feature={type:'Feature',id:'measure-'+Date.now()+'-'+Math.floor(Math.random()*100000),geometry,properties:{kind:mode,label:metric.label,value:metric.value,unit:metric.unit}};
+  const uid='measure-'+Date.now()+'-'+Math.floor(Math.random()*100000);
+  const feature={type:'Feature',id:uid,geometry,properties:{uid,kind:mode,label:metric.label,value:metric.value,unit:metric.unit}};
   const all=savedMeasurements();all.push(feature);persistSavedMeasurements(all);refreshSavedMeasurements();return feature;
  }
  function finishMeasurement(){
@@ -2125,7 +2143,7 @@ maptilersdk.config.session = false;
   else if(measureMode==='angle'&&p.length===3){const deg=angleAt(p[0],p[1],p[2]);anchor=p[1];metric={value:deg,unit:'°',label:'الزاوية: '+deg.toFixed(2)+'°'};}
   else if(measureMode==='area'&&p.length>=3){const area=polygonArea(p);metric={value:area,unit:'m²',label:'المساحة: '+area.toFixed(2)+' متر مربع'};}
   else{surveyStatus(measureMode==='angle'?'قياس الزاوية يحتاج ثلاث نقاط.':measureMode==='area'?'قياس المساحة يحتاج ثلاث نقاط على الأقل.':'قياس الطول يحتاج نقطتين على الأقل.');return;}
-  const mode=measureMode;persistFinishedMeasure(mode,p,metric);drawMeasureGeometry(mode==='area');surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,mode==='length'?'<div style="font-size:17px;line-height:1.35">'+metric.value.toFixed(2)+' m</div><div style="font-size:16px;line-height:1.35">'+metric.bearing.toFixed(1)+'°</div>':'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
+  const mode=measureMode;const savedFeature=persistFinishedMeasure(mode,p,metric);selectedMeasureId=savedFeature.properties.uid;refreshSavedMeasurements();drawMeasureGeometry(mode==='area');surveyStatus(metric.label+' — تم حفظ الرسم على الخريطة.');showMeasureResult(anchor,mode==='length'?'<div style="font-size:17px;line-height:1.35">'+metric.value.toFixed(2)+' m</div><div style="font-size:16px;line-height:1.35">'+metric.bearing.toFixed(1)+'°</div>':'<b>'+metric.value.toFixed(2)+' '+metric.unit+'</b>');measureMode=null;measureSelection=[];if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');const done=el('arkanMeasureFinish');if(done)done.hidden=true;setToolActive(null);
  }
  function showMeasureResult(p,html){if(measureResultPopup)measureResultPopup.remove();measureResultPopup=new maptilersdk.Popup({closeButton:false,closeOnClick:false,anchor:'center',offset:0,className:'arkan-measure-label-popup'}).setLngLat([p.lon,p.lat]).setHTML('<div style="direction:ltr;text-align:center;font-weight:900;color:#fff;text-shadow:-1px -1px 2px #111,1px 1px 2px #111;white-space:nowrap;padding:2px 5px;background:rgba(35,40,50,.18);border-radius:5px">'+html+'</div>').addTo(map);}
  function addMeasureVertex(ll){measureSelection.push({lat:ll.lat,lon:ll.lng});drawMeasureGeometry(false);if(measureMode==='length'&&measureSelection.length>=2)finishMeasurement();else if(measureMode==='angle'&&measureSelection.length===3)finishMeasurement();else{el('arkanMeasureFinish').hidden=measureMode==='length'||measureMode==='angle';surveyStatus(measureMode==='angle'?'اختر النقطة الثالثة لتحديد الزاوية.':measureMode==='area'?'أضف رؤوس المساحة، ثم اضغط ✓ لإنهاء المضلع.':'حدد النقطة الثانية لقياس الطول.');}}
@@ -2142,9 +2160,18 @@ maptilersdk.config.session = false;
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
  el('arkanMeasureCancel')?.addEventListener('click',cancelMeasurement);
  map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);});
- map.on('click','arkanSavedMeasuresLine',e=>{if(measureMode||addingPointMode)return;const f=e.features&&e.features[0];if(f)showSavedMeasureDelete(f,e.lngLat);});
- map.on('click','arkanSavedMeasuresFill',e=>{if(measureMode||addingPointMode)return;const f=e.features&&e.features[0];if(f)showSavedMeasureDelete(f,e.lngLat);});
- function showSavedMeasureDelete(feature,lngLat){const id=feature.id;const box=document.createElement('div');box.style.cssText='direction:rtl;text-align:center;color:#17283b;font-weight:800';const title=document.createElement('div');title.textContent=feature.properties.label||'قياس محفوظ';title.style.marginBottom='8px';const del=document.createElement('button');del.type='button';del.textContent='🗑 حذف هذا الرسم';del.style.cssText='background:#c8102e;color:white;border:0;border-radius:8px;padding:8px 12px;font-weight:bold';del.onclick=()=>{persistSavedMeasurements(savedMeasurements().filter(x=>x.id!==id));refreshSavedMeasurements();if(savedMeasurePopup){savedMeasurePopup.remove();savedMeasurePopup=null;}surveyStatus('تم حذف الرسم المحدد فقط.');};box.append(title,del);if(savedMeasurePopup)savedMeasurePopup.remove();savedMeasurePopup=new maptilersdk.Popup({closeButton:true,offset:12}).setDOMContent(box).setLngLat(lngLat).addTo(map);}
+ function selectSavedMeasurement(feature,lngLat){
+  const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
+  const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
+  const title=document.createElement('div');title.textContent=feature.properties.label||'قياس محفوظ';title.style.cssText='margin:0 0 10px;line-height:1.8;color:#c8102e;overflow-wrap:anywhere';
+  const del=document.createElement('button');del.type='button';del.textContent='🗑 حذف هذا الرسم';del.style.cssText='background:#c8102e;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:bold;white-space:nowrap';
+  del.onclick=()=>{const all=savedMeasurements();const remaining=all.filter(x=>(x.properties&&x.properties.uid||x.id)!==uid);persistSavedMeasurements(remaining);selectedMeasureId=null;refreshSavedMeasurements();if(savedMeasurePopup){savedMeasurePopup.remove();savedMeasurePopup=null;}surveyStatus('تم حذف الرسم المحدد فقط.');};
+  box.append(title,del);if(savedMeasurePopup)savedMeasurePopup.remove();savedMeasurePopup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-measure-delete-popup'}).setDOMContent(box).setLngLat(lngLat).addTo(map);
+ }
+ const onSavedShapeClick=e=>{if(measureMode||addingPointMode)return;const f=e.features&&e.features[0];if(f)selectSavedMeasurement(f,e.lngLat);};
+ map.on('click','arkanSavedMeasuresLine',onSavedShapeClick);
+ map.on('click','arkanSavedMeasuresHit',onSavedShapeClick);
+ map.on('click','arkanSavedMeasuresFill',onSavedShapeClick);
  map.on('mouseenter','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='');map.on('mouseenter','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='');
   // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
