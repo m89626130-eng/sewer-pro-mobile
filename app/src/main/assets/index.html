@@ -2132,12 +2132,23 @@ maptilersdk.config.session = false;
  function persistSavedMeasurements(items){localStorage.setItem(SAVED_MEASURE_KEY,JSON.stringify(items));}
  let selectedMeasureId=null;
  function ensureSavedMeasurementLayers(){
+  if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanSavedMeasures'))map.addSource('arkanSavedMeasures',{type:'geojson',data:{type:'FeatureCollection',features:savedMeasurements()}});
-  if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':['case',['==',['get','uid'],selectedMeasureId||''],'#e11d48','#315dff'],'fill-opacity':.28}});
-  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',paint:{'line-color':['case',['==',['get','uid'],selectedMeasureId||''],'#e11d48','#315dff'],'line-width':4,'line-opacity':1,'line-cap':'round','line-join':'round'}});
-  if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',paint:{'line-color':'#000','line-opacity':0,'line-width':18}});
+  if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.22}});
+  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#087bff','line-width':6,'line-opacity':1,'line-cap':'round','line-join':'round'}});
+  if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#000','line-opacity':0,'line-width':20}});
+  try{map.moveLayer('arkanSavedMeasuresFill');map.moveLayer('arkanSavedMeasuresLine');map.moveLayer('arkanSavedMeasuresHit');}catch(_){}
+  return true;
  }
- function refreshSavedMeasurements(){if(!map||!map.isStyleLoaded())return;ensureSavedMeasurementLayers();map.getSource('arkanSavedMeasures').setData({type:'FeatureCollection',features:savedMeasurements()});}
+ let savedMeasureRefreshTimer=null;
+ function refreshSavedMeasurements(){
+  if(!map)return;
+  if(!map.isStyleLoaded()){clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,250);return;}
+  try{if(!ensureSavedMeasurementLayers())return;const src=map.getSource('arkanSavedMeasures');if(src)src.setData({type:'FeatureCollection',features:savedMeasurements()});}
+  catch(err){console.warn('Saved measurement render retry',err);clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,350);}
+ }
+ map.on('style.load',()=>{refreshSavedMeasurements();});
+ map.on('idle',()=>{if(savedMeasurements().length&&(!map.getLayer('arkanSavedMeasuresLine')||!map.getSource('arkanSavedMeasures')))refreshSavedMeasurements();});
  function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}const done=el('arkanMeasureFinish');if(done)done.hidden=true;}
  function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#315dff','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
  function persistFinishedMeasure(mode,points,metric){
