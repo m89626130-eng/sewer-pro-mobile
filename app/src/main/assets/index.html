@@ -604,10 +604,9 @@ table td,table th{border-color:#4a4a4a!important}
 
 
 <style id="arkan-fixed-center-coordinate-ui">
-.arkan-fixed-center-pin{position:absolute;z-index:7;left:50%;top:50%;width:30px;height:38px;transform:translate(-50%,-50%);pointer-events:none;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 3px #000b)}
-.arkan-fixed-center-pin:before{content:"";position:absolute;width:18px;height:18px;background:#e31332;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
-.arkan-fixed-center-pin:after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;z-index:1}
-.arkan-center-coordinates{position:absolute;z-index:8;left:9px;bottom:9px;max-width:calc(100% - 18px);padding:7px 9px;border:1px solid #f16a7c;border-radius:7px;background:#171b22ed;color:#fff;font:600 11px/1.35 Arial,sans-serif;box-shadow:0 2px 8px #0008;pointer-events:none;white-space:normal}
+.arkan-fixed-center-pin{position:absolute;z-index:7;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);pointer-events:none;border-radius:50%;background:#e31332;border:2px solid #fff;box-shadow:0 1px 4px #000b}
+.arkan-fixed-center-pin:before,.arkan-fixed-center-pin:after{content:none}
+.arkan-center-coordinates{position:absolute;z-index:8;left:9px;bottom:9px;max-width:calc(100% - 18px);padding:7px 9px;border:1px solid #f16a7c;border-radius:7px;background:#171b22ed;color:#fff;font:700 11px/1.45 Arial,sans-serif;box-shadow:0 2px 8px #0008;pointer-events:none;white-space:normal;direction:ltr;text-align:left}
 </style>
 
 </head><body>
@@ -2061,7 +2060,7 @@ maptilersdk.config.session = false;
   const c=map.getCenter(),lat=c.lat,lon=c.lng;
   renderCoordinates(lat,lon);
   const box=el('arkanCenterCoordinates');
-  if(box)box.textContent='Lat: '+lat.toFixed(7)+'   Lon: '+lon.toFixed(7);
+  if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z);box.innerHTML='UTM Zone '+z+'<br>E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('move',updateMapCenterReadout);
