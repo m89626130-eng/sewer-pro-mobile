@@ -2117,7 +2117,7 @@ maptilersdk.config.session = false;
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
- map.on('move',updateMapCenterReadout);
+ map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
  let addingPointMode=false,measureMode=null,measureSelection=[],measureLineMarker=null,measureResultPopup=null,pendingConfirmPopup=null,gpsGuidanceMode=false,gpsGuidanceStart=null,gpsGuidanceTarget=null,gpsGuidanceWatch=null,gpsGuidanceFeatureId=null;
  function surveyStatus(t){const n=el('mapSurveyToolStatus');if(n)n.textContent=t;}
@@ -2219,7 +2219,7 @@ maptilersdk.config.session = false;
   const distance=geodesicDistance(gpsGuidanceStart,gpsGuidanceTarget),bearing=bearingDegrees(gpsGuidanceStart,gpsGuidanceTarget);
   const feature={type:'Feature',geometry:{type:'LineString',coordinates:[[gpsGuidanceStart.lon,gpsGuidanceStart.lat],[gpsGuidanceTarget.lon,gpsGuidanceTarget.lat]]},properties:{kind:'gps-guidance'}};
   if(ensureGpsGuidanceLayer()){const source=map.getSource('arkanGpsGuidanceSource');if(source)source.setData({type:'FeatureCollection',features:[feature]});}
-  showMeasureResult({lat:(gpsGuidanceStart.lat+gpsGuidanceTarget.lat)/2,lon:(gpsGuidanceStart.lon+gpsGuidanceTarget.lon)/2},'<div style="font-size:16px;font-weight:800">المسافة: '+distance.toFixed(2)+' m</div><div>الاتجاه: '+bearing.toFixed(1)+'°</div>');
+  showMeasureResult({lat:(gpsGuidanceStart.lat+gpsGuidanceTarget.lat)/2,lon:(gpsGuidanceStart.lon+gpsGuidanceTarget.lon)/2},'<div style="font-size:11px;line-height:1.15;font-weight:700">'+distance.toFixed(2)+' m&nbsp; | &nbsp;'+bearing.toFixed(1)+'°</div>');
  }
  function startGpsGuidance(){
   if(gpsGuidanceMode){stopGpsGuidance();surveyStatus('تم إيقاف التوجيه GPS.');return;}
