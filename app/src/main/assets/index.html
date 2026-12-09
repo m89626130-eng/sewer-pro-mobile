@@ -626,6 +626,12 @@ table td,table th{border-color:#4a4a4a!important}
 
 </style>
 
+<style id="arkanOverlayTouchStyle">
+#arkanOverlayGestureHint{position:absolute;left:14px;top:14px;z-index:30;width:42px;height:42px;border:2px solid #fff;border-radius:12px;background:#d71936;color:#fff;box-shadow:0 2px 10px #0008;font-size:23px;display:none;align-items:center;justify-content:center;cursor:pointer}
+#arkanOverlayGestureHint[hidden]{display:none!important}
+#arkanMap{position:relative}
+#arkanOverlayManual{display:none!important}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
@@ -1674,7 +1680,8 @@ function openArkanAssistant(){
    <div id="arkanAiMessages" style="padding:14px;overflow:auto;min-height:180px;max-height:48vh;display:flex;flex-direction:column;gap:10px">
     <div style="background:#26394d;padding:11px;border-radius:12px;line-height:1.8">أهلاً بك. أستطيع مساعدتك في حسابات الصرف الصحي وأعمال الطرق والكميات وشرح أدوات البرنامج. اكتب سؤالك أو اختر أحد المواضيع أدناه.<br><small style="color:#c1d0df">يعمل هذا الإصدار محلياً دون اتصال؛ ليس مربوطاً بخدمة ذكاء اصطناعي سحابية.</small></div>
    </div>
-   <div style="display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 10px">
+   <div style="display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 10px"><button id="arkanOverlayGestureHint" type="button" title="مسح الصورة" aria-label="مسح الصورة">⌫</button>
+ 
     <button class="arkanAiQuick" data-q="اشرح لي حساب منسوب أسفل البوري">حساب البوري</button>
     <button class="arkanAiQuick" data-q="اشرح لي حساب عمق المنهول">عمق المنهول</button>
     <button class="arkanAiQuick" data-q="اشرح لي حساب كميات الطرق">كميات الطرق</button>
@@ -2631,28 +2638,39 @@ maptilersdk.config.session = false;
   const coords=overlayCorners();if(!coords)return;
   map.addSource('arkan-custom-image',{type:'image',url:overlayImageData,coordinates:coords});
   map.addLayer({id:'arkan-custom-image-layer',type:'raster',source:'arkan-custom-image',paint:{'raster-opacity':Number(overlayPlacement.opacity??60)/100,'raster-fade-duration':0}});
-  if(overlayMarker){overlayMarker.remove();overlayMarker=null;}
-  if(overlayPlacement.mode==='manual'){
-   const handle=document.createElement('div');handle.textContent='✥';handle.title='اسحب لتحريك الصورة';handle.style.cssText='width:34px;height:34px;border-radius:50%;background:#ffb000;color:#111;border:2px solid white;display:grid;place-items:center;font-size:22px;font-weight:bold;box-shadow:0 1px 8px #0008;cursor:move;touch-action:none';
-   overlayMarker=new maptilersdk.Marker({element:handle,draggable:true}).setLngLat(overlayPlacement.center).addTo(map);
-   overlayMarker.on('drag',()=>{overlayPlacement.center=[overlayMarker.getLngLat().lng,overlayMarker.getLngLat().lat];overlaySave();overlayRenderImageOnly();});
-   overlayMarker.on('dragend',()=>overlaySave());
-  }
+  const erase=el('arkanOverlayGestureHint');if(erase)erase.style.display=overlayPlacement.visible===false?'none':'flex';
  }
  function overlayRenderImageOnly(){try{const s=map.getSource('arkan-custom-image');if(s)s.setCoordinates(overlayCorners());}catch(e){}}
- function overlaySetOpacity(v){if(!overlayPlacement)return;overlayPlacement.opacity=Number(v);overlaySave();const l=map.getLayer('arkan-custom-image-layer');if(l)map.setPaintProperty('arkan-custom-image-layer','raster-opacity',Number(v)/100);el('arkanOverlayOpacityValue').textContent=v+'%';}
- function overlayPlaceAtCenter(){const c=map.getCenter();overlayPlacement={mode:'manual',center:[c.lng,c.lat],width:Number(el('arkanOverlayWidth').value)||100,height:Number(el('arkanOverlayHeight').value)||100,rotation:Number(el('arkanOverlayRotation').value)||0,zone:Number(el('arkanOverlayZone').value)||38,opacity:Number(el('arkanOverlayOpacity').value)};overlaySave();overlayRender();overlayStatus('تم وضع الصورة. اسحب مقبض ✥ لتحريكها، وعدّل العرض والارتفاع والدوران للمطابقة.');}
+ function overlaySave(){try{localStorage.setItem('arkan_custom_overlay',JSON.stringify(overlayPlacement));}catch(e){}}
+ function overlayGestureSetup(){
+  const host=map.getCanvasContainer();if(!host||host.dataset.arkanOverlayGestures)return;host.dataset.arkanOverlayGestures='1';
+  const pts=new Map();let start=null;
+  const point=e=>({x:e.clientX,y:e.clientY});
+  const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  const begin=()=>{if(!overlayPlacement||overlayPlacement.mode!=='manual'||overlayPlacement.visible===false)return;const v=[...pts.values()];if(v.length===1)start={kind:'move',center:[...overlayPlacement.center],screen:v[0]};else if(v.length===2)start={kind:'transform',width:overlayPlacement.width,height:overlayPlacement.height,rotation:overlayPlacement.rotation||0,mid:midpoint(v[0],v[1]),dist:distance(v[0],v[1]),angle:angle(v[0],v[1])};};
+  host.addEventListener('pointerdown',e=>{if(!overlayPlacement||overlayPlacement.mode!=='manual'||overlayPlacement.visible===false)return;e.preventDefault();e.stopPropagation();host.setPointerCapture?.(e.pointerId);pts.set(e.pointerId,point(e));begin();},{passive:false});
+  host.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!overlayPlacement)return;e.preventDefault();e.stopPropagation();pts.set(e.pointerId,point(e));const v=[...pts.values()];if(v.length===1&&start?.kind==='move'){const old=map.unproject([start.screen.x,start.screen.y]),now=map.unproject([v[0].x,v[0].y]);overlayPlacement.center=[start.center[0]+old.lng-now.lng,start.center[1]+old.lat-now.lat];overlayRenderImageOnly();}else if(v.length>=2&&start?.kind==='transform'){const mid=midpoint(v[0],v[1]),d=distance(v[0],v[1]),ang=angle(v[0],v[1]);const old=map.unproject([start.mid.x,start.mid.y]),now=map.unproject([mid.x,mid.y]);const scale=Math.max(.05,Math.min(20,d/Math.max(1,start.dist)));overlayPlacement.width=start.width*scale;overlayPlacement.height=start.height*scale;overlayPlacement.rotation=start.rotation+(ang-start.angle);overlayPlacement.center=[overlayPlacement.center[0]+old.lng-now.lng,overlayPlacement.center[1]+old.lat-now.lat];overlayRenderImageOnly();}},{passive:false});
+  const finish=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size===0){overlaySave();start=null;}else begin();};
+  host.addEventListener('pointerup',finish);host.addEventListener('pointercancel',finish);
+ }
+  function overlaySetOpacity(v){if(!overlayPlacement)return;overlayPlacement.opacity=Number(v);overlaySave();const l=map.getLayer('arkan-custom-image-layer');if(l)map.setPaintProperty('arkan-custom-image-layer','raster-opacity',Number(v)/100);el('arkanOverlayOpacityValue').textContent=v+'%';}
+ function overlayPlaceAtCenter(){const c=map.getCenter();overlayPlacement={mode:'manual',center:[c.lng,c.lat],width:100,height:100,rotation:0,zone:Number(el('arkanOverlayZone').value)||38,opacity:Number(el('arkanOverlayOpacity').value),visible:true};overlaySave();overlayRender();overlayStatus('تم وضع الصورة. اسحب مقبض ✥ لتحريكها، وعدّل العرض والارتفاع والدوران للمطابقة.');}
  function overlayApplyCoords(){const z=Number(el('arkanOverlayZone').value)||38,E1=Number(el('arkanOverlayE1').value),N1=Number(el('arkanOverlayN1').value),E2=Number(el('arkanOverlayE2').value),N2=Number(el('arkanOverlayN2').value);if(![E1,N1,E2,N2].every(Number.isFinite)||E1===E2||N1===N2){overlayStatus('أدخل إحداثيات E وN صحيحة للنقطتين، مع اختلاف الموقع بينهما.');return;}const a=inverseUtm(E1,N1,z),b=inverseUtm(E2,N2,z);overlayPlacement={mode:'coords',corners:[[a.lon,a.lat],[b.lon,a.lat],[b.lon,b.lat],[a.lon,b.lat]],zone:z,opacity:Number(el('arkanOverlayOpacity').value)};overlaySave();overlayRender();overlayStatus('تمت مطابقة الصورة على أساس النقطتين المدخلتين.');}
  el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').textContent=p.hidden?'فتح الأدوات':'إغلاق الأدوات';});
  el('arkanOverlayMode')?.addEventListener('change',e=>{const coords=e.target.value==='coords';el('arkanOverlayManual').hidden=coords;el('arkanOverlayCoords').hidden=!coords;});
  el('arkanOverlayFile')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){overlayStatus('الملف يجب أن يكون JPG أو PNG أو WEBP.');return;}if(file.size>15*1024*1024){overlayStatus('حجم الصورة أكبر من 15 MB. قلّل حجمها ثم أعد اختيارها.');return;}const reader=new FileReader();reader.onload=async()=>{try{overlayImageData=reader.result;await overlayStore(overlayImageData);if(!overlayPlacement)overlayPlaceAtCenter();else overlayRender();overlayStatus('تم تحميل الصورة وحفظها داخل التطبيق.');}catch(err){overlayStatus('تعذر حفظ الصورة في ذاكرة التطبيق: '+err.message);}};reader.readAsDataURL(file);e.target.value='';});
  el('arkanOverlayOpacity')?.addEventListener('input',e=>overlaySetOpacity(e.target.value));
- ['arkanOverlayWidth','arkanOverlayHeight','arkanOverlayRotation'].forEach(id=>el(id)?.addEventListener('change',()=>{if(overlayPlacement?.mode==='manual'){overlayPlacement.width=Number(el('arkanOverlayWidth').value)||100;overlayPlacement.height=Number(el('arkanOverlayHeight').value)||100;overlayPlacement.rotation=Number(el('arkanOverlayRotation').value)||0;overlaySave();overlayRender();}}));
+
  el('arkanOverlayPlace')?.addEventListener('click',overlayPlaceAtCenter);
+ el('arkanOverlayGestureHint')?.addEventListener('click',()=>el('arkanOverlayRemove')?.click());
+ el('arkanOverlayToggleVisibility')?.addEventListener('click',()=>{if(!overlayPlacement)return;overlayPlacement.visible=overlayPlacement.visible===false;const l=map.getLayer('arkan-custom-image-layer');if(l)map.setLayoutProperty('arkan-custom-image-layer','visibility',overlayPlacement.visible?'visible':'none');const b=el('arkanOverlayGestureHint');if(b)b.style.display=overlayPlacement.visible?'flex':'none';overlaySave();});
  el('arkanOverlayApplyCoords')?.addEventListener('click',overlayApplyCoords);
  el('arkanOverlayRemove')?.addEventListener('click',async()=>{overlayImageData=null;overlayPlacement=null;if(overlayMarker){overlayMarker.remove();overlayMarker=null;}try{if(map.getLayer('arkan-custom-image-layer'))map.removeLayer('arkan-custom-image-layer');if(map.getSource('arkan-custom-image'))map.removeSource('arkan-custom-image');const db=await overlayDb();db.transaction(OVERLAY_STORE,'readwrite').objectStore(OVERLAY_STORE).delete(OVERLAY_KEY);}catch(e){}localStorage.removeItem('arkan_custom_overlay');overlayStatus('تمت إزالة الصورة والتراكب المحفوظ.');});
- (async()=>{try{overlayPlacement=JSON.parse(localStorage.getItem('arkan_custom_overlay')||'null');overlayImageData=await overlayLoad();if(overlayPlacement&&overlayImageData){const op=el('arkanOverlayOpacity');if(op)op.value=overlayPlacement.opacity??60;const ov=el('arkanOverlayOpacityValue');if(ov)ov.textContent=(overlayPlacement.opacity??60)+'%';if(overlayPlacement.mode==='manual'){el('arkanOverlayWidth').value=overlayPlacement.width;el('arkanOverlayHeight').value=overlayPlacement.height;el('arkanOverlayRotation').value=overlayPlacement.rotation;el('arkanOverlayZone').value=overlayPlacement.zone||38;}else{el('arkanOverlayZone').value=overlayPlacement.zone||38;}if(map.isStyleLoaded())overlayRender();}}catch(e){overlayStatus('تعذر استرجاع الصورة المحفوظة.');}})();
+ (async()=>{try{overlayPlacement=JSON.parse(localStorage.getItem('arkan_custom_overlay')||'null');overlayImageData=await overlayLoad();if(overlayPlacement&&overlayImageData){const op=el('arkanOverlayOpacity');if(op)op.value=overlayPlacement.opacity??60;const ov=el('arkanOverlayOpacityValue');if(ov)ov.textContent=(overlayPlacement.opacity??60)+'%';if(overlayPlacement.mode==='manual'){el('arkanOverlayWidth').value=overlayPlacement.width;el('arkanOverlayHeight').value=overlayPlacement.height;el('arkanOverlayRotation').value=overlayPlacement.rotation;el('arkanOverlayZone').value=overlayPlacement.zone||38;}else{el('arkanOverlayZone').value=overlayPlacement.zone||38;}if(map.isStyleLoaded())overlayRender();overlayGestureSetup();}}catch(e){overlayStatus('تعذر استرجاع الصورة المحفوظة.');}})();
  map.on('style.load',()=>{if(overlayImageData&&overlayPlacement)overlayRender();});
+ map.on('load',overlayGestureSetup);
 
  renderSaved();
 })();
