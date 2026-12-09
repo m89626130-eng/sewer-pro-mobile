@@ -2131,23 +2131,34 @@ maptilersdk.config.session = false;
  function savedMeasurements(){try{return JSON.parse(localStorage.getItem(SAVED_MEASURE_KEY)||'[]');}catch(_){return [];}}
  function persistSavedMeasurements(items){localStorage.setItem(SAVED_MEASURE_KEY,JSON.stringify(items));}
  let selectedMeasureId=null;
+ let savedMeasureEventsAttached=false;
+ function attachSavedMeasureEvents(){
+  if(!map||savedMeasureEventsAttached)return;
+  if(map.getLayer('arkanSavedMeasuresLine')){map.on('click','arkanSavedMeasuresLine',onSavedShapeClick);map.on('mouseenter','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='');}
+  if(map.getLayer('arkanSavedMeasuresHit'))map.on('click','arkanSavedMeasuresHit',onSavedShapeClick);
+  if(map.getLayer('arkanSavedMeasuresFill')){map.on('click','arkanSavedMeasuresFill',onSavedShapeClick);map.on('mouseenter','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='');}
+  savedMeasureEventsAttached=true;
+ }
  function ensureSavedMeasurementLayers(){
   if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanSavedMeasures'))map.addSource('arkanSavedMeasures',{type:'geojson',data:{type:'FeatureCollection',features:savedMeasurements()}});
   if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.22}});
-  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#087bff','line-width':6,'line-opacity':1,'line-cap':'round','line-join':'round'}});
-  if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#000','line-opacity':0,'line-width':20}});
-  try{map.moveLayer('arkanSavedMeasuresFill');map.moveLayer('arkanSavedMeasuresLine');map.moveLayer('arkanSavedMeasuresHit');}catch(_){}
-  return true;
+  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],layout:{'visibility':'visible'},paint:{'line-color':'#006dff','line-width':7,'line-opacity':1,'line-cap':'round','line-join':'round'}});
+  if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#000','line-opacity':0,'line-width':22}});
+  attachSavedMeasureEvents();
+  return !!map.getLayer('arkanSavedMeasuresLine');
  }
  let savedMeasureRefreshTimer=null;
  function refreshSavedMeasurements(){
   if(!map)return;
-  if(!map.isStyleLoaded()){clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,250);return;}
-  try{if(!ensureSavedMeasurementLayers())return;const src=map.getSource('arkanSavedMeasures');if(src)src.setData({type:'FeatureCollection',features:savedMeasurements()});}
-  catch(err){console.warn('Saved measurement render retry',err);clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,350);}
+  if(!map.isStyleLoaded()){clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,300);return;}
+  try{
+   if(!ensureSavedMeasurementLayers()){clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,300);return;}
+   const src=map.getSource('arkanSavedMeasures');
+   if(src)src.setData({type:'FeatureCollection',features:savedMeasurements()});
+  }catch(err){console.error('Saved measurement layer error:',err);clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,500);}
  }
- map.on('style.load',()=>{refreshSavedMeasurements();});
+ map.on('style.load',()=>{savedMeasureEventsAttached=false;refreshSavedMeasurements();});
  map.on('idle',()=>{if(savedMeasurements().length&&(!map.getLayer('arkanSavedMeasuresLine')||!map.getSource('arkanSavedMeasures')))refreshSavedMeasurements();});
  function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}const done=el('arkanMeasureFinish');if(done)done.hidden=true;}
  function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#315dff','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
@@ -2221,10 +2232,7 @@ maptilersdk.config.session = false;
   box.append(title,del);if(savedMeasurePopup)savedMeasurePopup.remove();savedMeasurePopup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-measure-delete-popup'}).setDOMContent(box).setLngLat(lngLat).addTo(map);
  }
  const onSavedShapeClick=e=>{if(measureMode||addingPointMode)return;const f=e.features&&e.features[0];if(f)selectSavedMeasurement(f,e.lngLat);};
- map.on('click','arkanSavedMeasuresLine',onSavedShapeClick);
- map.on('click','arkanSavedMeasuresHit',onSavedShapeClick);
- map.on('click','arkanSavedMeasuresFill',onSavedShapeClick);
- map.on('mouseenter','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresLine',()=>map.getCanvas().style.cursor='');map.on('mouseenter','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','arkanSavedMeasuresFill',()=>map.getCanvas().style.cursor='');
+ // Saved measurement events are attached after the layers are created.
   // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
