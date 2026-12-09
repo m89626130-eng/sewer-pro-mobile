@@ -1605,6 +1605,81 @@ html body section#layerHeights #layerExcavationReading {
 
 
 
+
+<script id="ARKAN_I18N_TOGGLE_V1">
+(function(){
+ const btn=document.getElementById('languageSwitch');
+ const label=document.getElementById('languageSwitchText');
+ if(!btn||!label)return;
+ const dict={
+ 'برنامج المساحة وأعمال البنية التحتية':'Survey & Infrastructure Works',
+ 'حفظ المشروع':'Save Project','فتح مشروع':'Open Project','تصدير CSV':'Export CSV','طباعة / PDF':'Print / PDF',
+ 'الرئيسية':'Home','أعمال البنية التحتية':'Infrastructure Works','أعمال الطرق':'Road Works','حساب الكميات':'Quantity Calculations',
+ '📍 UTM الإحداثيات':'📍 UTM Coordinates','🗺️ MAP الخرائط':'🗺️ MAP',
+ 'شبكات الصرف الصحي:':'Sewer Networks:','لوحة الشبكة':'Network Dashboard','الإدخال المساحي':'Survey Input','الحفر':'Excavation','النتائج والتقرير':'Results & Report',
+ 'مركز الأعمال الهندسية':'Engineering Work Center','اختر مجال العمل لفتح أدواته وحساباته. يبدأ البرنامج بأعمال البنية التحتية وشبكات الصرف الصحي.':'Choose a work area to open its tools and calculations. The application starts with infrastructure and sewer networks.',
+ 'القسم الحالي':'Current Section','مرحلة لاحقة':'Coming Later','فتح أعمال البنية التحتية':'Open Infrastructure Works','عرض القسم':'View Section',
+ 'يضم شبكات الصرف الصحي، ويمكن إضافة شبكات وخدمات بنية تحتية أخرى ضمن هذا القسم.':'Includes sewer networks. Other infrastructure networks and services can be added here.',
+ 'سيُخصص هذا القسم لمناسيب الطرق وطبقاتها وأعمال القطع والردم والتبليط بعد تحديد أدواته.':'This section will be used for road levels, pavement layers, cut and fill, and paving tools.',
+ 'سيُخصص لحساب الحفر والردم والأنابيب والخرسانة والمواد والكميات الإجمالية للمشاريع.':'Used to calculate excavation, backfill, pipes, concrete, materials, and total project quantities.',
+ 'تُحفظ أدوات كل مجال في قسم مستقل. حالياً أدوات الحساب المساحي وتسلسل مناسيب الأنبوب وقاعدة المنهول والطبقات والحفر موجودة داخل شبكات الصرف الصحي.':'Each work area has its own section. Survey calculations, pipe levels, manhole bases, layers, and excavation are currently under Sewer Networks.',
+ 'اختر نوع الشبكة. القسم الجاري تطويره حالياً هو شبكات الصرف الصحي.':'Choose a network type. Sewer Networks is currently under development.',
+ 'شبكات مياه الأمطار والماء':'Stormwater & Water Networks','خدمات البنية التحتية الأخرى':'Other Infrastructure Services',
+ 'متاح للتجربة':'Available for Testing','قابل للإضافة':'Can Be Added',
+ 'إدخال BM وBS وHI، مرجع واحد لظهر الأنبوب، قطر الأنبوب، منسوب أسفل قاعدة المنهول، مناسيب السبيس والجلمود، وعمق الحفر.':'Enter BM, BS and HI, pipe crown reference, pipe diameter, manhole base level, subbase and boulder levels, and excavation depth.',
+ 'قسم مستقل يُضاف عند تحديد متطلبات الحساب والرسم الخاصة بهذه الشبكات.':'A separate section can be added when calculation and drawing requirements are defined.',
+ 'مساحة لإضافة خدمات أخرى حسب طبيعة المشاريع ومتطلبات التنفيذ.':'A space for other services according to project and construction requirements.',
+ 'المرجع المساحي':'Survey Reference','بيانات الطريق والمحطات':'Road & Station Data','مناسيب طبقات الطريق':'Road Layer Levels',
+ 'توليد تلقائي':'Automatic Generation','ترتيب عمودي':'Vertical Order','BM — منسوب نقطة الربط (م)':'BM — Benchmark Level (m)',
+ 'BS — قراءة الباك سايد (م)':'BS — Backsight Reading (m)','HI — منسوب الجهاز':'HI — Instrument Height',
+ 'نوع الإدخال الموحد لجميع الطبقات':'Unified Input Type for All Layers','إدخال قراءة المسطرة':'Enter Staff Reading',
+ 'إدخال منسوب الإسفلت':'Enter Asphalt Level','قراءة المسطرة على الإسفلت (م)':'Staff Reading on Asphalt (m)',
+ 'أدخل BM':'Enter BM','أدخل BS':'Enter BS','أدخل قراءة واحدة فقط':'Enter one reading only',
+ 'طول الطريق (م)':'Road Length (m)','المسافة بين المحطات (م)':'Station Interval (m)','عرض الطريق (م)':'Road Width (m)',
+ 'إنشاء المحطات':'Generate Stations','السابق':'Previous','التالي':'Next','لم يتم إنشاء المحطات بعد.':'Stations have not been generated yet.',
+ 'الإسفلت':'Asphalt','الكونكريت':'Concrete','المنسوب':'Elevation','قراءة المسطرة':'Staff Reading',
+ 'افتح شبكات الصرف الصحي':'Open Sewer Networks','تحديد موقعي الحالي':'Locate My Current Position',
+ 'إلغاء':'Cancel','حفظ':'Save','حذف':'Delete','إغلاق':'Close','بحث':'Search','إضافة':'Add','تحديث':'Update',
+ 'المسافة':'Distance','الاتجاه':'Bearing','الزاوية':'Angle','المساحة':'Area','الطول':'Length',
+ 'تم الحفظ':'Saved','تم الحذف':'Deleted','تحميل الخريطة المباشرة':'Live Map'
+ };
+ const textNodes=new Set(),attrs=[];
+ const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ while(walker.nextNode()){const n=walker.currentNode;if(n.parentElement&&!['SCRIPT','STYLE'].includes(n.parentElement.tagName))textNodes.add(n);}
+ const attrEls=[...document.querySelectorAll('input[placeholder],textarea[placeholder],button[title],button[aria-label],input[aria-label],select[aria-label]')];
+ attrEls.forEach(el=>['placeholder','title','aria-label'].forEach(a=>{if(el.hasAttribute(a))attrs.push({el,a,ar:el.getAttribute(a)});}));
+ function apply(lang){
+  const en=lang==='en';
+  document.documentElement.lang=en?'en':'ar';
+  document.documentElement.dir=en?'ltr':'rtl';
+  document.body.style.direction=en?'ltr':'rtl';
+  textNodes.forEach(n=>{if(!n.isConnected)return;const ar=n.__arkanArabicText||(n.__arkanArabicText=n.nodeValue);n.nodeValue=en?(dict[ar.trim()]||ar):ar;});
+  attrs.forEach(x=>x.el.setAttribute(x.a,en?(dict[x.ar]||x.ar):x.ar));
+  label.textContent=en?'AR':'EN';
+  btn.setAttribute('aria-label',en?'Switch to Arabic':'Switch to English');
+  btn.title=en?'Switch to Arabic':'Switch to English';
+  try{localStorage.setItem('arkan_ui_language',lang);}catch(e){}
+ }
+ let current='ar';
+ try{current=localStorage.getItem('arkan_ui_language')==='en'?'en':'ar';}catch(e){}
+ // Track text added later by tabs, dialogs and map tools.
+ const observer=new MutationObserver(records=>{
+  records.forEach(rec=>{
+   rec.addedNodes.forEach(node=>{
+    if(node.nodeType===Node.TEXT_NODE){if(node.parentElement&&!['SCRIPT','STYLE'].includes(node.parentElement.tagName)){textNodes.add(node);if(current==='en'){const ar=node.nodeValue;node.__arkanArabicText=ar;node.nodeValue=dict[ar.trim()]||ar;}}}
+    else if(node.nodeType===Node.ELEMENT_NODE){
+     const w=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(n.parentElement&&!['SCRIPT','STYLE'].includes(n.parentElement.tagName)){textNodes.add(n);if(current==='en'){const ar=n.nodeValue;n.__arkanArabicText=ar;n.nodeValue=dict[ar.trim()]||ar;}}}
+     ['placeholder','title','aria-label'].forEach(a=>{if(node.hasAttribute&&node.hasAttribute(a)){const ar=node.getAttribute(a);attrs.push({el:node,a,ar});if(current==='en')node.setAttribute(a,dict[ar]||ar);}});
+    }
+   });
+  });
+ });
+ observer.observe(document.body,{childList:true,subtree:true});
+ btn.addEventListener('click',()=>{current=current==='ar'?'en':'ar';apply(current);});
+ apply(current);
+})();
+</script>
+
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
