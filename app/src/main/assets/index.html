@@ -1680,6 +1680,91 @@ html body section#layerHeights #layerExcavationReading {
 })();
 </script>
 
+
+<style id="ARKAN_UNIFIED_THEME_V2">
+:root{
+ --navy:#242424!important;--blue:#c8102e!important;--blue2:#e01836!important;
+ --green:#c8102e!important;--amber:#c8102e!important;--red:#e01836!important;
+ --ink:#f2f2f2!important;--muted:#c2c2c2!important;--line:#484848!important;
+ --bg:#171717!important;--card:#292929!important;--soft:#333333!important;
+ --shadow:0 5px 18px rgba(0,0,0,.32)!important;
+}
+html,body{background:#171717!important;color:#f2f2f2!important}
+body{background:linear-gradient(145deg,#151515,#242424 58%,#181818)!important}
+.topbar,.secondary-nav{background:#242424!important;color:#fff!important;border-color:#484848!important}
+.nav,.main-nav{background:#242424!important;border-color:#484848!important}
+.nav button,#mainNav button{background:#333!important;color:#eee!important;border:1px solid #4b4b4b!important}
+.nav button.active,#mainNav button.active{background:#c8102e!important;color:#fff!important;border-color:#e52b45!important}
+#mainNav button[data-page="infrastructure"],
+#mainNav button[data-page="roads"],
+#mainNav button[data-page="quantities"]{color:#eee!important;border-color:#4b4b4b!important}
+#mainNav button[data-page="infrastructure"].active,
+#mainNav button[data-page="roads"].active,
+#mainNav button[data-page="quantities"].active{background:#c8102e!important;color:#fff!important;border-color:#e52b45!important}
+.card,.metric,.road-layer,.reading-item,.layer-height-row,
+.layer-heights-entry-card,.layer-heights-entry-card>.card-head,
+.layer-heights-entry-card>.card-body,.pipe-reading-card,
+.pipe-asphalt-card,.pipe-reading-card>.card-head,
+.pipe-asphalt-card>.card-head,.pipe-reading-card>.card-body,
+.pipe-asphalt-card>.card-body{
+ background:#292929!important;color:#f2f2f2!important;
+ border-color:#484848!important;box-shadow:0 5px 16px #0005!important;
+}
+.card-head,.layer-readings h3{background:#333!important;color:#fff!important;border-color:#484848!important}
+.card-head h3,.layer-readings h3,.road-layer h4,
+.layer-heights-entry-card h3,.layer-heights-entry-card label,
+.layer-heights-entry-card .help,.pipe-reading-card label,
+.pipe-asphalt-card label{color:#f2f2f2!important}
+.field input,.field select,.roads-field input,.roads-field select,
+.road-layer input,.road-staff-entry input,
+.layer-height-row input,.pipe-reading-card input,
+.pipe-asphalt-card input,.pipe-reading-card select,
+.pipe-asphalt-card select{
+ background:#353535!important;color:#fff!important;border:1px solid #5a5a5a!important;
+}
+input:focus,select:focus{border-color:#e01836!important;box-shadow:0 0 0 2px #c8102e33!important}
+.layer-heights-entry-card{border:1px solid #484848!important;border-radius:12px!important}
+.layer-heights-entry-card .layer-readings{
+ background:#292929!important;border:1px solid #484848!important;
+ border-radius:9px!important;padding:0!important;color:#f2f2f2!important;
+}
+.layer-heights-entry-card .layer-readings table,
+.layer-heights-entry-card .layer-readings td{background:#292929!important;color:#f2f2f2!important}
+.layer-heights-entry-card .layer-readings th,
+table th{background:#383838!important;color:#fff!important}
+.layer-heights-entry-card .layer-readings td,
+.layer-heights-entry-card .layer-readings th,
+table td,table th{border-color:#4a4a4a!important}
+.layer-height-row{border:1px solid #484848!important}
+.road-layer .roads-output,.road-layer .road-level-result,
+.roads-output{background:#303030!important;border-color:#4a4a4a!important;color:#f2f2f2!important}
+.road-layer .roads-output span,.road-layer .road-level-result span,
+#roads .road-layer .road-layer-level>label{color:#d0d0d0!important}
+.road-layer .roads-output strong,#roads .road-layer .road-level-result strong{color:#fff!important}
+#roads .roads-stack>article .card-head h3{color:#fff!important}
+#roads .roads-stack .roads-field>label,
+#roads .road-staff-entry label{color:#eee!important}
+#roads .road-staff-entry{background:#303030!important;border-color:#484848!important}
+#roads .road-layer .road-layer-level>label::before,
+#survey .field>label::before,#pipe .field>label::before,
+#base .field>label::before,#layers .field>label::before,
+#excavation .field>label::before{color:#e01836!important}
+.result,.result.blue,.result.amber,.roads-output,
+.utm-result,.status,.status.warn,.status.error{
+ background:#303030!important;color:#f2f2f2!important;border-color:#c8102e!important;
+}
+.btn-primary,.btn-green,.btn-light,.language-switch,
+.utm-nav-btn,.qty-tool.active{
+ background:#c8102e!important;color:#fff!important;border-color:#e52b45!important;
+}
+.btn-ghost,.qty-tool,.tag,.mini-tag{
+ background:#383838!important;color:#f2f2f2!important;border-color:#555!important;
+}
+.help,.footer,.note-box{color:#c5c5c5!important}
+.note-box{background:#303030!important;border-color:#555!important}
+.road-section-toggle{background:#c8102e!important;color:#fff!important}
+</style>
+
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
