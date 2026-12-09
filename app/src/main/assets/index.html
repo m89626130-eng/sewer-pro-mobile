@@ -2117,7 +2117,7 @@ maptilersdk.config.session = false;
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
- map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();}});
+ map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
  let addingPointMode=false,measureMode=null,measureSelection=[],measureLineMarker=null,measureResultPopup=null,pendingConfirmPopup=null,gpsGuidanceMode=false,gpsGuidanceStart=null,gpsGuidanceTarget=null,gpsGuidanceWatch=null,gpsGuidanceFeatureId=null;
  function surveyStatus(t){const n=el('mapSurveyToolStatus');if(n)n.textContent=t;}
@@ -2207,6 +2207,14 @@ maptilersdk.config.session = false;
 
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
  el('arkanMeasureCancel')?.addEventListener('click',cancelMeasurement);
+ function getFixedCenterPinLngLat(){
+  const pin=el('arkanFixedCenterPin'),mapEl=el('arkanMap');
+  if(!pin||!mapEl||!map)return map?map.getCenter():null;
+  const p=pin.getBoundingClientRect(),m=mapEl.getBoundingClientRect();
+  const pixel=[p.left+p.width/2-m.left,p.top+p.height/2-m.top];
+  const ll=map.unproject(pixel);
+  return {lat:ll.lat,lon:ll.lng};
+ }
  function stopGpsGuidance(){gpsGuidanceMode=false;if(gpsGuidanceWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsGuidanceWatch);gpsGuidanceWatch=null;}gpsGuidanceStart=null;gpsGuidanceTarget=null;gpsGuidanceFeatureId=null;const src=map&&map.getSource('arkanGpsGuidanceSource');if(src)src.setData({type:'FeatureCollection',features:[]});if(measureResultPopup){measureResultPopup.remove();measureResultPopup=null;}setToolActive(null);}
  function ensureGpsGuidanceLayer(){
   if(!map||!map.isStyleLoaded())return false;
@@ -2225,12 +2233,12 @@ maptilersdk.config.session = false;
   if(gpsGuidanceMode){stopGpsGuidance();surveyStatus('تم إيقاف التوجيه GPS.');return;}
   if(!navigator.geolocation){surveyStatus('خدمة GPS غير متاحة على هذا الجهاز.');return;}
   cancelMeasurement();addingPointMode=false;gpsGuidanceMode=true;gpsGuidanceStart=null;gpsGuidanceTarget=null;gpsGuidanceFeatureId=null;setToolActive('mapGpsGuideBtn');surveyStatus('جارٍ تحديد موقع GPS الحقيقي؛ انتظر ثم انقر على نقطة الهدف بالخريطة.');
-  navigator.geolocation.getCurrentPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();surveyStatus('تم تثبيت موقع GPS كنقطة بداية. حرّك الخريطة حتى تصبح الدائرة الحمراء فوق الهدف؛ يتحدث الخط الأحمر والمسافة والزاوية تلقائياً.');},err=>{stopGpsGuidance();surveyStatus(err.code===1?'يجب السماح للتطبيق باستخدام الموقع.':'تعذر تحديد GPS؛ تحقق من تشغيل الموقع.');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  navigator.geolocation.getCurrentPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};const c=getFixedCenterPinLngLat();if(c)gpsGuidanceTarget=c;updateGpsGuidance();surveyStatus('تم تثبيت موقع GPS كنقطة بداية. حرّك الخريطة حتى تصبح الدائرة الحمراء فوق الهدف؛ يتحدث الخط الأحمر والمسافة والزاوية تلقائياً.');},err=>{stopGpsGuidance();surveyStatus(err.code===1?'يجب السماح للتطبيق باستخدام الموقع.':'تعذر تحديد GPS؛ تحقق من تشغيل الموقع.');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
   if(gpsGuidanceWatch===null)gpsGuidanceWatch=navigator.geolocation.watchPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};if(gpsGuidanceTarget)updateGpsGuidance();},err=>{if(err&&err.code===1){surveyStatus('تم رفض إذن GPS؛ اسمح للتطبيق بالوصول إلى الموقع.');stopGpsGuidance();}}, {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
  }
  el('mapGpsGuideBtn')?.addEventListener('click',startGpsGuidance);
  map.on('move',()=>{if(gpsGuidanceMode&&gpsGuidanceStart){const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();}});
- map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();surveyStatus('نقطة الهدف هي مركز الدائرة الحمراء؛ تم تحديث الخط والمسافة والاتجاه.');}});
+ map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
  function selectSavedMeasurement(feature,lngLat){
   const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
   const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
