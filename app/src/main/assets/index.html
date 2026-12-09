@@ -896,9 +896,27 @@ table td,table th{border-color:#4a4a4a!important}
    <div id="mapSurveyToolStatus" class="arkan-map-tool-status">أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.</div>
    </div>
    <div class="arkan-map-actions">
+    <button type="button" id="mapLayerExportToggle" class="arkan-red-map-btn">🗂️ الطبقات والتصدير</button>
     <button type="button" id="mapLocateBtn" class="arkan-red-map-btn">📍 تحديد موقعي الحالي</button>
     <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
    </div>
+   <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
+    <strong style="display:block;margin-bottom:10px">إدارة طبقات الخريطة</strong>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+     <label><input type="checkbox" id="layerSavedMeasures" checked> القياسات المحفوظة</label>
+     <label><input type="checkbox" id="layerSavedPoints" checked> النقاط المحفوظة</label>
+     <label><input type="checkbox" id="layerGpsGuidance" checked> خط توجيه GPS</label>
+     <label><input type="checkbox" id="layerCenterPin" checked> مركز الخريطة</label>
+     <label><input type="checkbox" id="layerCenterCoords" checked> إحداثيات المركز</label>
+    </div>
+    <strong style="display:block;margin-bottom:8px">تصدير بيانات الموقع والقياسات</strong>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+     <button type="button" class="btn btn-primary" id="mapExportGeoJSON">تصدير GeoJSON</button>
+     <button type="button" class="btn btn-primary" id="mapExportKML">تصدير KML</button>
+     <button type="button" class="btn btn-green" id="mapQuickPDF">تقرير PDF سريع</button>
+    </div>
+    <div id="mapExportStatus" class="help" style="margin-top:8px"></div>
+   </section>
    <section class="arkan-time-panel" id="arkanTimePanel">
     <div class="arkan-time-heading"><strong>⏳ الرجوع بالزمن – مقارنة الصور</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
     <div id="arkanTimeControls" hidden>
@@ -2338,6 +2356,7 @@ maptilersdk.config.session = false;
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
  map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
  let addingPointMode=false,measureMode=null,measureSelection=[],measureLineMarker=null,measureResultPopup=null,pendingConfirmPopup=null,gpsGuidanceMode=false,gpsGuidanceStart=null,gpsGuidanceTarget=null,gpsGuidanceWatch=null,gpsGuidanceFeatureId=null;
@@ -2381,6 +2400,7 @@ maptilersdk.config.session = false;
   }catch(err){console.error('Saved measurement layer error:',err);clearTimeout(savedMeasureRefreshTimer);savedMeasureRefreshTimer=setTimeout(refreshSavedMeasurements,500);}
  }
  map.on('style.load',()=>{savedMeasureEventsAttached=false;refreshSavedMeasurements();});
+ map.on('style.load',()=>setTimeout(applyMapLayerPrefs,0));
  map.on('idle',()=>{if(savedMeasurements().length&&(!map.getLayer('arkanSavedMeasuresLine')||!map.getSource('arkanSavedMeasures')))refreshSavedMeasurements();});
  function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}const done=el('arkanMeasureFinish');if(done)done.hidden=true;}
  function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#315dff','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
@@ -2459,6 +2479,59 @@ maptilersdk.config.session = false;
   if(gpsGuidanceWatch===null)gpsGuidanceWatch=navigator.geolocation.watchPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};if(gpsGuidanceTarget)updateGpsGuidance();},err=>{if(err&&err.code===1){surveyStatus('تم رفض إذن GPS؛ اسمح للتطبيق بالوصول إلى الموقع.');stopGpsGuidance();}}, {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
  }
  el('mapGpsGuideBtn')?.addEventListener('click',startGpsGuidance);
+
+
+ // ARKAN map layers, GIS exports and quick location report.
+ const layerPrefsKey='arkan_map_layer_prefs_v1';
+ function readLayerPrefs(){try{return JSON.parse(localStorage.getItem(layerPrefsKey)||'{}')}catch(_){return {};}}
+ function applyMapLayerPrefs(){
+  const p=readLayerPrefs();
+  const set=(id,key,def)=>{const e=el(id);if(e){e.checked=p[key]!==undefined?p[key]:def;e.onchange=()=>{p[key]=e.checked;localStorage.setItem(layerPrefsKey,JSON.stringify(p));applyMapLayerPrefs();};}};
+  set('layerSavedMeasures','measures',true);set('layerSavedPoints','points',true);set('layerGpsGuidance','gps',true);set('layerCenterPin','center',true);set('layerCenterCoords','coords',true);
+  const visible=(key,def)=>p[key]===undefined?def:p[key];
+  ['arkanSavedMeasuresLine','arkanSavedMeasuresHit','arkanSavedMeasuresFill'].forEach(id=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',visible('measures',true)?'visible':'none');});
+  ['arkanGpsGuidanceLine'].forEach(id=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',visible('gps',true)?'visible':'none');});
+  (savedMarkers||[]).forEach(m=>{try{m.getElement().style.display=visible('points',true)?'':'none';}catch(_){}});
+  const cp=el('arkanFixedCenterPin'),cc=el('arkanCenterCoordinates');if(cp)cp.style.display=visible('center',true)?'':'none';if(cc)cc.style.display=visible('coords',true)?'':'none';
+ }
+ el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p)p.hidden=!p.hidden;});
+ function mapExportFeatures(){
+  const features=[];
+  (JSON.parse(localStorage.getItem('arkan_map_points')||'[]')||[]).forEach((p,i)=>{
+   const lat=Number(p.lat),lon=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lon))features.push({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{kind:'saved-point',name:p.name||('Point '+(i+1)),zone:p.zone||38,easting:p.E??null,northing:p.N??null}});
+  });
+  savedMeasurements().forEach((f,i)=>{if(f&&f.geometry)features.push({...f,properties:{...(f.properties||{}),kind:f.properties?.kind||'measurement',name:f.properties?.name||('Measurement '+(i+1))}});});
+  if(gpsGuidanceStart&&gpsGuidanceTarget)features.push({type:'Feature',geometry:{type:'LineString',coordinates:[[gpsGuidanceStart.lon,gpsGuidanceStart.lat],[gpsGuidanceTarget.lon,gpsGuidanceTarget.lat]]},properties:{kind:'gps-guidance-current',name:'Current GPS guidance'}});
+  return {type:'FeatureCollection',name:'ARKAN SURVEY Map Data',features};
+ }
+ function exportGeoJSON(){const fc=mapExportFeatures();saveTextFile('ARKAN_SURVEY_Map_Data.geojson','application/geo+json',JSON.stringify(fc,null,2));el('mapExportStatus').textContent='GeoJSON: '+fc.features.length+' feature(s) prepared.';}
+ function xmlEscape(v){return String(v??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));}
+ function coordsKml(coords){return coords.map(c=>Number(c[0])+','+Number(c[1])+ (c.length>2?','+Number(c[2]):',0')).join(' ');}
+ function geometryKml(g){
+  if(!g)return '';
+  if(g.type==='Point')return '<Point><coordinates>'+coordsKml([g.coordinates])+'</coordinates></Point>';
+  if(g.type==='LineString')return '<LineString><tessellate>1</tessellate><coordinates>'+coordsKml(g.coordinates)+'</coordinates></LineString>';
+  if(g.type==='Polygon')return '<Polygon><outerBoundaryIs><LinearRing><coordinates>'+coordsKml(g.coordinates[0]||[])+'</coordinates></LinearRing></outerBoundaryIs></Polygon>';
+  if(g.type==='MultiLineString')return '<MultiGeometry>'+g.coordinates.map(c=>geometryKml({type:'LineString',coordinates:c})).join('')+'</MultiGeometry>';
+  return '';
+ }
+ function exportKML(){const fc=mapExportFeatures();const placemarks=fc.features.map((f,i)=>'<Placemark><name>'+xmlEscape(f.properties?.name||('Feature '+(i+1)))+'</name><description>'+xmlEscape(JSON.stringify(f.properties||{}))+'</description>'+geometryKml(f.geometry)+'</Placemark>').join('');
+  const kml='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>ARKAN SURVEY Map Data</name>'+placemarks+'</Document></kml>';
+  saveTextFile('ARKAN_SURVEY_Map_Data.kml','application/vnd.google-earth.kml+xml',kml);el('mapExportStatus').textContent='KML: '+fc.features.length+' feature(s) prepared.';
+ }
+ function quickMapPDF(){
+  const c=getFixedCenterPinLngLat(),z=Number(el('mapZone')?.value||38);
+  const lat=c?.lat??null,lon=c?.lng??null;
+  let loc='—';if(lat!==null&&lon!==null){const v=utm(lat,lon,z);loc='Zone '+z+utmBand(lat)+' | E '+v.E.toFixed(3)+' m | N '+v.Q.toFixed(3)+' m | Lat '+lat.toFixed(7)+' | Lon '+lon.toFixed(7);}
+  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')||[],measures=savedMeasurements();
+  const rows=measures.map((f,i)=>{const p=f.properties||{};return '<tr><td>'+(i+1)+'</td><td>'+xmlEscape(p.kind||'measurement')+'</td><td>'+xmlEscape(p.distance??p.length??p.area??p.label??'—')+'</td><td>'+xmlEscape(p.bearing??p.angle??'—')+'</td></tr>';}).join('');
+  const report=document.createElement('section');report.id='arkanQuickMapPrint';report.innerHTML='<h1>ARKAN SURVEY — Map & Measurement Report</h1><p><b>Date:</b> '+new Date().toLocaleString()+'</p><p><b>Map center:</b> '+xmlEscape(loc)+'</p><p><b>Saved points:</b> '+points.length+'</p><p><b>Saved measurements:</b> '+measures.length+'</p><h2>Measurements</h2><table><thead><tr><th>#</th><th>Type</th><th>Distance / Area</th><th>Angle / Bearing</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">No saved measurements</td></tr>')+'</tbody></table><h2>Saved points</h2><table><thead><tr><th>#</th><th>Latitude</th><th>Longitude</th><th>Zone</th></tr></thead><tbody>'+points.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+Number(p.lat).toFixed(7)+'</td><td>'+Number(p.lon).toFixed(7)+'</td><td>'+xmlEscape(p.zone||z)+'</td></tr>').join('')+'</tbody></table>';
+  document.body.appendChild(report);document.body.classList.add('arkan-print-map-report');
+  let style=document.getElementById('arkanQuickMapPrintStyle');if(!style){style=document.createElement('style');style.id='arkanQuickMapPrintStyle';style.textContent='@media print{body.arkan-print-map-report>*:not(#arkanQuickMapPrint){display:none!important}#arkanQuickMapPrint{display:block!important;position:static!important;padding:24px!important;color:#111!important;background:#fff!important;font:12pt Arial,sans-serif!important;direction:ltr!important}#arkanQuickMapPrint table{width:100%;border-collapse:collapse;margin:12px 0}#arkanQuickMapPrint th,#arkanQuickMapPrint td{border:1px solid #777;padding:7px;text-align:left}#arkanQuickMapPrint h1{font-size:20pt}#arkanQuickMapPrint h2{font-size:15pt;margin-top:20px}}';document.head.appendChild(style);}
+  if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
+  setTimeout(()=>{document.body.classList.remove('arkan-print-map-report');report.remove();},60000);
+ }
+ el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
  map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
  function selectSavedMeasurement(feature,lngLat){
