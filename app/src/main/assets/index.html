@@ -2144,7 +2144,7 @@ maptilersdk.config.session = false;
   if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanSavedMeasures'))map.addSource('arkanSavedMeasures',{type:'geojson',data:{type:'FeatureCollection',features:savedMeasurements()}});
   if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.22}});
-  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],layout:{'visibility':'visible'},paint:{'line-color':['case',['==',['get','kind'],'gps-guidance'],'#e11d48','#006dff'],'line-width':7,'line-opacity':1,'line-cap':'round','line-join':'round'}});
+  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],layout:{'visibility':'visible','line-cap':'round','line-join':'round'},paint:{'line-color':['case',['==',['get','kind'],'gps-guidance'],'#e11d48','#006dff'],'line-width':7,'line-opacity':1}});
   if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#000','line-opacity':0,'line-width':22}});
   attachSavedMeasureEvents();
   return !!map.getLayer('arkanSavedMeasuresLine');
@@ -2211,7 +2211,7 @@ maptilersdk.config.session = false;
  function ensureGpsGuidanceLayer(){
   if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanGpsGuidanceSource'))map.addSource('arkanGpsGuidanceSource',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  if(!map.getLayer('arkanGpsGuidanceLine'))map.addLayer({id:'arkanGpsGuidanceLine',type:'line',source:'arkanGpsGuidanceSource',layout:{'visibility':'visible'},paint:{'line-color':'#e6004c','line-width':6,'line-opacity':1,'line-cap':'round','line-join':'round'}});
+  if(!map.getLayer('arkanGpsGuidanceLine'))map.addLayer({id:'arkanGpsGuidanceLine',type:'line',source:'arkanGpsGuidanceSource',layout:{'visibility':'visible','line-cap':'round','line-join':'round'},paint:{'line-color':'#e6004c','line-width':6,'line-opacity':1}});
   return true;
  }
  function updateGpsGuidance(){
