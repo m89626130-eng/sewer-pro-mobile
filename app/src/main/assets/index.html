@@ -1719,6 +1719,63 @@ function arkanAiAsk(q){
  'المسافة':'Distance','الاتجاه':'Bearing','الزاوية':'Angle','المساحة':'Area','الطول':'Length',
  'تم الحفظ':'Saved','تم الحذف':'Deleted','تحميل الخريطة المباشرة':'Live Map'
  };
+
+ Object.assign(dict,{
+ 'شبكة الصرف الصحي':'Sewer Network','تصدير كميات الطرق CSV':'Export Road Quantities CSV',
+ 'استيراد وتصدير بروفايل الطريق':'Road Profile Import & Export','استيراد بروفايل PDF':'Import PDF Profile',
+ 'استيراد بروفايل Excel':'Import Excel Profile','تصدير البروفايل PDF':'Export Profile PDF',
+ 'تصدير البروفايل Excel':'Export Profile Excel','يمكن استيراد جداول Excel مباشرة. استيراد PDF النصي يعتمد على بنية الملف، والملفات المصورة قد تحتاج OCR.':'Excel tables can be imported directly. Text-based PDF import depends on the file structure; scanned files may require OCR.',
+ 'اعتماد البيانات المستوردة':'Apply Imported Data','اختر إدخال قراءة واحدة أو منسوب واحد للإسفلت. سيحسب البرنامج المنسوب والقراءة تلقائياً لكل الطبقات الأربع.':'Choose one staff reading or one asphalt elevation. The app automatically calculates elevations and readings for all four layers.',
+ 'يُحفظ إدخال كل محطة أثناء التنقل بينها، وتُستعاد بياناتها عند الرجوع إليها.':'Each station entry is saved while navigating and restored when you return.',
+ 'ملاحظة: التحويل يعتمد مرجع WGS84. تأكد من اختيار Zone ونصف الكرة الصحيحين للموقع.':'Note: Conversion uses the WGS84 datum. Make sure the correct Zone and hemisphere are selected.',
+ 'حسابات الكميات':'Quantity Calculations','حساب المساحات':'Area Calculation','حساب الحجوم':'Volume Calculation','كميات الحفر':'Excavation Quantities',
+ 'الخرسانة ومواد التنفيذ':'Concrete & Construction Materials','الجداول والتقارير':'Tables & Reports','خرسانة':'Concrete','سبيس':'Subbase','جلمود':'Boulder','إسفلت':'Asphalt','مواد أخرى':'Other Materials',
+ 'الحساب: الطول بالمتر.':'Calculation: length in meters.','مسح الحقول':'Clear Fields','لا توجد بنود مضافة بعد.':'No items have been added yet.',
+ 'حذف جميع البنود':'Delete All Items','تُحفظ البنود تلقائياً على الجهاز. الحفر والمواد تُحسب هندسياً من الأبعاد المدخلة؛ لا تُخصم أحجام الأنابيب أو الهدر تلقائياً إلا عند إضافة معامل/خصم محدد.':'Items are saved automatically on this device. Excavation and materials are calculated from entered dimensions; pipe volumes or waste are not deducted unless a deduction factor is specified.',
+ 'حساب مترابط تلقائي':'Automatic Linked Calculation','عمق المنهول = منسوب الإسفلت − منسوب المنهول، ويُحسب تلقائياً.':'Manhole depth = asphalt elevation − manhole elevation; calculated automatically.',
+ 'أدخل BM وBS، ثم قراءة واحدة فوق ظهر الأنبوب أو منسوبه.':'Enter BM and BS, then one reading on the pipe crown or its elevation.',
+ 'طول البوري الاسمي 6 م':'Nominal pipe length: 6 m','أدخل كل منهول بالتسلسل. المسافة هي من المنهول السابق، ومنسوب IL هو منسوب المنهول عند المنهول. أول منهول تكون مسافته صفر. يحسب البرنامج الكبسة تلقائياً حسب القطر، ثم يوزع البواري والقراءات عند بداية ونهاية كل بوري.':'Enter manholes in sequence. Distance is measured from the previous manhole, and IL is the invert level at that manhole. The first manhole distance is zero. The app calculates the joint allowance by diameter, then distributes pipes and readings at each pipe start and end.',
+ 'حساب البواري':'Calculate Pipes','أدخل بيانات منهولين على الأقل ثم اضغط حساب البواري.':'Enter at least two manholes, then select Calculate Pipes.',
+ 'تُحسب القراءات من HI الحالي في الإدخال المساحي، وتُستوفى المناسيب خطياً بين منسوبَي المنهولين.':'Readings are calculated from the current survey HI, and elevations are interpolated linearly between the two manhole levels.',
+ 'مهم: البرنامج لا يطلب قراءة منفصلة للمنهول أو السبيس أو الجلمود أو قاع الحفر. مرجعها جميعاً هو نقطة ظهر الأنبوب، وتُستخدم السماكات المدخلة لحساب المناسيب بالتتابع.':'Important: Separate readings are not required for the manhole, subbase, boulder, or excavation bottom. They all reference the pipe crown; entered thicknesses calculate the successive elevations.',
+ 'شبكات الصرف الصحي · الإدخال المساحي':'Sewer Networks · Survey Input','أدخل BM وBS، ثم اختر طريقة واحدة لتحديد منسوب الأنبوب.':'Enter BM and BS, then choose one method to determine the pipe elevation.',
+ 'إدخال قراءة المسطرة فقط':'Staff Reading Only','إدخال المنسوب':'Enter Elevation','تُدخل قيمة واحدة فقط حسب طريقة الإدخال، وتُحسب القيمة المقابلة تلقائياً. منسوب المنهول = منسوب الأنبوب − القطر.':'Enter only one value according to the selected input method; the corresponding value is calculated automatically. Manhole elevation = pipe elevation − diameter.',
+ 'ارتفاعات الطبقات':'Layer Heights','أدخل ارتفاع كل طبقة يدوياً بالسنتيمتر؛ وتُحدّث قراءات المسطرة والحسابات تلقائياً.':'Enter each layer height manually in centimeters; staff readings and calculations update automatically.',
+ 'جدول قراءات المسطرة':'Staff Reading Table','القراءة (م)':'Reading (m)','قراءة قاعدة المنهولة':'Manhole Base Reading','تُحدّث القراءات تلقائياً عند تغيير أي قيمة أو قراءة في الحسابات.':'Readings update automatically when any value or calculation reading changes.',
+ 'تقرير أعمال البنية التحتية':'Infrastructure Works Report','يتضمن التقرير أقطار الأنابيب والمناسيب المسجلة، ومنسوب الأسفلت المدخل يدوياً فقط.':'The report includes pipe diameters, recorded elevations, and only the manually entered asphalt elevation.',
+ 'توقيع المهندس المشرف':'Supervising Engineer Signature','ختم المقاول':'Contractor Stamp','شوارع':'Streets','أقمار صناعية':'Satellite','هجين':'Hybrid','تضاريس':'Terrain',
+ 'البحث عن موقع بالإحداثيات':'Find Location by Coordinates','رقم Zone':'Zone Number','اذهب إلى الموقع':'Go to Location','أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.':'Point and measurement tools are available from the icons at the bottom-right of the map.',
+ '📍 تحديد موقعي الحالي':'📍 Locate My Current Position','↩ العودة إلى خريطة العراق':'↩ Return to Iraq Map','⏳ الرجوع بالزمن – مقارنة الصور':'⏳ Historical Imagery Comparison',
+ 'فتح المقارنة':'Open Comparison','تاريخ الجهة اليسرى':'Left Side Date','جارٍ تحميل التواريخ...':'Loading dates...','تاريخ الجهة اليمنى':'Right Side Date','يسار':'Left','يمين':'Right','الشريط الزمني يطبق على:':'Timeline applies to:','الجهة اليسرى':'Left Side','الجهة اليمنى':'Right Side',
+ 'اختر تاريخاً مستقلاً لكل جهة، واسحب المقبض العمودي لمقارنة الصور.':'Choose a separate date for each side and drag the vertical handle to compare imagery.',
+ 'إحداثيات الموقع الحالي':'Current Location Coordinates','حفظ نقطة الموقع على هذا الجهاز':'Save Location Point on This Device','لم يتم تحديد موقع بعد.':'No location has been selected yet.','النقاط المحفوظة':'Saved Points','0 نقطة':'0 points','النقطة':'Point','إجراء':'Action','لا توجد نقاط محفوظة.':'No saved points.','تحفظ النقاط محلياً على الهاتف ضمن بيانات التطبيق.':'Points are stored locally on this phone in the app data.',
+ 'الخرائط دون إنترنت':'Offline Maps','حدد المنطقة على الخريطة بإحداثيات حدودها، ثم نزّلها إلى ذاكرة الهاتف. بعد اكتمال التنزيل يمكنك فتحها حتى عند إيقاف الإنترنت.':'Define the area boundaries on the map using coordinates, then download it to phone storage. Once downloaded, it can be opened without an internet connection.',
+ '⬇️ إدارة وتنزيل المناطق دون إنترنت':'⬇️ Manage and Download Offline Areas','ميزة التنزيل تحفظ الخرائط على الهاتف، مع إمكانية متابعة التنزيل وفتح المناطق المحفوظة وحذفها.':'Downloaded maps are saved on the phone. You can resume downloads, open saved areas, and delete them.',
+ 'أدخل BM':'Enter BM','أدخل BS':'Enter BS','أدخل قراءة واحدة فقط':'Enter one reading only','مثال: 500000':'Example: 500000','أدخل Northing':'Enter Northing','مثال: 31.0000000':'Example: 31.0000000','مثال: 46.0000000':'Example: 46.0000000','مثال: خط أنابيب شارع 1':'Example: Street 1 pipeline','أدخل الطول':'Enter length','مثال: 400':'Example: 400','يُحسب تلقائياً':'Calculated automatically','منسوب الأسفلت':'Asphalt Elevation','ارتفاع المنهول بالسنتيمتر':'Manhole height in centimeters','ارتفاع السبيس بالسنتيمتر':'Subbase height in centimeters','ارتفاع الجلمود بالسنتيمتر':'Boulder height in centimeters','أدخل اسم المشروع':'Enter project name','أدخل موقع المشروع':'Enter project location','اسم المهندس المشرف':'Supervising engineer name','اسم المقاول':'Contractor name',
+ 'البحث بالإحداثيات':'Coordinate Search','بحث عن الإحداثيات':'Search Coordinates','بحث':'Search','أنواع الخرائط':'Map Types','خريطة ARKAN التفاعلية':'ARKAN Interactive Map','مركز الخريطة':'Map Center','اسحب للمقارنة':'Drag to Compare','أدوات النقاط والقياس':'Point & Measurement Tools','إظهار الأدوات':'Show Tools','إضافة نقطة':'Add Point','قياس الطول':'Measure Length','قياس الزاوية':'Measure Angle','قياس المساحة':'Measure Area','التوجيه إلى نقطة الهدف GPS':'GPS Target Guidance','التوجيه GPS':'GPS Guidance','إنهاء القياس':'Finish Measurement','إلغاء القياس':'Cancel Measurement','إغلاق':'Close','مثال: 3500000':'Example: 3500000','التواريخ المتوفرة':'Available Dates','اضغط تحديد موقعي':'Tap Locate My Position',
+ 'البابيب':'Pipe','الأنبوب':'Pipe','قطر الأنبوب':'Pipe Diameter','قاعدة المنهول':'Manhole Base','سماكة القاعدة':'Base Thickness','قراءة المسطرة لقاعدة المنهول':'Staff Reading at Manhole Base','سمك السبيس':'Subbase Thickness','قراءة المسطرة للسبيس':'Staff Reading at Subbase','سمك الجلمود':'Boulder Thickness','قراءة المسطرة للجلمود':'Staff Reading at Boulder','عمق الحفر':'Excavation Depth','المرجع المساحي':'Survey Reference','البيان':'Description','القيمة':'Value','الوحدة':'Unit','المسافة من المنهول السابق':'Distance from Previous Manhole','منسوب قاع الأنبوب':'Pipe Invert Elevation','منسوب الأنبوب (م)':'Pipe Elevation (m)','أدخل القراءة':'Enter reading','أدخل المنسوب':'Enter elevation','منسوب الإسفلت (م)':'Asphalt Elevation (m)','قراءة المسطرة على الأنبوب (م)':'Staff Reading on Pipe (m)','قطر البوري (ملم)':'Pipe Diameter (mm)','قراءة المسطرة على الإسفلت (م)':'Staff Reading on Asphalt (m)','قراءة المسطرة':'Staff Reading','الطول':'Length','العرض':'Width','العمق / السماكة (م)':'Depth / Thickness (m)','الوصف':'Description','الكمية':'Quantity','الأبعاد':'Dimensions','المحطة':'Station','الطبقة':'Layer','المساحة م²':'Area (m²)','الحجم م³':'Volume (m³)','الإسفلت':'Asphalt','الكونكريت':'Concrete','السبيس':'Subbase','الجلمود':'Boulder','قراءة البايب':'Pipe Reading','عمق المنهول':'Manhole Depth','نوع المنهول':'Manhole Type','اسم المنهول':'Manhole Name','المسافة من السابق (م)':'Distance from Previous (m)','منسوب IL (م)':'IL Elevation (m)','عدد المحطات:':'Number of stations:','تم استخراج':'Extracted','محطة. راجع الجدول ثم اضغط اعتماد البيانات المستوردة.':'stations. Review the table, then apply the imported data.','لا توجد بيانات في الملف.':'No data in file.','المحطة':'Station','لا توجد نقاط محفوظة.':'No saved points.'
+ });
+ const originals=new WeakMap(), trackedAttrs=new WeakMap();
+ let applying=false;
+ function translateNode(n,forceRestore=false){
+  if(!n||n.nodeType!==Node.TEXT_NODE||!n.parentElement||['SCRIPT','STYLE'].includes(n.parentElement.tagName))return;
+  if(/[\u0600-\u06FF]/.test(n.nodeValue)) originals.set(n,n.nodeValue);
+  const ar=originals.get(n);if(ar===undefined)return;
+  const val=current==='en'?(dict[ar.trim()]||ar):ar;
+  if(n.nodeValue!==val){applying=true;n.nodeValue=val;applying=false;}
+ }
+ function translateElement(el){
+  if(!el||el.nodeType!==Node.ELEMENT_NODE)return;
+  const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+  while(w.nextNode())translateNode(w.currentNode);
+  ['placeholder','title','aria-label','alt'].forEach(a=>{
+   if(!el.hasAttribute(a))return;
+   let m=trackedAttrs.get(el);if(!m){m={};trackedAttrs.set(el,m);}
+   if(/[\u0600-\u06FF]/.test(el.getAttribute(a)))m[a]=el.getAttribute(a);
+   if(m[a])el.setAttribute(a,current==='en'?(dict[m[a]]||m[a]):m[a]);
+  });
+ }
+
  const textNodes=new Set(),attrs=[];
  const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
  while(walker.nextNode()){const n=walker.currentNode;if(n.parentElement&&!['SCRIPT','STYLE'].includes(n.parentElement.tagName))textNodes.add(n);}
@@ -1729,8 +1786,9 @@ function arkanAiAsk(q){
   document.documentElement.lang=en?'en':'ar';
   document.documentElement.dir=en?'ltr':'rtl';
   document.body.style.direction=en?'ltr':'rtl';
-  textNodes.forEach(n=>{if(!n.isConnected)return;const ar=n.__arkanArabicText||(n.__arkanArabicText=n.nodeValue);n.nodeValue=en?(dict[ar.trim()]||ar):ar;});
-  attrs.forEach(x=>x.el.setAttribute(x.a,en?(dict[x.ar]||x.ar):x.ar));
+  applying=true;
+  document.querySelectorAll('body *').forEach(el=>translateElement(el));
+  applying=false;
   label.textContent=en?'AR':'EN';
   btn.setAttribute('aria-label',en?'Switch to Arabic':'Switch to English');
   btn.title=en?'Switch to Arabic':'Switch to English';
@@ -1740,17 +1798,16 @@ function arkanAiAsk(q){
  try{current=localStorage.getItem('arkan_ui_language')==='en'?'en':'ar';}catch(e){}
  // Track text added later by tabs, dialogs and map tools.
  const observer=new MutationObserver(records=>{
+  if(applying)return;
   records.forEach(rec=>{
+   if(rec.type==='characterData'){translateNode(rec.target);return;}
    rec.addedNodes.forEach(node=>{
-    if(node.nodeType===Node.TEXT_NODE){if(node.parentElement&&!['SCRIPT','STYLE'].includes(node.parentElement.tagName)){textNodes.add(node);if(current==='en'){const ar=node.nodeValue;node.__arkanArabicText=ar;node.nodeValue=dict[ar.trim()]||ar;}}}
-    else if(node.nodeType===Node.ELEMENT_NODE){
-     const w=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(n.parentElement&&!['SCRIPT','STYLE'].includes(n.parentElement.tagName)){textNodes.add(n);if(current==='en'){const ar=n.nodeValue;n.__arkanArabicText=ar;n.nodeValue=dict[ar.trim()]||ar;}}}
-     ['placeholder','title','aria-label'].forEach(a=>{if(node.hasAttribute&&node.hasAttribute(a)){const ar=node.getAttribute(a);attrs.push({el:node,a,ar});if(current==='en')node.setAttribute(a,dict[ar]||ar);}});
-    }
+    if(node.nodeType===Node.TEXT_NODE)translateNode(node);
+    else if(node.nodeType===Node.ELEMENT_NODE)translateElement(node);
    });
   });
  });
- observer.observe(document.body,{childList:true,subtree:true});
+ observer.observe(document.body,{childList:true,subtree:true,characterData:true});
  btn.addEventListener('click',()=>{current=current==='ar'?'en':'ar';apply(current);});
  apply(current);
 })();
