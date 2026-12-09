@@ -2207,7 +2207,7 @@ maptilersdk.config.session = false;
 
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
  el('arkanMeasureCancel')?.addEventListener('click',cancelMeasurement);
- function stopGpsGuidance(){gpsGuidanceMode=false;if(gpsGuidanceWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsGuidanceWatch);gpsGuidanceWatch=null;}setToolActive(null);}
+ function stopGpsGuidance(){gpsGuidanceMode=false;if(gpsGuidanceWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsGuidanceWatch);gpsGuidanceWatch=null;}gpsGuidanceStart=null;gpsGuidanceTarget=null;gpsGuidanceFeatureId=null;const src=map&&map.getSource('arkanGpsGuidanceSource');if(src)src.setData({type:'FeatureCollection',features:[]});if(measureResultPopup){measureResultPopup.remove();measureResultPopup=null;}setToolActive(null);}
  function ensureGpsGuidanceLayer(){
   if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanGpsGuidanceSource'))map.addSource('arkanGpsGuidanceSource',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -2222,6 +2222,7 @@ maptilersdk.config.session = false;
   showMeasureResult({lat:(gpsGuidanceStart.lat+gpsGuidanceTarget.lat)/2,lon:(gpsGuidanceStart.lon+gpsGuidanceTarget.lon)/2},'<div style="font-size:16px;font-weight:800">المسافة: '+distance.toFixed(2)+' m</div><div>الاتجاه: '+bearing.toFixed(1)+'°</div>');
  }
  function startGpsGuidance(){
+  if(gpsGuidanceMode){stopGpsGuidance();surveyStatus('تم إيقاف التوجيه GPS.');return;}
   if(!navigator.geolocation){surveyStatus('خدمة GPS غير متاحة على هذا الجهاز.');return;}
   cancelMeasurement();addingPointMode=false;gpsGuidanceMode=true;gpsGuidanceStart=null;gpsGuidanceTarget=null;gpsGuidanceFeatureId=null;setToolActive('mapGpsGuideBtn');surveyStatus('جارٍ تحديد موقع GPS الحقيقي؛ انتظر ثم انقر على نقطة الهدف بالخريطة.');
   navigator.geolocation.getCurrentPosition(pos=>{gpsGuidanceStart={lat:pos.coords.latitude,lon:pos.coords.longitude};const c=map.getCenter();gpsGuidanceTarget={lat:c.lat,lon:c.lng};updateGpsGuidance();surveyStatus('تم تثبيت موقع GPS كنقطة بداية. حرّك الخريطة حتى تصبح الدائرة الحمراء فوق الهدف؛ يتحدث الخط الأحمر والمسافة والزاوية تلقائياً.');},err=>{stopGpsGuidance();surveyStatus(err.code===1?'يجب السماح للتطبيق باستخدام الموقع.':'تعذر تحديد GPS؛ تحقق من تشغيل الموقع.');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
