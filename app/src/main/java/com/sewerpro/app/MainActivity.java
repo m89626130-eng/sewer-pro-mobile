@@ -200,11 +200,28 @@ public class MainActivity extends Activity {
             byte[] body = buffer.toByteArray();
             if (code >= 200 && code < 300) {
                 String mime = connection.getContentType();
-                if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
-                    mime = "image/jpeg";
+                if (mime != null) mime = mime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+                // Encoding is a character set, not a binary-transfer marker.
+                // "binary" can prevent WebView from decoding raster image tiles.
+                if (mime == null || !mime.startsWith("image/")) {
+                    if (body.length >= 8 && body[0] == (byte)0x89
+                            && body[1] == 0x50 && body[2] == 0x4e && body[3] == 0x47) {
+                        mime = "image/png";
+                    } else if (body.length >= 3 && body[0] == (byte)0xff
+                            && body[1] == (byte)0xd8 && body[2] == (byte)0xff) {
+                        mime = "image/jpeg";
+                    } else {
+                        Log.e("ARKAN_TILE", "ArcGIS returned non-image tile: bytes="
+                                + body.length + ", type=" + connection.getContentType()
+                                + ", url=" + address);
+                        return new android.webkit.WebResourceResponse("text/plain", "UTF-8",
+                                502, "Invalid tile image", headers,
+                                new java.io.ByteArrayInputStream(body));
+                    }
                 }
+                Log.i("ARKAN_TILE", "Tile OK: " + mime + ", " + body.length + " bytes");
                 headers.put("Content-Type", mime);
-                return new android.webkit.WebResourceResponse(mime, "binary", 200, "OK",
+                return new android.webkit.WebResourceResponse(mime, null, 200, "OK",
                         headers, new java.io.ByteArrayInputStream(body));
             }
 
