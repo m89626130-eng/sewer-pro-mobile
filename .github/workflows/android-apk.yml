@@ -1,4 +1,5 @@
 name: Build SEWER PRO Android APK
+# Rebuild after the latest satellite imagery and extraction visibility updates
 
 on:
   push:
