@@ -1,5 +1,5 @@
 name: Build SEWER PRO Android APK
-# Build the current SEWER PRO source, including the latest overlay interaction fixes.
+# Build the current SEWER PRO source, including the latest overlay interaction fixes and directional image controls.
 
 on:
   push:
