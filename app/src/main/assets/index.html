@@ -928,7 +928,7 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
     <strong style="display:block;margin-bottom:10px">استخراج الخريطة — Export Map</strong>
-    <div style="font-size:12px;line-height:1.8;color:#d8e5f3;background:#172b40;padding:9px;border-radius:8px;margin-bottom:10px">اعرض الخريطة على وضع «أقمار صناعية» من الأزرار أعلى الصورة. كبّر إلى مستوى 13+ لتظهر تفاصيل الطرق والمباني من OpenStreetMap. الطرق تُعرض كممرّين مغلقين حول محور الطريق؛ العرض من بيانات الطريق إن توفرت وإلا فهو تقديري. القطاعات تُعرض كمضلعات مغلقة عند توفرها، وليست حدود ملكية رسمية.</div>
+    <div style="font-size:12px;line-height:1.8;color:#d8e5f3;background:#172b40;padding:9px;border-radius:8px;margin-bottom:10px">اعرض الخريطة على وضع «أقمار صناعية» من الأزرار أعلى الصورة. كبّر إلى مستوى 13+ لتظهر تفاصيل الطرق والمباني من OpenStreetMap. تُعرض حدود الشوارع تلقائياً فقط إذا توفرت كمضلعات مرسومة في مصدر الخرائط؛ لا يتم تخمين عرض الطريق من خط المنتصف. عند عدم توفرها استخدم التحديد اليدوي لتتبع حافتي الشارع والاستدارات. حدود القطع الرسمية تحتاج بيانات مساحية أو ترسيماً يدوياً.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
      <label style="flex:1;min-width:150px">طريقة التحديد
       <select id="arkanExtractMode" style="width:100%;padding:9px;background:#171a20;color:#fff;border:1px solid #777;border-radius:7px">
@@ -2627,33 +2627,9 @@ maptilersdk.config.session = false;
   if(!map.getLayer('arkanOsmSectorsLine'))map.addLayer({id:'arkanOsmSectorsLine',type:'line',source:'arkanOsmSectors',paint:{'line-color':'#26734d','line-width':1,'line-dasharray':[2,2]}});
   applyMapLayerPrefs();
  }
- // Convert an OSM road centreline into a closed road-corridor polygon.
-// Width is taken from OSM width/lanes tags when present; otherwise a clearly
-// marked class-based estimate is used (not a cadastral/survey boundary).
-function arkanRoadCorridor(coords,tags){
- if(!Array.isArray(coords)||coords.length<2)return null;
- const lat0=coords.reduce((a,p)=>a+p[1],0)/coords.length;
- const mx=111320*Math.cos(lat0*Math.PI/180), my=110540;
- const xy=coords.map(p=>[p[0]*mx,p[1]*my]);
- const widthTag=String(tags.width||'').match(/[0-9]+(?:\\.[0-9]+)?/);
- const lanesTag=Number(tags.lanes);
- const cls=String(tags.highway||'').toLowerCase();
- const fallback=({motorway:12,trunk:10,primary:9,secondary:8,tertiary:7,residential:6,unclassified:5.5,service:4.5,living_street:5,pedestrian:4,footway:2.2,path:1.8})[cls]||5;
- const width=widthTag?Math.max(1,Number(widthTag[0])):(lanesTag>0?lanesTag*3.2:fallback);
- const half=width/2;
- const left=[],right=[];
- for(let i=0;i<xy.length;i++){
-  const a=xy[Math.max(0,i-1)],b=xy[Math.min(xy.length-1,i+1)];
-  let dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
-  if(len<1e-6){dx=1;dy=0;len=1;}
-  const nx=-dy/len,ny=dx/len;
-  left.push([(xy[i][0]+nx*half)/mx,(xy[i][1]+ny*half)/my]);
-  right.push([(xy[i][0]-nx*half)/mx,(xy[i][1]-ny*half)/my]);
- }
- const ring=[...left,...right.reverse()];
- ring.push(ring[0]);
- return {type:'Polygon',coordinates:[ring],width,estimated:!widthTag&&!(lanesTag>0)};
-}
+ // Automatic road boundaries are accepted only as mapped road-area polygons.
+ // OSM road centre-lines are deliberately not widened: guessed offsets do not
+ // coincide reliably with real kerbs, roundabouts or building boundaries.
  async function arkanLoadOsmOverlays(force=false){
   if(!map)return false;
   if(arkanOsmBusy)return arkanOsmLoadPromise||false;
@@ -2663,7 +2639,7 @@ function arkanRoadCorridor(coords,tags){
   if(key===arkanOsmLastKey&&!force&&arkanOsmData.roads.features.length+arkanOsmData.buildings.features.length+arkanOsmData.sectors.features.length>0)return true;
   arkanOsmBusy=true;
   arkanOsmLoadPromise=(async()=>{
-  const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
+  const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[area:highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
   try{
    let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(!response||!response.ok)throw new Error('Overpass unavailable');
    if(!response.ok)throw new Error('OSM '+response.status);
@@ -2672,9 +2648,8 @@ function arkanRoadCorridor(coords,tags){
     if(w.type!=='way'||!Array.isArray(w.geometry)||w.geometry.length<2)return;
     const coords=w.geometry.map(p=>[p.lon,p.lat]),tags=w.tags||{},closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
     const feature={type:'Feature',properties:tags,geometry:closed?{type:'Polygon',coordinates:[coords]}:{type:'LineString',coordinates:coords}};
-    if(tags.highway){
-     const corridor=arkanRoadCorridor(coords,tags);
-     if(corridor)roads.push({type:'Feature',properties:{...tags,road_width_m:corridor.width,road_width_estimated:corridor.estimated},geometry:corridor});
+    if((tags['area:highway']||tags.area==='yes')&&closed){
+     roads.push({type:'Feature',properties:{...tags,road_boundary_source:'mapped_polygon'},geometry:{type:'Polygon',coordinates:[coords]}});
     }
     if(tags.building&&closed)buildings.push(feature);
     if((tags.landuse||tags.leisure||tags.place==='plot'||tags.boundary==='parcel')&&closed)sectors.push(feature);
@@ -2684,7 +2659,7 @@ function arkanRoadCorridor(coords,tags){
    arkanOsmData.sectors={type:'FeatureCollection',features:sectors};
    const set=(id,data)=>{const src=map.getSource(id);if(src)src.setData(data);};
    set('arkanOsmRoads',arkanOsmData.roads);set('arkanOsmBuildings',arkanOsmData.buildings);set('arkanOsmSectors',arkanOsmData.sectors);arkanOsmLastKey=key;
-   const st=el('mapExportStatus');if(st)st.textContent='بيانات المنطقة الحالية: '+roads.length+' طريق، '+buildings.length+' مبنى، '+sectors.length+' مضلع استعمال أرض. حدود الملكيات لا تتوفر إلا إذا كانت مرسومة في مصدر البيانات.';
+   const st=el('mapExportStatus');if(st)st.textContent='بيانات المنطقة الحالية: '+roads.length+' مضلع حدود شارع موثّق، '+buildings.length+' مبنى، '+sectors.length+' مضلع قطاع. لا يتم تحويل محور الطريق إلى حدود تقديرية؛ إذا لم تتوفر مضلعات الشوارع ارسم الحدود يدوياً.';
   }catch(err){const st=el('mapExportStatus');if(st)st.textContent='فشل طلب بيانات OSM: '+(err&&err.message?err.message:'تحقق من الإنترنت أو جرّب لاحقاً.');return false;}
   finally{arkanOsmBusy=false;arkanOsmLoadPromise=null;}
   return true;
