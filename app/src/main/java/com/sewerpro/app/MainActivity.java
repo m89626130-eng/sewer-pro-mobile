@@ -143,64 +143,83 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 String result = null;
                 String lastError = "تعذر الاتصال بخوادم OpenStreetMap";
-                // Free public global instances. Prefer the Asia mirror for lower latency from Iraq.
-                // Never retry a 429 on the same host; move to another independent instance.
+                // Free public Overpass instances. If POST is rejected with 403,
+                // retry the same query as GET, then continue to the next instance.
                 String[] endpoints = {
                     "https://ovp.dresel.systems/api-as/interpreter",
                     "https://overpass.private.coffee/api/interpreter",
-                    "https://maps.vk.com/osm/tools/overpass/api/"
+                    "https://maps.vk.com/osm/tools/overpass/api/",
+                    "https://overpass-api.de/api/interpreter"
                 };
+                String encodedQuery = null;
+                try { encodedQuery = java.net.URLEncoder.encode(query, "UTF-8"); }
+                catch (Exception ignored) { lastError = "تعذر تجهيز طلب بيانات الخريطة"; }
                 for (String endpoint : endpoints) {
-                    HttpURLConnection connection = null;
-                    try {
-                        connection = (HttpURLConnection) new URL(endpoint).openConnection();
-                        connection.setRequestMethod("POST");
-                        connection.setConnectTimeout(7000);
-                        connection.setReadTimeout(9000);
-                        connection.setDoOutput(true);
-                        connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
-                        connection.setRequestProperty("Accept", "application/json");
-                        connection.setRequestProperty("User-Agent", "ARKAN-SURVEY-Android/1.0 (OpenStreetMap data client)");
-                        byte[] payload = ("data=" + java.net.URLEncoder.encode(query, "UTF-8")).getBytes("UTF-8");
-                        connection.getOutputStream().write(payload);
-                        int code = connection.getResponseCode();
-                        InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-                        if (code < 200 || code >= 300) {
-                            if (code == 429) {
-                                lastError = "خادم الخرائط مزدحم حالياً (429). انتظر قليلاً ثم حاول مجدداً.";
-                                // Do not hammer the same host. Pause before trying the next independent mirror.
-                                try { Thread.sleep(1800); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
-                            } else if (code == 503 || code == 502 || code == 504) {
-                                lastError = "خادم الخرائط غير متاح مؤقتاً (" + code + ").";
-                                try { Thread.sleep(900); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    if (result != null || encodedQuery == null) break;
+                    // POST is preferred; GET is a compatibility fallback for 403/405 responses.
+                    String[] methods = {"POST", "GET"};
+                    for (String method : methods) {
+                        HttpURLConnection connection = null;
+                        try {
+                            String requestUrl = "GET".equals(method) ? endpoint + "?data=" + encodedQuery : endpoint;
+                            connection = (HttpURLConnection) new URL(requestUrl).openConnection();
+                            connection.setRequestMethod(method);
+                            connection.setConnectTimeout(9000);
+                            connection.setReadTimeout(15000);
+                            connection.setRequestProperty("Accept", "application/json");
+                            connection.setRequestProperty("User-Agent", "ARKAN-SURVEY-Android/1.0 (OpenStreetMap data client)");
+                            connection.setRequestProperty("Referer", "https://www.openstreetmap.org/");
+                            if ("POST".equals(method)) {
+                                connection.setDoOutput(true);
+                                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                                byte[] payload = ("data=" + encodedQuery).getBytes("UTF-8");
+                                try (OutputStream out = connection.getOutputStream()) { out.write(payload); }
+                            }
+                            int code = connection.getResponseCode();
+                            if (code >= 200 && code < 300) {
+                                try (InputStream stream = connection.getInputStream();
+                                     BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+                                    StringBuilder body = new StringBuilder();
+                                    String line;
+                                    while ((line = reader.readLine()) != null) body.append(line);
+                                    String candidate = body.toString();
+                                    if (candidate.startsWith("{")) {
+                                        result = candidate;
+                                        break;
+                                    }
+                                    lastError = "خادم الخرائط لم يُرجع بيانات JSON.";
+                                }
                             } else {
                                 lastError = "خادم الخرائط ردّ برمز " + code;
+                                if (code == 403) {
+                                    lastError = "الخادم رفض طريقة الاتصال (403)، أجرب طريقة اتصال بديلة.";
+                                    // A GET fallback is attempted immediately after a POST 403.
+                                    if ("GET".equals(method)) break;
+                                } else if (code == 429) {
+                                    lastError = "خادم الخرائط مزدحم حالياً (429). أجرب خادماً آخر.";
+                                    try { Thread.sleep(1800); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                                    break;
+                                } else if (code == 502 || code == 503 || code == 504) {
+                                    lastError = "خادم الخرائط غير متاح مؤقتاً (" + code + "). أجرب خادماً آخر.";
+                                    try { Thread.sleep(900); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                                    break;
+                                } else if ("GET".equals(method)) {
+                                    break;
+                                }
                             }
-                            if (stream != null) stream.close();
-                            continue;
+                        } catch (Exception ex) {
+                            lastError = ex.getMessage() == null ? "فشل الاتصال بخادم الخرائط" : ex.getMessage();
+                            if ("GET".equals(method)) break;
+                        } finally {
+                            if (connection != null) connection.disconnect();
                         }
-                        StringBuilder body = new StringBuilder();
-                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
-                            String line;
-                            while ((line = reader.readLine()) != null) body.append(line);
-                        }
-                        result = body.toString();
-                        if (result.length() < 2 || result.charAt(0) != '{') {
-                            result = null;
-                            lastError = "خادم الخرائط لم يُرجع بيانات JSON.";
-                            continue;
-                        }
-                        break;
-                    } catch (Exception ex) {
-                        lastError = ex.getMessage() == null ? "فشل الاتصال بخادم الخرائط" : ex.getMessage();
-                    } finally {
-                        if (connection != null) connection.disconnect();
                     }
                 }
                 final String response = result != null ? result : "{\"error\":" + JSONObject.quote(lastError + " — حاول مجدداً بعد قليل.") + "}";
                 runOnUiThread(() -> {
                     if (webView != null) {
-                        webView.evaluateJavascript("window.arkanMapDataCallbacks && window.arkanMapDataCallbacks[" + JSONObject.quote(callbackId) + "] && window.arkanMapDataCallbacks[" + JSONObject.quote(callbackId) + "](" + JSONObject.quote(response) + ")", null);
+                        String key = JSONObject.quote(callbackId);
+                        webView.evaluateJavascript("window.arkanMapDataCallbacks && window.arkanMapDataCallbacks[" + key + "] && window.arkanMapDataCallbacks[" + key + "](" + JSONObject.quote(response) + ")", null);
                     }
                 });
             }, "ARKAN-OSM-download").start();
