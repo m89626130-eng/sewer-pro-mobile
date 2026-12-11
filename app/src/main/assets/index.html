@@ -2701,7 +2701,7 @@ maptilersdk.config.session = false;
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
  el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
- el('arkanExtractAuto')?.addEventListener('click',()=>{arkanScheduleOsmLoad();setTimeout(arkanAutoExtract,900);});
+ el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل بيانات الشوارع والمباني والقطاعات للمنطقة الظاهرة...';try{await arkanLoadOsmOverlays();arkanAutoExtract();}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج التلقائي؛ جرّب مرة أخرى أو استخدم التحديد اليدوي.';}});
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
  el('arkanFinishExtract')?.addEventListener('click',arkanFinishExtract);
