@@ -2663,7 +2663,7 @@ maptilersdk.config.session = false;
      roads.push({type:'Feature',properties:{...tags,road_boundary_source:'mapped_polygon'},geometry:{type:'Polygon',coordinates:[coords]}});
     }
     if(tags.building&&closed)buildings.push(feature);
-    if((tags.landuse||tags.leisure||tags.place==='plot'||tags.boundary==='parcel')&&closed)sectors.push(feature);
+    if((tags.place==='plot'||tags.boundary==='parcel'||tags['parcel']||tags['cadastre'])&&closed){sectors.push({type:'Feature',properties:{...tags,parcel_boundary_source:'mapped_parcel_polygon'},geometry:{type:'Polygon',coordinates:[coords]}});}
    });
    arkanOsmData.roads={type:'FeatureCollection',features:roads};
    arkanOsmData.buildings={type:'FeatureCollection',features:buildings};
@@ -2720,7 +2720,7 @@ maptilersdk.config.session = false;
  function arkanAutoExtract(){
   const st=el('arkanExtractStatus');
   const features=[];
-  [['roads','road'],['buildings','building'],['sectors','landuse-area']].forEach(([key,kind])=>{
+  [['roads','road-area'],['buildings','building'],['sectors','parcel']].forEach(([key,kind])=>{
    const data=arkanOsmData[key];
    if(data&&Array.isArray(data.features))data.features.forEach(f=>features.push({...f,properties:{...(f.properties||{}),kind:'auto-'+kind,source:'OpenStreetMap'}}));
   });
@@ -2734,7 +2734,7 @@ maptilersdk.config.session = false;
   const existing=arkanExtractItems(),seen=new Set(existing.map(f=>JSON.stringify([f.geometry?.type,f.geometry?.coordinates,f.properties?.kind])));
   const fresh=inside.filter(f=>{const k=JSON.stringify([f.geometry?.type,f.geometry?.coordinates,f.properties?.kind]);if(seen.has(k))return false;seen.add(k);return true;});
   arkanPersistExtractItems([...existing,...fresh]);arkanRefreshExtract();
-  if(st)st.textContent='تم حفظ '+fresh.length+' عنصر جديد ضمن حدود عرض الخريطة: طرق '+arkanOsmData.roads.features.length+'، مبانٍ '+arkanOsmData.buildings.features.length+'، مضلعات استعمال أرض '+arkanOsmData.sectors.features.length+'. حدود القطع المساحية الرسمية تحتاج بيانات بلدية/كادسترية.';
+  if(st)st.textContent='تم حفظ '+fresh.length+' عنصر جديد ضمن حدود عرض الخريطة: طرق '+arkanOsmData.roads.features.length+'، مبانٍ '+arkanOsmData.buildings.features.length+'، حدود قطع عقارية موثقة '+arkanOsmData.sectors.features.length+'. حدود القطع المساحية الرسمية تحتاج بيانات بلدية/كادسترية.';
  }
  function arkanExportExtract(){
   const items=arkanExtractItems();
