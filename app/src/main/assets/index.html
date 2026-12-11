@@ -2659,17 +2659,40 @@ maptilersdk.config.session = false;
   if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
  }
  function arkanLayoutPNG(){
-  const host=el('arkanLayoutPreviewHost'),sheet=host.querySelector('.arkan-layout-sheet');if(!sheet){arkanLayoutRefresh();}
-  const current=host.querySelector('.arkan-layout-sheet');if(!current)return;
-  const image=current.querySelector('.arkan-layout-map img');
-  if(!image){el('arkanLayoutStatus').textContent='تعذر إنشاء PNG لأن صورة الخريطة غير متاحة.';return;}
-  const canvas=document.createElement('canvas'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
-  const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},dims=sizes[paper],mm=orientation==='landscape'?dims:[dims[1],dims[0]],ratio=3.779527559*2;
-  canvas.width=Math.round(mm[0]*ratio);canvas.height=Math.round(mm[1]*ratio);
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  const draw=(node,x,y,w,h)=>{const text=node.innerText||'';ctx.fillStyle='#17212b';ctx.font='bold 30px Arial';ctx.fillText(text.slice(0,100),x,y+30);};
-  const title=el('arkanLayoutTitle').value||'ARKAN SURVEY — Map Layout';ctx.fillStyle='#132b43';ctx.font='bold 34px Arial';ctx.fillText(title,50,65);
-  const img=new Image();img.onload=()=>{const top=110,side=Math.round(canvas.width*0.19),mapW=canvas.width-side-100,mapH=canvas.height-230;ctx.drawImage(img,50,top,mapW,mapH);ctx.strokeStyle='#526273';ctx.strokeRect(50,top,mapW,mapH);ctx.fillStyle='#17212b';ctx.font='bold 28px Arial';let x=mapW+80,y=top+35;if(el('arkanLayoutNorth').checked){ctx.font='bold 60px Arial';ctx.fillText('↑ N',x,y);y+=90;}if(el('arkanLayoutLegend').checked){ctx.font='bold 24px Arial';ctx.fillText('LEGEND',x,y);y+=38;ctx.font='20px Arial';['Satellite imagery','Saved points','Measurements','Areas'].forEach(t=>{ctx.fillText('• '+t,x,y);y+=30;});}if(el('arkanLayoutScale').checked){y+=25;ctx.font='bold 22px Arial';ctx.fillText('Scale bar (approx.)',x,y);y+=28;ctx.fillRect(x,y,150,6);ctx.font='20px Arial';ctx.fillText(arkanLayoutScaleInfo().meters.toFixed(0)+' m',x,y+30);}ctx.font='18px Arial';ctx.fillText(new Date().toLocaleString(),50,canvas.height-50);const a=document.createElement('a');a.download='ARKAN_SURVEY_Layout_'+paper+'.png';a.href=canvas.toDataURL('image/png');a.click();el('arkanLayoutStatus').textContent='تم حفظ لوحة PNG.';};img.onerror=()=>{el('arkanLayoutStatus').textContent='تعذر قراءة صورة الخريطة لإنشاء PNG؛ استخدم PDF/الطباعة.';};img.src=image.src;
+  arkanLayoutCapture();
+  if(!arkanLayoutSnapshot){el('arkanLayoutStatus').textContent='تعذر التقاط الخريطة؛ قد يمنع مصدر الخريطة تصويرها.';return;}
+  const paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
+  const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},dims=sizes[paper],mm=orientation==='landscape'?dims:[dims[1],dims[0]];
+  const pxPerMm=4,canvas=document.createElement('canvas');canvas.width=Math.round(mm[0]*pxPerMm);canvas.height=Math.round(mm[1]*pxPerMm);
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,pad=42;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#24384c';ctx.lineWidth=3;ctx.strokeRect(14,14,W-28,H-28);
+  const title=el('arkanLayoutTitle').value.trim()||'ARKAN SURVEY — Map Layout';
+  ctx.fillStyle='#132b43';ctx.font='bold 38px Arial';ctx.textAlign='right';ctx.direction='rtl';ctx.fillText(title,W-pad,68);
+  ctx.direction='ltr';ctx.textAlign='left';ctx.font='bold 22px Arial';ctx.fillText('ARKAN SURVEY',pad,68);
+  const headY=95,footH=95,sideW=Math.round(W*.21),mapX=pad,mapY=headY+20,mapW=W-sideW-pad*3,mapH=H-mapY-footH-pad;
+  const img=new Image();
+  img.onload=()=>{
+   ctx.drawImage(img,mapX,mapY,mapW,mapH);ctx.strokeStyle='#526273';ctx.lineWidth=2;ctx.strokeRect(mapX,mapY,mapW,mapH);
+   const sx=mapX+mapW+pad,sw=sideW;let y=mapY+35;
+   if(el('arkanLayoutNorth').checked){ctx.textAlign='center';ctx.fillStyle='#17212b';ctx.font='bold 65px Arial';ctx.fillText('↑',sx+sw/2,y+45);ctx.font='bold 19px Arial';ctx.fillText('N — NORTH',sx+sw/2,y+72);y+=115;}
+   if(el('arkanLayoutLegend').checked){
+    ctx.textAlign='left';ctx.font='bold 22px Arial';ctx.fillText('LEGEND / المفتاح',sx,y);y+=34;
+    const fc=mapExportFeatures(),counts={point:0,line:0,polygon:0};fc.features.forEach(f=>{const t=f.geometry?.type||'';if(t==='Point')counts.point++;else if(t.includes('Line'))counts.line++;else if(t.includes('Polygon'))counts.polygon++;});
+    ctx.font='18px Arial';['Satellite map','Saved points: '+counts.point,'Measurements: '+counts.line,'Areas: '+counts.polygon].forEach(t=>{ctx.fillText(t,sx,y);y+=29;});y+=15;
+   }
+   if(el('arkanLayoutScale').checked){
+    const scale=arkanLayoutScaleInfo();ctx.font='bold 19px Arial';ctx.fillText('Approx. scale bar',sx,y);y+=22;
+    const bar=Math.max(35,Math.min(sw-15,scale.pixels*pxPerMm/3));ctx.fillRect(sx,y,bar,6);ctx.fillRect(sx,y-5,3,16);ctx.fillRect(sx+bar-3,y-5,3,16);y+=29;ctx.font='18px Arial';ctx.fillText(scale.meters.toFixed(scale.meters<10?1:0)+' m',sx,y);
+   }
+   ctx.strokeStyle='#526273';ctx.beginPath();ctx.moveTo(pad,H-footH);ctx.lineTo(W-pad,H-footH);ctx.stroke();
+   let footerY=H-footH+30;ctx.font='17px Arial';ctx.fillStyle='#17212b';ctx.textAlign='left';
+   if(el('arkanLayoutCoords').checked){const c=map.getCenter(),z=Math.max(1,Math.min(60,parseInt(el('mapZone')?.value||'38',10))),u=utm(c.lat,c.lng,z);ctx.fillText('Zone '+z+' | E '+u.E.toFixed(2)+' m | N '+u.Q.toFixed(2)+' m',pad,footerY);footerY+=25;ctx.fillText('Lat '+c.lat.toFixed(7)+' | Lon '+c.lng.toFixed(7),pad,footerY);}
+   if(el('arkanLayoutDate').checked){ctx.textAlign='right';ctx.fillText(new Date().toLocaleString(),W-pad,H-footH+30);}
+   ctx.textAlign='right';ctx.fillText(paper+' · '+orientation.toUpperCase(),W-pad,H-30);
+   canvas.toBlob(blob=>{if(!blob){el('arkanLayoutStatus').textContent='فشل إنشاء ملف PNG.';return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ARKAN_SURVEY_Layout_'+paper+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('arkanLayoutStatus').textContent='تم إنشاء صورة PNG كاملة للوحة الطباعة.';},'image/png');
+  };
+  img.onerror=()=>{el('arkanLayoutStatus').textContent='تعذر تحميل لقطة الخريطة لإنتاج الصورة.';};
+  img.src=arkanLayoutSnapshot;
  }
  el('arkanOpenPrintLayout')?.addEventListener('click',arkanLayoutOpen);
  el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
