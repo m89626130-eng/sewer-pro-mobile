@@ -2384,6 +2384,9 @@ if (maptilersdk && maptilersdk.config) {
    if(!waybackItems.length)throw new Error('No releases since 2014-02-20');
    const newest=waybackItems[waybackItems.length-1],previous=waybackItems.length>1?waybackItems[waybackItems.length-2]:newest;
    left.value=String(previous.releaseNum);right.value=String(newest.releaseNum);
+   // Make the newest available Esri Wayback imagery the default primary satellite layer.
+   try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
+   if(map){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(newest));}
    renderTimeTimeline();applyTimeCompareDates();
    msg.textContent='تم تحميل '+waybackItems.length+' تاريخاً من أرشيف Esri Wayback ابتداءً من 20-02-2014. اختر تاريخاً مستقلاً لكل جهة.';
   }catch(e){msg.textContent='تعذر تحميل تواريخ أرشيف الصور. تحقق من الإنترنت ثم أعد فتح المقارنة.';console.error('Wayback catalog',e);}
@@ -2435,6 +2438,9 @@ if (maptilersdk && maptilersdk.config) {
    map.on('move',syncTimeCompare);
    setTimeout(()=>{map.resize();timeCompareLeftMap?.resize();timeCompareRightMap?.resize();syncTimeCompare();updateTimeClip();},120);
   }else{
+   // Keep the right-hand (newer selected) comparison date as the main satellite image.
+   const chosen=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeRightDate')?.value));
+   if(chosen){try{localStorage.setItem('arkan_primary_wayback_release',String(chosen.releaseNum));}catch(_){}currentMapStyle='WAYBACK';map.setStyle(waybackStyle(chosen));}
    map.off('move',syncTimeCompare);
    setTimeout(()=>{map.resize();},100);
   }
