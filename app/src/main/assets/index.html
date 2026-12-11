@@ -2471,7 +2471,7 @@ if (maptilersdk && maptilersdk.config) {
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();const saved=Number(localStorage.getItem('arkan_primary_wayback_release')||0);const primary=waybackItems.find(x=>x.releaseNum===saved)||waybackItems[waybackItems.length-1];if(primary){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(primary));}status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('moveend',arkanScheduleOsmLoad);
  map.on('style.load',()=>{arkanEnsureOsmLayers();arkanScheduleOsmLoad();});
  setTimeout(applyMapLayerPrefs,500);
