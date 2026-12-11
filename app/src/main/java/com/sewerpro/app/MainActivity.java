@@ -24,6 +24,7 @@ import android.util.Log;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 import android.widget.Toast;
 import android.speech.RecognizerIntent;
 import org.json.JSONObject;
@@ -47,6 +48,7 @@ public class MainActivity extends Activity {
     private String pendingSpeechLanguage = "ar-IQ";
     private PermissionRequest pendingWebPermissionRequest;
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
     private ValueCallback<Uri[]> filePathCallback;
     private byte[] pendingSaveBytes;
     private String pendingSaveMime = "application/octet-stream";
@@ -57,6 +59,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(0xFF06264D);
         getWindow().setNavigationBarColor(0xFF06264D);
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
         webView = new WebView(this);
         WebView.setWebContentsDebuggingEnabled(true);
         webView.setBackgroundColor(0xFFEEF3F8);
@@ -71,6 +76,12 @@ public class MainActivity extends Activity {
         webView.getSettings().setLoadWithOverviewMode(true);
         webView.addJavascriptInterface(new SewerNativeBridge(), "SewerNative");
         webView.setWebViewClient(new WebViewClient() {
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+            @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return assetLoader.shouldInterceptRequest(Uri.parse(url));
+            }
             @Override public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); Log.i("ARKAN_WEB", "Page loaded: " + url); }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) { super.onReceivedError(view, request, error); Log.e("ARKAN_WEB", "Load error: " + request.getUrl() + " / " + error.getDescription()); }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -126,7 +137,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/index.html");
+        webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
     private class SewerNativeBridge {
