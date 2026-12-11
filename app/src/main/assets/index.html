@@ -632,7 +632,27 @@ table td,table th{border-color:#4a4a4a!important}
 #arkanMap{position:relative}
 #arkanOverlayManual{display:none!important}
 </style>
-</head><body>
+
+<style id="arkan-print-layout-v1">
+#arkanLayoutPreviewHost .arkan-layout-sheet{box-sizing:border-box;background:#fff;color:#17212b;margin:0 auto;padding:7mm;display:grid;grid-template-rows:auto 1fr auto;gap:4mm;box-shadow:0 2px 12px #0005;font-family:Arial,sans-serif;direction:ltr}
+#arkanLayoutPreviewHost .arkan-layout-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1.2px solid #26384b;padding-bottom:3mm;gap:8px}
+#arkanLayoutPreviewHost .arkan-layout-head h2{margin:0;font-size:17pt;color:#132b43}
+#arkanLayoutPreviewHost .arkan-layout-main{display:grid;grid-template-columns:minmax(0,1fr) 42mm;gap:4mm;min-height:0}
+#arkanLayoutPreviewHost .arkan-layout-map{position:relative;min-height:120mm;border:1px solid #526273;overflow:hidden;background:#e5e7eb}
+#arkanLayoutPreviewHost .arkan-layout-map img{width:100%;height:100%;object-fit:contain;display:block}
+#arkanLayoutPreviewHost .arkan-layout-side{border:1px solid #9aa5b1;padding:3mm;font-size:9pt;display:flex;flex-direction:column;gap:5mm}
+#arkanLayoutPreviewHost .arkan-layout-north{font-size:24pt;text-align:center;font-weight:900;line-height:1.1}
+#arkanLayoutPreviewHost .arkan-layout-north small{display:block;font-size:8pt}
+#arkanLayoutPreviewHost .arkan-layout-legend div{margin:2mm 0}
+#arkanLayoutPreviewHost .arkan-layout-footer{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #526273;padding-top:2mm;font-size:8pt;flex-wrap:wrap}
+#arkanLayoutPreviewHost .arkan-layout-scale-line{height:5px;border-left:2px solid #111;border-right:2px solid #111;border-bottom:3px solid #111;margin-top:3px}
+#arkanLayoutPreviewHost .arkan-layout-empty{display:flex;align-items:center;justify-content:center;height:100%;min-height:120mm;color:#4b5563;text-align:center;padding:15px}
+@media print{
+ body.arkan-layout-printing>*:not(#arkanPrintLayoutPrintRoot){display:none!important}
+ #arkanPrintLayoutPrintRoot{display:block!important;position:fixed!important;inset:0!important;background:#fff!important;z-index:2147483000!important}
+ #arkanPrintLayoutPrintRoot .arkan-layout-sheet{box-shadow:none!important;margin:0!important;width:100%!important;height:100%!important}
+}
+</style></head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
  <button class="active" data-page="home">الرئيسية</button>
@@ -920,8 +940,31 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-primary" id="mapExportGeoJSON">تصدير GeoJSON</button>
      <button type="button" class="btn btn-primary" id="mapExportKML">تصدير KML</button>
      <button type="button" class="btn btn-green" id="mapQuickPDF">تقرير PDF سريع</button>
+     <button type="button" class="btn btn-primary" id="arkanOpenPrintLayout">🖨️ Print &amp; Export Layout</button>
     </div>
     <div id="mapExportStatus" class="help" style="margin-top:8px"></div>
+   </section>
+   <section id="arkanPrintLayoutPanel" hidden style="margin:12px 0;padding:14px;border:1px solid #b68a36;border-radius:12px;background:#f4f1e9;color:#17283b">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:16px">إعداد لوحة الطباعة والتصدير</strong><button type="button" id="arkanClosePrintLayout">إغلاق</button></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:9px;margin:12px 0">
+     <label>حجم الورقة<select id="arkanLayoutPaper" style="width:100%;padding:8px"><option value="A3" selected>A3</option><option value="A4">A4</option><option value="A2">A2</option><option value="A1">A1</option></select></label>
+     <label>اتجاه الورقة<select id="arkanLayoutOrientation" style="width:100%;padding:8px"><option value="landscape" selected>أفقي</option><option value="portrait">عمودي</option></select></label>
+     <label style="grid-column:1/-1">عنوان المخطط<input id="arkanLayoutTitle" type="text" value="ARKAN SURVEY — مخطط الموقع" style="width:100%;padding:9px"></label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0">
+     <label><input type="checkbox" id="arkanLayoutLegend" checked> مفتاح الخريطة</label>
+     <label><input type="checkbox" id="arkanLayoutNorth" checked> سهم الشمال</label>
+     <label><input type="checkbox" id="arkanLayoutScale" checked> مقياس الرسم</label>
+     <label><input type="checkbox" id="arkanLayoutCoords" checked> إحداثيات المركز</label>
+     <label><input type="checkbox" id="arkanLayoutDate" checked> التاريخ</label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+     <button type="button" class="btn btn-primary" id="arkanLayoutPreview">معاينة وتحديث</button>
+     <button type="button" class="btn btn-green" id="arkanLayoutPrint">تصدير PDF / طباعة</button>
+     <button type="button" class="btn btn-primary" id="arkanLayoutPNG">حفظ PNG</button>
+    </div>
+    <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُدرج صورة الخريطة الحالية والقياسات والطبقات الظاهرة. اختر الإعدادات ثم اعرض المعاينة.</div>
+    <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
    <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">
     <div class="arkan-time-heading"><strong>🗺️ تراكب الصور المخصصة</strong><button type="button" id="arkanOverlayToggle">فتح الأدوات</button></div>
@@ -2566,6 +2609,75 @@ maptilersdk.config.session = false;
   if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
   setTimeout(()=>{document.body.classList.remove('arkan-print-map-report');report.remove();},60000);
  }
+
+ // Print & Export Layout: composes a print-ready sheet from the live map canvas.
+ let arkanLayoutSnapshot='';
+ function arkanLayoutCapture(){
+  try{arkanLayoutSnapshot=map.getCanvas().toDataURL('image/png');return true;}
+  catch(err){arkanLayoutSnapshot='';return false;}
+ }
+ function arkanLayoutScaleInfo(){
+  const c=map.getCenter(),z=map.getZoom(),px=map.getCanvas().width||800;
+  const resolution=156543.03392*Math.cos(c.lat*Math.PI/180)/Math.pow(2,z);
+  const maxMeters=resolution*px*0.22;
+  const pow=Math.pow(10,Math.floor(Math.log10(Math.max(1,maxMeters))));
+  const n=maxMeters/pow, nice=(n>=5?5:n>=2?2:1)*pow;
+  return {meters:nice,pixels:nice/resolution};
+ }
+ function arkanLayoutBuild(){
+  const ok=arkanLayoutCapture(),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
+  const title=el('arkanLayoutTitle').value.trim()||'ARKAN SURVEY — Map Layout';
+  const center=map.getCenter(),zone=Math.max(1,Math.min(60,parseInt(el('mapZone')?.value||'38',10)));
+  const uv=utm(center.lat,center.lng,zone),scale=arkanLayoutScaleInfo();
+  const fc=mapExportFeatures(),counts={point:0,line:0,polygon:0};
+  fc.features.forEach(f=>{const t=f.geometry?.type||'';if(t==='Point')counts.point++;else if(t.includes('Line'))counts.line++;else if(t.includes('Polygon'))counts.polygon++;});
+  const show=id=>el(id).checked;
+  const widthMm=({A4:297,A3:420,A2:594,A1:841})[paper],heightMm=({A4:210,A3:297,A2:420,A1:594})[paper];
+  const w=orientation==='landscape'?widthMm:heightMm,h=orientation==='landscape'?heightMm:widthMm;
+  const legend=show('arkanLayoutLegend')?'<div class="arkan-layout-legend"><b>مفتاح الخريطة / LEGEND</b><div>🛰️ صورة الأقمار الصناعية</div><div>● النقاط المحفوظة: '+counts.point+'</div><div>━ القياسات والخطوط: '+counts.line+'</div><div>▱ المساحات: '+counts.polygon+'</div><div>الطبقات الظاهرة على الخريطة</div></div>':'';
+  const north=show('arkanLayoutNorth')?'<div class="arkan-layout-north">↑<small>N — NORTH</small></div>':'';
+  const scaleHtml=show('arkanLayoutScale')?'<div><b>مقياس الرسم التقريبي</b><div class="arkan-layout-scale-line" style="width:'+Math.max(24,Math.min(170,scale.pixels))+'px"></div><span>'+scale.meters.toFixed(scale.meters<10?1:0)+' m</span></div>':'';
+  const coord=show('arkanLayoutCoords')?'Zone '+zone+' | E '+uv.E.toFixed(2)+' m | N '+uv.Q.toFixed(2)+' m<br>Lat '+center.lat.toFixed(7)+' | Lon '+center.lng.toFixed(7):'';
+  const date=show('arkanLayoutDate')?new Date().toLocaleString():'';
+  const mapHtml=ok?'<img alt="Map snapshot" src="'+arkanLayoutSnapshot+'">':'<div class="arkan-layout-empty">تعذر التقاط صورة الخريطة بسبب قيود مصدر الصور.<br>جرّب الطباعة بعد تحميل الخريطة بالكامل.</div>';
+  return '<div class="arkan-layout-sheet" data-paper="'+paper+'" style="width:'+w+'mm;height:'+h+'mm"><header class="arkan-layout-head"><h2>'+xmlEscape(title)+'</h2><b>ARKAN SURVEY</b></header><main class="arkan-layout-main"><div class="arkan-layout-map">'+mapHtml+'</div><aside class="arkan-layout-side">'+north+legend+scaleHtml+'</aside></main><footer class="arkan-layout-footer"><span>'+coord+'</span><span>'+xmlEscape(date)+'</span><span>'+paper+' · '+(orientation==='landscape'?'Landscape':'Portrait')+'</span></footer></div>';
+ }
+ function arkanLayoutRefresh(){
+  const host=el('arkanLayoutPreviewHost');host.innerHTML=arkanLayoutBuild();
+  const sheet=host.querySelector('.arkan-layout-sheet');if(sheet){sheet.style.transformOrigin='top left';const max=Math.max(0,host.clientWidth-20),factor=Math.min(1,max/(sheet.offsetWidth||1));sheet.style.transform='scale('+factor+')';host.style.height=(sheet.offsetHeight*factor+20)+'px';}
+  el('arkanLayoutStatus').textContent='تم تحديث المعاينة. العناصر: '+mapExportFeatures().features.length+' عنصر؛ صورة الخريطة: '+(arkanLayoutSnapshot?'جاهزة':'قد تكون محجوبة من مصدر الصور')+'.';
+ }
+ function arkanLayoutOpen(){el('arkanPrintLayoutPanel').hidden=false;arkanLayoutRefresh();el('arkanPrintLayoutPanel').scrollIntoView({behavior:'smooth',block:'start'});}
+ function arkanLayoutPrint(){
+  const root=document.createElement('div');root.id='arkanPrintLayoutPrintRoot';root.innerHTML=arkanLayoutBuild();document.body.appendChild(root);
+  const sheet=root.querySelector('.arkan-layout-sheet'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
+  let style=document.getElementById('arkanLayoutPageStyle');if(!style){style=document.createElement('style');style.id='arkanLayoutPageStyle';document.head.appendChild(style);}
+  style.textContent='@page{size:'+paper+' '+orientation+';margin:0}';
+  document.body.classList.add('arkan-layout-printing');
+  const cleanup=()=>{document.body.classList.remove('arkan-layout-printing');root.remove();};
+  window.addEventListener('afterprint',cleanup,{once:true});setTimeout(()=>{if(root.isConnected)cleanup();},120000);
+  if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
+ }
+ function arkanLayoutPNG(){
+  const host=el('arkanLayoutPreviewHost'),sheet=host.querySelector('.arkan-layout-sheet');if(!sheet){arkanLayoutRefresh();}
+  const current=host.querySelector('.arkan-layout-sheet');if(!current)return;
+  const image=current.querySelector('.arkan-layout-map img');
+  if(!image){el('arkanLayoutStatus').textContent='تعذر إنشاء PNG لأن صورة الخريطة غير متاحة.';return;}
+  const canvas=document.createElement('canvas'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
+  const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},dims=sizes[paper],mm=orientation==='landscape'?dims:[dims[1],dims[0]],ratio=3.779527559*2;
+  canvas.width=Math.round(mm[0]*ratio);canvas.height=Math.round(mm[1]*ratio);
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  const draw=(node,x,y,w,h)=>{const text=node.innerText||'';ctx.fillStyle='#17212b';ctx.font='bold 30px Arial';ctx.fillText(text.slice(0,100),x,y+30);};
+  const title=el('arkanLayoutTitle').value||'ARKAN SURVEY — Map Layout';ctx.fillStyle='#132b43';ctx.font='bold 34px Arial';ctx.fillText(title,50,65);
+  const img=new Image();img.onload=()=>{const top=110,side=Math.round(canvas.width*0.19),mapW=canvas.width-side-100,mapH=canvas.height-230;ctx.drawImage(img,50,top,mapW,mapH);ctx.strokeStyle='#526273';ctx.strokeRect(50,top,mapW,mapH);ctx.fillStyle='#17212b';ctx.font='bold 28px Arial';let x=mapW+80,y=top+35;if(el('arkanLayoutNorth').checked){ctx.font='bold 60px Arial';ctx.fillText('↑ N',x,y);y+=90;}if(el('arkanLayoutLegend').checked){ctx.font='bold 24px Arial';ctx.fillText('LEGEND',x,y);y+=38;ctx.font='20px Arial';['Satellite imagery','Saved points','Measurements','Areas'].forEach(t=>{ctx.fillText('• '+t,x,y);y+=30;});}if(el('arkanLayoutScale').checked){y+=25;ctx.font='bold 22px Arial';ctx.fillText('Scale bar (approx.)',x,y);y+=28;ctx.fillRect(x,y,150,6);ctx.font='20px Arial';ctx.fillText(arkanLayoutScaleInfo().meters.toFixed(0)+' m',x,y+30);}ctx.font='18px Arial';ctx.fillText(new Date().toLocaleString(),50,canvas.height-50);const a=document.createElement('a');a.download='ARKAN_SURVEY_Layout_'+paper+'.png';a.href=canvas.toDataURL('image/png');a.click();el('arkanLayoutStatus').textContent='تم حفظ لوحة PNG.';};img.onerror=()=>{el('arkanLayoutStatus').textContent='تعذر قراءة صورة الخريطة لإنشاء PNG؛ استخدم PDF/الطباعة.';};img.src=image.src;
+ }
+ el('arkanOpenPrintLayout')?.addEventListener('click',arkanLayoutOpen);
+ el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
+ el('arkanLayoutPreview')?.addEventListener('click',arkanLayoutRefresh);
+ el('arkanLayoutPrint')?.addEventListener('click',arkanLayoutPrint);
+ el('arkanLayoutPNG')?.addEventListener('click',arkanLayoutPNG);
+ ['arkanLayoutPaper','arkanLayoutOrientation','arkanLayoutTitle','arkanLayoutLegend','arkanLayoutNorth','arkanLayoutScale','arkanLayoutCoords','arkanLayoutDate'].forEach(id=>el(id)?.addEventListener('change',()=>{if(!el('arkanPrintLayoutPanel').hidden)arkanLayoutRefresh();}));
+
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
  map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
