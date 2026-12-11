@@ -927,7 +927,32 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
    </div>
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
-    <strong style="display:block;margin-bottom:10px">إدارة طبقات الخريطة</strong>
+    <strong style="display:block;margin-bottom:10px">استخراج الخريطة — Export Map</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+     <label style="flex:1;min-width:150px">طريقة التحديد
+      <select id="arkanExtractMode" style="width:100%;padding:9px;background:#171a20;color:#fff;border:1px solid #777;border-radius:7px">
+       <option value="auto">تلقائي — بيانات الخرائط المتاحة</option>
+       <option value="manual">يدوي — تحديد باللمس</option>
+      </select>
+     </label>
+     <button type="button" class="btn btn-primary" id="arkanExtractAuto">استخراج تلقائي</button>
+    </div>
+    <div id="arkanExtractManualTools" hidden style="padding:10px;border:1px solid #666;border-radius:9px;margin:8px 0">
+     <div style="font-size:13px;margin-bottom:8px">اختر نوع العنصر ثم اضغط نقاطه على الخريطة. أنهِ الرسم بزر الإنهاء.</div>
+     <div style="display:flex;gap:7px;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary" id="arkanDrawRoad">＋ تحديد شارع / خط</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ تحديد قطاع / قطعة</button>
+      <button type="button" class="btn btn-green" id="arkanFinishExtract" hidden>✓ إنهاء العنصر</button>
+      <button type="button" class="btn" id="arkanCancelExtract">إلغاء الرسم</button>
+     </div>
+     <div id="arkanExtractManualStatus" style="font-size:12px;margin-top:7px">اختر شارعاً أو قطاعاً ثم حدد النقاط على الخريطة.</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+     <button type="button" class="btn btn-green" id="arkanExportExtractGeoJSON">تصدير العناصر المحددة GeoJSON</button>
+     <button type="button" class="btn btn-primary" id="arkanClearExtract">مسح التحديد اليدوي</button>
+    </div>
+    <div id="arkanExtractStatus" class="help" style="margin:6px 0"></div>
+    <strong style="display:block;margin:14px 0 10px">إدارة طبقات الخريطة</strong>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
      <label><input type="checkbox" id="layerRoads" checked> طبقة الشوارع (أحمر)</label>
      <label><input type="checkbox" id="layerBuildings" checked> طبقة المباني</label>
@@ -2625,6 +2650,66 @@ maptilersdk.config.session = false;
  }
  function arkanScheduleOsmLoad(){clearTimeout(arkanOsmTimer);arkanOsmTimer=setTimeout(arkanLoadOsmOverlays,700);}
 
+ // Export Map: automatic map-data extraction and manual digitizing.
+ const ARKAN_EXTRACT_KEY='arkan_export_map_features_v1';
+ let arkanExtractMode=null,arkanExtractPoints=[];
+ function arkanExtractItems(){try{return JSON.parse(localStorage.getItem(ARKAN_EXTRACT_KEY)||'[]');}catch(_){return [];}}
+ function arkanPersistExtractItems(items){localStorage.setItem(ARKAN_EXTRACT_KEY,JSON.stringify(items));}
+ function arkanExtractFC(){return {type:'FeatureCollection',features:arkanExtractItems()};}
+ function arkanEnsureExtractLayers(){
+  if(!map||!map.isStyleLoaded())return;
+  if(!map.getSource('arkanManualExtract'))map.addSource('arkanManualExtract',{type:'geojson',data:arkanExtractFC()});
+  if(!map.getLayer('arkanManualExtractFill'))map.addLayer({id:'arkanManualExtractFill',type:'fill',source:'arkanManualExtract',filter:['==','$type','Polygon'],paint:{'fill-color':'#f59e0b','fill-opacity':0.22}});
+  if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
+ }
+ function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());}
+ function arkanStartExtract(kind){
+  arkanExtractMode=kind;arkanExtractPoints=[];
+  const done=el('arkanFinishExtract');if(done)done.hidden=false;
+  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'حدد نقاط مسار الشارع على الخريطة ثم اضغط إنهاء.':'حدد زوايا القطاع/القطعة (3 نقاط أو أكثر) ثم اضغط إنهاء.';
+  if(map)map.getCanvas().style.cursor='crosshair';
+ }
+ function arkanCancelExtract(){
+  arkanExtractMode=null;arkanExtractPoints=[];
+  const done=el('arkanFinishExtract');if(done)done.hidden=true;
+  const st=el('arkanExtractManualStatus');if(st)st.textContent='تم إلغاء الرسم الحالي.';
+  if(map)map.getCanvas().style.cursor='';
+ }
+ function arkanFinishExtract(){
+  if(!arkanExtractMode)return;
+  const kind=arkanExtractMode,pts=arkanExtractPoints.map(p=>[p.lng,p.lat]);
+  if(kind==='road'&&pts.length<2){el('arkanExtractManualStatus').textContent='الشارع يحتاج نقطتين على الأقل.';return;}
+  if(kind==='sector'&&pts.length<3){el('arkanExtractManualStatus').textContent='القطاع يحتاج ثلاث نقاط على الأقل.';return;}
+  const geometry=kind==='road'?{type:'LineString',coordinates:pts}:{type:'Polygon',coordinates:[[...pts,pts[0]]]};
+  const feature={type:'Feature',id:'extract-'+Date.now(),geometry,properties:{kind:kind==='road'?'manual-road':'manual-sector',source:'manual',name:kind==='road'?'شارع محدد يدوياً':'قطاع محدد يدوياً'}};
+  const all=arkanExtractItems();all.push(feature);arkanPersistExtractItems(all);arkanRefreshExtract();
+  arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ العنصر يدوياً. إجمالي العناصر اليدوية: '+all.length;
+ }
+ function arkanAutoExtract(){
+  if(!map||!map.getSource('arkanOsmRoads')){el('arkanExtractStatus').textContent='طبقات الخرائط غير جاهزة؛ حرّك الخريطة وانتظر تحميل البيانات.';return;}
+  const names=[['arkanOsmRoads','road'],['arkanOsmBuildings','building'],['arkanOsmSectors','sector']],features=[];
+  names.forEach(([id,kind])=>{const src=map.getSource(id);const data=src&&src._data;if(data&&Array.isArray(data.features))data.features.forEach(f=>features.push({...f,properties:{...(f.properties||{}),kind:'auto-'+kind,source:'OpenStreetMap'}}));});
+  const st=el('arkanExtractStatus');
+  if(!features.length){if(st)st.textContent='لم تُعثر بيانات تلقائية في هذا الجزء. كبّر الخريطة أو استخدم التحديد اليدوي؛ حدود القطع قد لا تكون متاحة في مصدر الخرائط.';return;}
+  arkanPersistExtractItems([...arkanExtractItems(),...features]);arkanRefreshExtract();
+  if(st)st.textContent='تم استخراج '+features.length+' عنصر من بيانات الخرائط المتاحة (شوارع ومبانٍ وقطاعات مسجلة).';
+ }
+ function arkanExportExtract(){
+  const items=arkanExtractItems();
+  if(!items.length){el('arkanExtractStatus').textContent='لا توجد عناصر محددة للتصدير.';return;}
+  saveTextFile('ARKAN_SURVEY_Extracted_Map.geojson','application/geo+json',JSON.stringify({type:'FeatureCollection',name:'ARKAN SURVEY Extracted Map',features:items},null,2));
+  el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
+ }
+ el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
+ el('arkanExtractAuto')?.addEventListener('click',()=>{arkanScheduleOsmLoad();setTimeout(arkanAutoExtract,900);});
+ el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
+ el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
+ el('arkanFinishExtract')?.addEventListener('click',arkanFinishExtract);
+ el('arkanCancelExtract')?.addEventListener('click',arkanCancelExtract);
+ el('arkanExportExtractGeoJSON')?.addEventListener('click',arkanExportExtract);
+ el('arkanClearExtract')?.addEventListener('click',()=>{arkanPersistExtractItems([]);arkanRefreshExtract();el('arkanExtractStatus').textContent='تم مسح العناصر المحددة يدوياً.';});
+ map.on('style.load',()=>setTimeout(arkanRefreshExtract,100));
+
  el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p)p.hidden=!p.hidden;});
  function mapExportFeatures(){
   const features=[];
@@ -2761,7 +2846,7 @@ maptilersdk.config.session = false;
 
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
- map.on('click',e=>{if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
+ map.on('click',e=>{if(arkanExtractMode){arkanExtractPoints.push(e.lngLat);const st=el('arkanExtractManualStatus');if(st)st.textContent='تم تحديد '+arkanExtractPoints.length+' نقطة. استمر أو اضغط إنهاء.';}else if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
  function selectSavedMeasurement(feature,lngLat){
   const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
   const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
