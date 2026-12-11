@@ -230,13 +230,68 @@ public class MainActivity extends Activity {
                     (code >= 400 && code <= 599) ? code : 502, "ArcGIS tile HTTP error",
                     headers, new java.io.ByteArrayInputStream(body));
         } catch (Exception ex) {
-            Log.e("ARKAN_TILE", "Native ArcGIS tile request failed: " + address, ex);
+            Log.e("ARKAN_TILE", "Primary ArcGIS tile request failed: " + address, ex);
+            // Retry the same tile through Esri's alternate public host. The
+            // native proxy is already handling CORS, so this fallback is safe.
+            HttpURLConnection fallback = null;
+            try {
+                String alternate = address.replaceFirst(
+                        "(?i)://services\\\\.arcgisonline\\\\.com",
+                        "://server.arcgisonline.com");
+                if (alternate.equals(address)) {
+                    alternate = address.replaceFirst(
+                            "(?i)://server\\\\.arcgisonline\\\\.com",
+                            "://services.arcgisonline.com");
+                }
+                fallback = (HttpURLConnection) new URL(alternate).openConnection();
+                fallback.setRequestMethod("GET");
+                fallback.setConnectTimeout(12000);
+                fallback.setReadTimeout(18000);
+                fallback.setInstanceFollowRedirects(true);
+                fallback.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                fallback.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+                fallback.setRequestProperty("Accept-Encoding", "identity");
+                int fallbackCode = fallback.getResponseCode();
+                if (fallbackCode >= 200 && fallbackCode < 300) {
+                    byte[] fallbackBody;
+                    try (InputStream in = fallback.getInputStream();
+                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                        byte[] chunk = new byte[8192]; int n;
+                        while ((n = in.read(chunk)) != -1) out.write(chunk, 0, n);
+                        fallbackBody = out.toByteArray();
+                    }
+                    String fallbackMime = fallback.getContentType();
+                    if (fallbackMime != null) fallbackMime = fallbackMime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
+                    if (fallbackMime == null || !fallbackMime.startsWith("image/")) {
+                        if (fallbackBody.length >= 8 && fallbackBody[0] == (byte)0x89
+                                && fallbackBody[1] == 0x50 && fallbackBody[2] == 0x4e && fallbackBody[3] == 0x47) fallbackMime = "image/png";
+                        else if (fallbackBody.length >= 3 && fallbackBody[0] == (byte)0xff
+                                && fallbackBody[1] == (byte)0xd8 && fallbackBody[2] == (byte)0xff) fallbackMime = "image/jpeg";
+                    }
+                    if (fallbackMime != null && fallbackMime.startsWith("image/")) {
+                        java.util.Map<String, String> h = new java.util.HashMap<>();
+                        h.put("Access-Control-Allow-Origin", "*");
+                        h.put("Cache-Control", "public, max-age=86400");
+                        h.put("Content-Type", fallbackMime);
+                        Log.i("ARKAN_TILE", "Fallback tile OK: " + fallbackMime + ", " + fallbackBody.length + " bytes");
+                        return new android.webkit.WebResourceResponse(fallbackMime, null, 200, "OK", h,
+                                new java.io.ByteArrayInputStream(fallbackBody));
+                    }
+                }
+                Log.e("ARKAN_TILE", "Alternate ArcGIS host failed, HTTP " + fallbackCode + ", URL " + alternate);
+            } catch (Exception fallbackError) {
+                Log.e("ARKAN_TILE", "Alternate ArcGIS host exception", fallbackError);
+            } finally {
+                if (fallback != null) fallback.disconnect();
+            }
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
-            byte[] message = ("ArcGIS tile request failed: " + ex.getMessage())
+            String reason = ex.getClass().getSimpleName() + ": " + (ex.getMessage() == null ? "network error" : ex.getMessage());
+            if (reason.length() > 120) reason = reason.substring(0, 120);
+            byte[] message = ("ArcGIS tile request failed: " + reason)
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502,
-                    "Tile proxy error", headers, new java.io.ByteArrayInputStream(message));
+                    "Tile proxy error: " + reason, headers, new java.io.ByteArrayInputStream(message));
         } finally {
             if (connection != null) connection.disconnect();
         }
