@@ -2464,9 +2464,9 @@ maptilersdk.config.session = false;
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
- map.on('moveend',arkanScheduleOsmLoad);
- map.on('style.load',()=>{arkanEnsureOsmLayers();arkanScheduleOsmLoad();});
+ map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('moveend',()=>{});
+ map.on('style.load',()=>{arkanEnsureOsmLayers();});
  setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
@@ -2642,18 +2642,30 @@ maptilersdk.config.session = false;
   const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[area:highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
   try{
    let json=null,lastError='تعذر الاتصال بخوادم بيانات الخرائط';
-   const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter'];
-   for(const endpoint of endpoints){
+   // Android WebView file:// pages can reject cross-origin fetch (Failed to fetch).
+   // Use the native asynchronous bridge to avoid CORS and keep the map responsive.
+   if(window.SewerNative&&typeof SewerNative.fetchMapData==='function'){
+    const raw=await new Promise((resolve,reject)=>{
+     const id='osm_'+Date.now()+'_'+Math.floor(Math.random()*100000);
+     window.arkanMapDataCallbacks=window.arkanMapDataCallbacks||{};
+     const timer=setTimeout(()=>{delete window.arkanMapDataCallbacks[id];reject(new Error('انتهت مهلة الاتصال بخادم بيانات الخرائط بعد 18 ثانية.'));},19000);
+     window.arkanMapDataCallbacks[id]=(value)=>{clearTimeout(timer);delete window.arkanMapDataCallbacks[id];resolve(value);};
+     SewerNative.fetchMapData(query,id);
+    });
+    json=JSON.parse(raw);
+    if(json&&json.error)throw new Error(json.error);
+    if(!json||!Array.isArray(json.elements))throw new Error('استجابة خادم الخرائط غير صالحة.');
+   }else{
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
     try{
-     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(query)});
-     const body=await response.text();
-     if(!response.ok){lastError='الخادم ردّ برمز '+response.status;continue;}
-     try{json=JSON.parse(body);}catch(_){lastError='خادم الخرائط أعاد صفحة HTML بدلاً من بيانات JSON؛ قد يكون مزدحماً أو يرفض الطلب.';continue;}
-     if(!json||!Array.isArray(json.elements)){json=null;lastError='صيغة بيانات الخرائط غير صحيحة.';continue;}
-     break;
+     const response=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:controller.signal});
+     if(!response.ok)throw new Error('الخادم ردّ برمز '+response.status);
+     json=await response.json();
+     if(!json||!Array.isArray(json.elements))throw new Error('صيغة بيانات الخرائط غير صحيحة.');
     }catch(err){lastError=err&&err.message?err.message:'فشل الاتصال';}
+    finally{clearTimeout(timer);}
+    if(!json)throw new Error(lastError+' — تحقق من اتصال الإنترنت ثم أعد المحاولة.');
    }
-   if(!json)throw new Error(lastError+' — جرّب إعادة المحاولة بعد قليل.');
    const roads=[],buildings=[],sectors=[];
    const roadWidthMeters=(tags)=>{
     const raw=String(tags.width||'').replace(',','.').match(/[0-9]+(?:\\.[0-9]+)?/);
@@ -2791,7 +2803,7 @@ maptilersdk.config.session = false;
  el('arkanClearExtract')?.addEventListener('click',()=>{arkanPersistExtractItems([]);arkanRefreshExtract();el('arkanExtractStatus').textContent='تم مسح العناصر المحددة يدوياً.';});
  map.on('style.load',()=>setTimeout(arkanRefreshExtract,100));
 
- el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';if(map.getZoom()>=13)arkanLoadOsmOverlays();}}});
+ el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية. حرّكها وحدد المنطقة ثم اضغط «استخراج تلقائي» لتحميل بيانات المنطقة مرة واحدة.';}}});
  function mapExportFeatures(){
   const features=[];
   (JSON.parse(localStorage.getItem('arkan_map_points')||'[]')||[]).forEach((p,i)=>{
