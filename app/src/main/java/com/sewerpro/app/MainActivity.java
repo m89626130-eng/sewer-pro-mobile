@@ -153,11 +153,19 @@ public class MainActivity extends Activity {
      * return the image with permissive CORS headers to the embedded map.
      */
     private android.webkit.WebResourceResponse interceptArcGisTile(String address) {
-        if (address == null || !(address.startsWith("https://services.arcgisonline.com/ArcGIS/rest/services/")
-                || address.startsWith("https://server.arcgisonline.com/ArcGIS/rest/services/")
-                || address.startsWith("https://wayback.maptiles.arcgis.com/arcgis/rest/services/"))) {
-            return null;
-        }
+        if (address == null) return null;
+        final Uri uri;
+        try { uri = Uri.parse(address); }
+        catch (Exception ignored) { return null; }
+
+        String host = uri.getHost();
+        String path = uri.getPath();
+        boolean allowedHost = "services.arcgisonline.com".equalsIgnoreCase(host)
+                || "server.arcgisonline.com".equalsIgnoreCase(host)
+                || "wayback.maptiles.arcgis.com".equalsIgnoreCase(host);
+        // Only proxy actual raster tile requests, not every ArcGIS REST endpoint.
+        if (!allowedHost || path == null || !path.contains("/MapServer/tile/")) return null;
+
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(address).openConnection();
@@ -165,28 +173,53 @@ public class MainActivity extends Activity {
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(20000);
             connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+            connection.setRequestProperty("User-Agent", "ARKAN-SURVEY-Android/1.0");
+            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8");
+            connection.setRequestProperty("Accept-Encoding", "identity");
+
             int code = connection.getResponseCode();
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
             headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
             headers.put("Cache-Control", "public, max-age=86400");
+
+            InputStream responseStream = (code >= 200 && code < 300)
+                    ? connection.getInputStream() : connection.getErrorStream();
+            if (responseStream == null) responseStream = new java.io.ByteArrayInputStream(new byte[0]);
+
+            // Read the complete response BEFORE disconnecting. Returning the
+            // live HttpURLConnection stream and disconnecting in finally
+            // closes it before WebView/MapLibre can decode the tile.
+            java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
+            try (InputStream input = responseStream) {
+                byte[] chunk = new byte[8192];
+                int count;
+                while ((count = input.read(chunk)) != -1) buffer.write(chunk, 0, count);
+            }
+
+            byte[] body = buffer.toByteArray();
             if (code >= 200 && code < 300) {
                 String mime = connection.getContentType();
-                if (mime == null || !mime.startsWith("image/")) mime = "image/jpeg";
-                return new android.webkit.WebResourceResponse(mime, "binary", 200, "OK", headers, connection.getInputStream());
+                if (mime == null || !mime.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
+                    mime = "image/jpeg";
+                }
+                headers.put("Content-Type", mime);
+                return new android.webkit.WebResourceResponse(mime, "binary", 200, "OK",
+                        headers, new java.io.ByteArrayInputStream(body));
             }
-            InputStream error = connection.getErrorStream();
-            if (error == null) error = new java.io.ByteArrayInputStream(new byte[0]);
-            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", code, "ArcGIS tile HTTP error", headers, error);
+
+            Log.e("ARKAN_TILE", "ArcGIS tile HTTP " + code + " for " + address);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8",
+                    (code >= 400 && code <= 599) ? code : 502, "ArcGIS tile HTTP error",
+                    headers, new java.io.ByteArrayInputStream(body));
         } catch (Exception ex) {
             Log.e("ARKAN_TILE", "Native ArcGIS tile request failed: " + address, ex);
             java.util.Map<String, String> headers = new java.util.HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
-            byte[] message = ("ArcGIS tile request failed: " + ex.getMessage()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502, "Tile proxy error", headers,
-                    new java.io.ByteArrayInputStream(message));
+            byte[] message = ("ArcGIS tile request failed: " + ex.getMessage())
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502,
+                    "Tile proxy error", headers, new java.io.ByteArrayInputStream(message));
         } finally {
             if (connection != null) connection.disconnect();
         }
