@@ -528,6 +528,9 @@ table td,table th{border-color:#4a4a4a!important}
 </style>
 <link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
 <script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>if ((!window.maptilersdk || typeof window.maptilersdk.Map !== "function") && window.maplibregl && typeof window.maplibregl.Map === "function") window.maptilersdk = window.maplibregl;</script>
 <style>
 #arkanMap{width:100%;height:min(78vh,820px);min-height:500px;border:1px solid #59636f;border-radius:10px;overflow:hidden;background:#20252d}
 .map-layer-bar{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-start;margin:0;position:absolute;z-index:5;top:58px;right:10px}
@@ -2459,6 +2462,7 @@ if (maptilersdk && maptilersdk.config) {
  divider?.addEventListener('pointerup',event=>{if(divider.hasPointerCapture(event.pointerId))divider.releasePointerCapture(event.pointerId);});
  loadWaybackCatalog();
 
+ if(!maptilersdk || typeof maptilersdk.Map !== 'function'){ const box=el('arkanMap'); if(box)box.innerHTML='<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تحميل مكتبة الخرائط. تحقق من اتصال الإنترنت ثم أعد فتح التطبيق.</div>'; status('تعذر تحميل مكتبة الخرائط؛ لم يتم تشغيل الخريطة.',true); return; }
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
  window.arkanSurveyMap=map;
  function updateMapCenterReadout(){
