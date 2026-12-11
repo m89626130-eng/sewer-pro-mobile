@@ -2428,7 +2428,7 @@ maptilersdk.config.session = false;
  divider?.addEventListener('pointerup',event=>{if(divider.hasPointerCapture(event.pointerId))divider.releasePointerCapture(event.pointerId);});
  loadWaybackCatalog();
 
- map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false});
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
  window.arkanSurveyMap=map;
  function updateMapCenterReadout(){
   if(!map)return;
@@ -2604,9 +2604,9 @@ maptilersdk.config.session = false;
   const key=[sw.lat.toFixed(4),sw.lng.toFixed(4),ne.lat.toFixed(4),ne.lng.toFixed(4)].join(',');
   if(key===arkanOsmLastKey)return;
   arkanOsmBusy=true;
-  const query='[out:json][timeout:20];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
+  const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
   try{
-   const response=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
+   let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(!response||!response.ok)throw new Error('Overpass unavailable');
    if(!response.ok)throw new Error('OSM '+response.status);
    const json=await response.json(),roads=[],buildings=[],sectors=[];
    (json.elements||[]).forEach(w=>{
@@ -2615,7 +2615,7 @@ maptilersdk.config.session = false;
     const feature={type:'Feature',properties:tags,geometry:closed?{type:'Polygon',coordinates:[coords]}:{type:'LineString',coordinates:coords}};
     if(tags.highway)roads.push(feature);
     if(tags.building&&closed)buildings.push(feature);
-    if((tags.landuse||tags.leisure)&&closed)sectors.push(feature);
+    if((tags.landuse||tags.leisure||tags.place==='plot'||tags.boundary==='parcel')&&closed)sectors.push(feature);
    });
    const set=(id,features)=>{const src=map.getSource(id);if(src)src.setData({type:'FeatureCollection',features});};
    set('arkanOsmRoads',roads);set('arkanOsmBuildings',buildings);set('arkanOsmSectors',sectors);arkanOsmLastKey=key;
@@ -2666,8 +2666,13 @@ maptilersdk.config.session = false;
  // Print & Export Layout: composes a print-ready sheet from the live map canvas.
  let arkanLayoutSnapshot='';
  function arkanLayoutCapture(){
-  try{arkanLayoutSnapshot=map.getCanvas().toDataURL('image/png');return true;}
-  catch(err){arkanLayoutSnapshot='';return false;}
+  try{
+   if(!map||!map.getCanvas()||!map.isStyleLoaded())throw new Error('Map style is not ready');
+   const canvas=map.getCanvas();
+   if(!canvas.width||!canvas.height)throw new Error('Map canvas has no dimensions');
+   arkanLayoutSnapshot=canvas.toDataURL('image/png');
+   return arkanLayoutSnapshot.length>1000;
+  }catch(err){arkanLayoutSnapshot='';return false;}
  }
  function arkanLayoutScaleInfo(){
   const c=map.getCenter(),z=map.getZoom(),px=map.getCanvas().width||800;
@@ -2687,12 +2692,12 @@ maptilersdk.config.session = false;
   const show=id=>el(id).checked;
   const widthMm=({A4:297,A3:420,A2:594,A1:841})[paper],heightMm=({A4:210,A3:297,A2:420,A1:594})[paper];
   const w=orientation==='landscape'?widthMm:heightMm,h=orientation==='landscape'?heightMm:widthMm;
-  const legend=show('arkanLayoutLegend')?'<div class="arkan-layout-legend"><b>مفتاح الخريطة / LEGEND</b><div>🛰️ صورة الأقمار الصناعية</div><div>● النقاط المحفوظة: '+counts.point+'</div><div>━ القياسات والخطوط: '+counts.line+'</div><div>▱ المساحات: '+counts.polygon+'</div><div>الطبقات الظاهرة على الخريطة</div></div>':'';
+  const legend=show('arkanLayoutLegend')?'<div class="arkan-layout-legend"><b>مفتاح الخريطة / LEGEND</b><div>🛰️ صورة الأقمار الصناعية</div><div style="color:#e00016">━ الشوارع وخطوط العمل</div><div style="color:#667085">▧ المباني</div><div style="color:#26734d">▱ القطاعات / القطع المتاحة في البيانات</div><div>● النقاط المحفوظة: '+counts.point+'</div><div style="color:#e00016">━ القياسات: '+counts.line+'</div><div>▱ المساحات: '+counts.polygon+'</div></div>':'';
   const north=show('arkanLayoutNorth')?'<div class="arkan-layout-north">↑<small>N — NORTH</small></div>':'';
   const scaleHtml=show('arkanLayoutScale')?'<div><b>مقياس الرسم التقريبي</b><div class="arkan-layout-scale-line" style="width:'+Math.max(24,Math.min(170,scale.pixels))+'px"></div><span>'+scale.meters.toFixed(scale.meters<10?1:0)+' m</span></div>':'';
   const coord=show('arkanLayoutCoords')?'Zone '+zone+' | E '+uv.E.toFixed(2)+' m | N '+uv.Q.toFixed(2)+' m<br>Lat '+center.lat.toFixed(7)+' | Lon '+center.lng.toFixed(7):'';
   const date=show('arkanLayoutDate')?new Date().toLocaleString():'';
-  const mapHtml=ok?'<img alt="Map snapshot" src="'+arkanLayoutSnapshot+'">':'<div class="arkan-layout-empty">تعذر التقاط صورة الخريطة بسبب قيود مصدر الصور.<br>جرّب الطباعة بعد تحميل الخريطة بالكامل.</div>';
+  const mapHtml=ok?'<img alt="صورة الأقمار الصناعية وطبقات الخريطة" src="'+arkanLayoutSnapshot+'">':'<div class="arkan-layout-empty">لم تجهز صورة الخريطة بعد.<br>انتظر ظهور صورة الأقمار الصناعية والطبقات، ثم اضغط «معاينة وتحديث» مرة أخرى.</div>';
   return '<div class="arkan-layout-sheet" data-paper="'+paper+'" style="width:'+w+'mm;height:'+h+'mm"><header class="arkan-layout-head"><h2>'+xmlEscape(title)+'</h2><b>ARKAN SURVEY</b></header><main class="arkan-layout-main"><div class="arkan-layout-map">'+mapHtml+'</div><aside class="arkan-layout-side">'+north+legend+scaleHtml+'</aside></main><footer class="arkan-layout-footer"><span>'+coord+'</span><span>'+xmlEscape(date)+'</span><span>'+paper+' · '+(orientation==='landscape'?'Landscape':'Portrait')+'</span></footer></div>';
  }
  function arkanLayoutRefresh(){
@@ -2731,7 +2736,7 @@ maptilersdk.config.session = false;
    if(el('arkanLayoutLegend').checked){
     ctx.textAlign='left';ctx.font='bold 22px Arial';ctx.fillText('LEGEND / المفتاح',sx,y);y+=34;
     const fc=mapExportFeatures(),counts={point:0,line:0,polygon:0};fc.features.forEach(f=>{const t=f.geometry?.type||'';if(t==='Point')counts.point++;else if(t.includes('Line'))counts.line++;else if(t.includes('Polygon'))counts.polygon++;});
-    ctx.font='18px Arial';['Satellite map','Saved points: '+counts.point,'Measurements: '+counts.line,'Areas: '+counts.polygon].forEach(t=>{ctx.fillText(t,sx,y);y+=29;});y+=15;
+    ctx.font='18px Arial';[['#e00016','Roads / work lines'],['#667085','Buildings'],['#26734d','Sectors / mapped plots'],['#111827','Saved points: '+counts.point],['#e00016','Measurements: '+counts.line],['#64748b','Areas: '+counts.polygon]].forEach(row=>{ctx.fillStyle=row[0];ctx.fillRect(sx,y-13,18,5);ctx.fillStyle='#17212b';ctx.fillText(row[1],sx+25,y);y+=29;});y+=15;
    }
    if(el('arkanLayoutScale').checked){
     const scale=arkanLayoutScaleInfo();ctx.font='bold 19px Arial';ctx.fillText('Approx. scale bar',sx,y);y+=22;
