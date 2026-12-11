@@ -1002,35 +1002,40 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
    <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">
-    <div class="arkan-time-heading"><strong>🗺️ إدراج صورة</strong><div style="display:flex;gap:6px;align-items:center">
-     <button type="button" id="arkanOverlayToggle" title="إضافة صورة" aria-label="إضافة صورة">＋ 🖼️</button>
-     <button type="button" id="arkanOverlayRemove" title="إزالة الصورة" aria-label="إزالة الصورة">－ 🖼️</button>
-    </div></div>
+    <div class="arkan-time-heading"><strong>🗺️ إدراج صورة</strong>
+      <button type="button" id="arkanOverlayToggle" title="فتح/إغلاق أدوات الصورة">＋</button>
+    </div>
     <div id="arkanOverlayControls" hidden style="padding:12px">
-     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
-      <input type="file" id="arkanOverlayFile" accept="image/jpeg,image/png,image/webp" style="max-width:230px">
-     <label style="display:block;margin:8px 0">الشفافية: <b id="arkanOverlayOpacityValue">60%</b><input id="arkanOverlayOpacity" type="range" min="0" max="100" value="60" style="width:100%"></label>
-     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
-      <label>طريقة المطابقة <select id="arkanOverlayMode"><option value="manual">يدوي: سحب وتكبير وتدوير</option><option value="coords">إحداثيات نقطتين UTM</option></select></label>
-      <label>Zone <input id="arkanOverlayZone" type="number" min="1" max="60" value="38" style="width:65px"></label>
-     </div>
-     <div id="arkanOverlayManual" style="display:grid;grid-template-columns:repeat(2,minmax(110px,1fr));gap:8px">
-      <label>العرض (متر)<input id="arkanOverlayWidth" type="number" min="0.1" step="0.1" value="100"></label>
-      <label>الارتفاع (متر)<input id="arkanOverlayHeight" type="number" min="0.1" step="0.1" value="100"></label>
-      <label>الدوران (درجة)<input id="arkanOverlayRotation" type="number" step="1" value="0"></label>
-      <button type="button" id="arkanOverlayPlace">وضع الصورة عند مركز الخريطة</button>
-     </div>
-     <div id="arkanOverlayCoords" hidden style="display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:8px">
-      <label>النقطة 1 — E<input id="arkanOverlayE1" type="number" step="0.001" placeholder="Easting"></label>
-      <label>النقطة 1 — N<input id="arkanOverlayN1" type="number" step="0.001" placeholder="Northing"></label>
-      <label>النقطة 2 — E<input id="arkanOverlayE2" type="number" step="0.001" placeholder="Easting"></label>
-      <label>النقطة 2 — N<input id="arkanOverlayN2" type="number" step="0.001" placeholder="Northing"></label>
-      <button type="button" id="arkanOverlayApplyCoords" style="grid-column:1/-1">مطابقة الصورة بالإحداثيات</button>
-     </div>
-     <small id="arkanOverlayStatus" style="display:block;margin-top:9px">اختر صورة JPG أو PNG. الوضع اليدوي يسمح بسحب مقبض الموقع وتغيير الحجم والدوران، أو أدخل إحداثيات زاويتين للمطابقة.</small>
+      <input type="file" id="arkanOverlayFile" accept="image/jpeg,image/png,image/webp" hidden>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" id="arkanOverlayChoose">＋ إضافة الصورة</button>
+        <button type="button" id="arkanOverlayRemove">－ إزالة الصورة</button>
+      </div>
+      <label style="display:block;margin:8px 0">الشفافية: <b id="arkanOverlayOpacityValue">60%</b>
+        <input id="arkanOverlayOpacity" type="range" min="0" max="100" value="60" style="width:100%">
+      </label>
+      <label style="display:block;margin:8px 0">UTM Zone
+        <input id="arkanOverlayZone" type="number" min="1" max="60" value="38" style="width:70px">
+      </label>
+      <div style="border-top:1px solid #555;padding-top:10px;margin-top:10px">
+        <strong>تحديد نقاط المطابقة على الصورة نفسها</strong>
+        <div style="font-size:12px;opacity:.85;margin:5px 0">انقر على ركن الصورة لتحديد النقطة 1 ثم أدخل E وN. كرر للنقطة 2. النقطة 3 اختيارية. بعد إدخال الإحداثيات اضغط اعتماد المطابقة.</div>
+        <div id="arkanOverlayImageWrap" style="position:relative;max-height:320px;overflow:auto;background:#222;text-align:center">
+          <canvas id="arkanOverlayPickCanvas" style="display:block;max-width:100%;height:auto;margin:auto;touch-action:pan-y;cursor:crosshair"></canvas>
+          <div id="arkanOverlayNoImage" style="padding:28px 8px;color:#bbb">أضف صورة حتى تظهر هنا وتحدد أركانها بالنقر.</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
+          <button type="button" id="arkanOverlayPoint1">تحديد النقطة 1 *</button>
+          <button type="button" id="arkanOverlayPoint2">تحديد النقطة 2 *</button>
+          <button type="button" id="arkanOverlayPoint3">تحديد النقطة 3 (اختياري)</button>
+        </div>
+        <div id="arkanOverlayPointsStatus" style="font-size:12px;margin-top:8px">النقاط: 1 غير محددة — 2 غير محددة — 3 اختيارية</div>
+        <button type="button" id="arkanOverlayApplyCoords" style="width:100%;margin-top:10px">اعتماد المطابقة</button>
+      </div>
+      <small id="arkanOverlayStatus" style="display:block;margin-top:9px">النقطتان 1 و2 إلزاميتان، والثالثة اختيارية.</small>
     </div>
    </section>
-   <section class="arkan-time-panel" id="arkanTimePanel">
+   <section class="arkan-time-panel" >
     <div class="arkan-time-heading"><strong>⏳ الرجوع بالزمن – مقارنة الصور</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
     <div id="arkanTimeControls" hidden>
      <div class="arkan-time-selects">
@@ -3097,17 +3102,88 @@ if (maptilersdk && maptilersdk.config) {
  }
   function overlaySetOpacity(v){if(!overlayPlacement)return;overlayPlacement.opacity=Number(v);overlaySave();const l=map.getLayer('arkan-custom-image-layer');if(l)map.setPaintProperty('arkan-custom-image-layer','raster-opacity',Number(v)/100);el('arkanOverlayOpacityValue').textContent=v+'%';}
  function overlayPlaceAtCenter(){const c=map.getCenter();overlayPlacement={mode:'manual',center:[c.lng,c.lat],width:100,height:100,rotation:0,zone:Number(el('arkanOverlayZone').value)||38,opacity:Number(el('arkanOverlayOpacity').value),visible:true};overlaySave();overlayRender();overlayStatus('تم وضع الصورة. اسحب مقبض ✥ لتحريكها، وعدّل العرض والارتفاع والدوران للمطابقة.');}
- function overlayApplyCoords(){const z=Number(el('arkanOverlayZone').value)||38,E1=Number(el('arkanOverlayE1').value),N1=Number(el('arkanOverlayN1').value),E2=Number(el('arkanOverlayE2').value),N2=Number(el('arkanOverlayN2').value);if(![E1,N1,E2,N2].every(Number.isFinite)||E1===E2||N1===N2){overlayStatus('أدخل إحداثيات E وN صحيحة للنقطتين، مع اختلاف الموقع بينهما.');return;}const a=inverseUtm(E1,N1,z),b=inverseUtm(E2,N2,z);overlayPlacement={mode:'coords',corners:[[a.lon,a.lat],[b.lon,a.lat],[b.lon,b.lat],[a.lon,b.lat]],zone:z,opacity:Number(el('arkanOverlayOpacity').value)};overlaySave();overlayRender();overlayStatus('تمت مطابقة الصورة على أساس النقطتين المدخلتين.');}
- el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').textContent=p.hidden?'فتح الأدوات':'إغلاق الأدوات';});
- el('arkanOverlayMode')?.addEventListener('change',e=>{const coords=e.target.value==='coords';el('arkanOverlayManual').hidden=coords;el('arkanOverlayCoords').hidden=!coords;});
- el('arkanOverlayFile')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){overlayStatus('الملف يجب أن يكون JPG أو PNG أو WEBP.');return;}if(file.size>15*1024*1024){overlayStatus('حجم الصورة أكبر من 15 MB. قلّل حجمها ثم أعد اختيارها.');return;}const reader=new FileReader();reader.onload=async()=>{try{overlayImageData=reader.result;await overlayStore(overlayImageData);if(!overlayPlacement)overlayPlaceAtCenter();else overlayRender();overlayStatus('تم تحميل الصورة وحفظها داخل التطبيق.');}catch(err){overlayStatus('تعذر حفظ الصورة في ذاكرة التطبيق: '+err.message);}};reader.readAsDataURL(file);e.target.value='';});
- el('arkanOverlayOpacity')?.addEventListener('input',e=>overlaySetOpacity(e.target.value));
 
- el('arkanOverlayPlace')?.addEventListener('click',overlayPlaceAtCenter);
+ const overlayImagePoints={}; let overlayImagePickTarget=0;
+ function overlayPointStatus(){
+   const f=n=>overlayImagePoints[n]?'محددة':'غير محددة';
+   const q=el('arkanOverlayPointsStatus');if(q)q.textContent='النقاط: 1 '+f(1)+' — 2 '+f(2)+' — 3 '+(overlayImagePoints[3]?'محددة':'اختيارية');
+ }
+ function overlayDrawPickPreview(){
+   const c=el('arkanOverlayPickCanvas'),empty=el('arkanOverlayNoImage');if(!c)return;
+   if(!overlayImageData){c.style.display='none';if(empty)empty.style.display='block';return;}
+   const im=new Image();im.onload=()=>{
+     const maxW=Math.max(260,Math.min(720,(el('arkanOverlayImageWrap')?.clientWidth||520)-12));
+     const scale=Math.min(1,maxW/im.naturalWidth,320/im.naturalHeight);
+     c.width=Math.round(im.naturalWidth*scale);c.height=Math.round(im.naturalHeight*scale);
+     c.style.width=c.width+'px';c.style.height=c.height+'px';c.style.display='block';
+     const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);
+     Object.keys(overlayImagePoints).forEach(k=>{const p=overlayImagePoints[k];ctx.beginPath();ctx.arc(p.px*scale,p.py*scale,7,0,Math.PI*2);ctx.fillStyle=['','#ff4d4d','#36a3ff','#ffe04a'][Number(k)];ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#111';ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 13px sans-serif';ctx.fillText(k,p.px*scale+9,p.py*scale-8);});
+     if(empty)empty.style.display='none';
+   };im.src=overlayImageData;
+ }
+ function overlayChooseImagePoint(n){
+   if(!overlayImageData){overlayStatus('أضف الصورة أولاً حتى تنقر على ركن منها.');return;}
+   overlayImagePickTarget=n;overlayStatus('انقر الآن على الركن المطلوب داخل معاينة الصورة للنقطة '+n+'.');
+ }
+ function overlaySolveThree(p1,p2,p3,w,h){
+   const src=[[p1.px,p1.py],[p2.px,p2.py],[p3.px,p3.py]],dst=[[p1.E,p1.N],[p2.E,p2.N],[p3.E,p3.N]];
+   const D=(src[1][0]-src[0][0])*(src[2][1]-src[0][1])-(src[2][0]-src[0][0])*(src[1][1]-src[0][1]);
+   if(Math.abs(D)<1e-6)return null;
+   const coeff=axis=>{const v=dst.map(p=>p[axis]);const A=((v[1]-v[0])*(src[2][1]-src[0][1])-(v[2]-v[0])*(src[1][1]-src[0][1]))/D;const B=((src[1][0]-src[0][0])*(v[2]-v[0])-(src[2][0]-src[0][0])*(v[1]-v[0]))/D;return [A,B,v[0]-A*src[0][0]-B*src[0][1]];};
+   const E=coeff(0),N=coeff(1),f=(x,y)=>[E[0]*x+E[1]*y+E[2],N[0]*x+N[1]*y+N[2]];
+   return [f(0,0),f(w,0),f(w,h),f(0,h)];
+ }
+ function overlayApplyCoords(){
+   const p1=overlayImagePoints[1],p2=overlayImagePoints[2];
+   if(!overlayImageData){overlayStatus('أضف الصورة أولاً.');return;}
+   if(!p1||!p2){overlayStatus('حدد النقطة 1 والنقطة 2 على الصورة وأدخل إحداثياتهما. النقطة 3 اختيارية.');return;}
+   const z=Number(el('arkanOverlayZone').value)||38;
+   const im=new Image();im.onload=()=>{
+     let corners;
+     if(overlayImagePoints[3]){
+       corners=overlaySolveThree(p1,p2,overlayImagePoints[3],im.naturalWidth,im.naturalHeight);
+       if(!corners){overlayStatus('النقاط الثلاث على خط واحد تقريباً؛ اختر النقطة الثالثة بمكان غير مستقيم.');return;}
+     }else{
+       const dx=p2.px-p1.px,dy=p2.py-p1.py,dE=p2.E-p1.E,dN=p2.N-p1.N,den=dx*dx+dy*dy;
+       if(den<1){overlayStatus('النقطتان متطابقتان تقريباً؛ اختر ركنين مختلفين.');return;}
+       const A=(dE*dx+dN*dy)/den,B=(dN*dx-dE*dy)/den;
+       const C=p1.E-A*p1.px+B*p1.py,F=p1.N-B*p1.px-A*p1.py;
+       const f=(x,y)=>[A*x-B*y+C,B*x+A*y+F];
+       corners=[f(0,0),f(im.naturalWidth,0),f(im.naturalWidth,im.naturalHeight),f(0,im.naturalHeight)];
+     }
+     const ll=corners.map(p=>{const q=inverseUtm(p[0],p[1],z);return [q.lon,q.lat];});
+     overlayPlacement={mode:'coords',corners:ll,zone:z,opacity:Number(el('arkanOverlayOpacity').value),visible:true};
+     overlaySave();overlayRender();overlayStatus('تم تثبيت الصورة الجوية على الإحداثيات باستخدام '+(overlayImagePoints[3]?'3 نقاط.':'نقطتين. النقطة الثالثة اختيارية ولم تُستخدم.'));
+   };im.onerror=()=>overlayStatus('تعذر قراءة الصورة.');im.src=overlayImageData;
+ }
+
+ el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').textContent=p.hidden?'＋':'－';});
+ el('arkanOverlayChoose')?.addEventListener('click',()=>el('arkanOverlayFile')?.click());
+ el('arkanOverlayPoint1')?.addEventListener('click',()=>overlayChooseImagePoint(1));
+ el('arkanOverlayPoint2')?.addEventListener('click',()=>overlayChooseImagePoint(2));
+ el('arkanOverlayPoint3')?.addEventListener('click',()=>overlayChooseImagePoint(3));
+ el('arkanOverlayPickCanvas')?.addEventListener('click',e=>{
+   if(!overlayImagePickTarget)return;
+   const c=e.currentTarget,r=c.getBoundingClientRect(),sx=c.width/r.width,sy=c.height/r.height;
+   const px=(e.clientX-r.left)*sx,py=(e.clientY-r.top)*sy;
+   const im=new Image();im.onload=()=>{
+     const ix=px*(im.naturalWidth/c.width),iy=py*(im.naturalHeight/c.height),n=overlayImagePickTarget;overlayImagePickTarget=0;
+     const es=prompt('إحداثي E للنقطة '+n+':');if(es===null)return;const E=Number(es);
+     const ns=prompt('إحداثي N للنقطة '+n+':');if(ns===null)return;const N=Number(ns);
+     if(!Number.isFinite(E)||!Number.isFinite(N)){overlayStatus('الإحداثيات غير صحيحة، أعد تحديد النقطة.');return;}
+     overlayImagePoints[n]={px:ix,py:iy,E,N};overlayPointStatus();overlayDrawPickPreview();overlayStatus('تم تسجيل النقطة '+n+' على الصورة مع إحداثياتها.');
+   };im.src=overlayImageData;
+ });
+ el('arkanOverlayApplyCoords')?.addEventListener('click',overlayApplyCoords);
+
+ el('arkanOverlayFile')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){overlayStatus('الملف يجب أن يكون JPG أو PNG أو WEBP.');return;}if(file.size>15*1024*1024){overlayStatus('حجم الصورة أكبر من 15 MB. قلّل حجمها ثم أعد اختيارها.');return;}const reader=new FileReader();reader.onload=async()=>{try{overlayImageData=reader.result;await overlayStore(overlayImageData);if(!overlayPlacement)overlayPlaceAtCenter();else overlayRender();overlayDrawPickPreview();overlayStatus('تم تحميل الصورة. انقر على أركانها لتسجيل نقاط المطابقة.');}catch(err){overlayStatus('تعذر حفظ الصورة في ذاكرة التطبيق: '+err.message);}};reader.readAsDataURL(file);e.target.value='';});
+ el('arkanOverlayOpacity')?.addEventListener('input',e=>{if(overlayPlacement)overlaySetOpacity(e.target.value);else el('arkanOverlayOpacityValue').textContent=e.target.value+'%';});
+
+
  el('arkanOverlayGestureHint')?.addEventListener('click',()=>el('arkanOverlayRemove')?.click());
  el('arkanOverlayToggleVisibility')?.addEventListener('click',()=>{if(!overlayPlacement)return;overlayPlacement.visible=overlayPlacement.visible===false;const l=map.getLayer('arkan-custom-image-layer');if(l)map.setLayoutProperty('arkan-custom-image-layer','visibility',overlayPlacement.visible?'visible':'none');const b=el('arkanOverlayGestureHint');if(b)b.style.display=overlayPlacement.visible?'flex':'none';overlaySave();});
  el('arkanOverlayApplyCoords')?.addEventListener('click',overlayApplyCoords);
- el('arkanOverlayRemove')?.addEventListener('click',async()=>{overlayImageData=null;overlayPlacement=null;if(overlayMarker){overlayMarker.remove();overlayMarker=null;}try{if(map.getLayer('arkan-custom-image-layer'))map.removeLayer('arkan-custom-image-layer');if(map.getSource('arkan-custom-image'))map.removeSource('arkan-custom-image');const db=await overlayDb();db.transaction(OVERLAY_STORE,'readwrite').objectStore(OVERLAY_STORE).delete(OVERLAY_KEY);}catch(e){}localStorage.removeItem('arkan_custom_overlay');overlayStatus('تمت إزالة الصورة والتراكب المحفوظ.');});
+ el('arkanOverlayRemove')?.addEventListener('click',async()=>{overlayImageData=null;overlayPlacement=null;Object.keys(overlayImagePoints).forEach(k=>delete overlayImagePoints[k]);overlayPointStatus();overlayDrawPickPreview();if(overlayMarker){overlayMarker.remove();overlayMarker=null;}try{if(map.getLayer('arkan-custom-image-layer'))map.removeLayer('arkan-custom-image-layer');if(map.getSource('arkan-custom-image'))map.removeSource('arkan-custom-image');const db=await overlayDb();db.transaction(OVERLAY_STORE,'readwrite').objectStore(OVERLAY_STORE).delete(OVERLAY_KEY);}catch(e){}localStorage.removeItem('arkan_custom_overlay');overlayStatus('تمت إزالة الصورة والتراكب المحفوظ.');});
  (async()=>{try{overlayPlacement=JSON.parse(localStorage.getItem('arkan_custom_overlay')||'null');overlayImageData=await overlayLoad();if(overlayPlacement&&overlayImageData){const op=el('arkanOverlayOpacity');if(op)op.value=overlayPlacement.opacity??60;const ov=el('arkanOverlayOpacityValue');if(ov)ov.textContent=(overlayPlacement.opacity??60)+'%';if(overlayPlacement.mode==='manual'){el('arkanOverlayWidth').value=overlayPlacement.width;el('arkanOverlayHeight').value=overlayPlacement.height;el('arkanOverlayRotation').value=overlayPlacement.rotation;el('arkanOverlayZone').value=overlayPlacement.zone||38;}else{el('arkanOverlayZone').value=overlayPlacement.zone||38;}if(map.isStyleLoaded())overlayRender();overlayGestureSetup();}}catch(e){overlayStatus('تعذر استرجاع الصورة المحفوظة.');}})();
  map.on('style.load',()=>{if(overlayImageData&&overlayPlacement)overlayRender();});
  map.on('load',overlayGestureSetup);
