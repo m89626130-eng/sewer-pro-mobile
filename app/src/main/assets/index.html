@@ -526,19 +526,9 @@ table td,table th{border-color:#4a4a4a!important}
 #pipeRunResultTable td.inside-manhole{color:#ff3030!important;font-weight:700!important}
 @media(max-width:600px){#pipeRunCard .table-wrap:has(#pipeRunResultTable){overflow-x:hidden!important}#pipeRunResultTable{font-size:9px!important}#pipeRunResultTable th,#pipeRunResultTable td{padding:5px 2px!important;font-size:9px!important;letter-spacing:-.15px}}
 </style>
-<!-- Load the SDK from the APK's merged assets; do not depend on a CDN
-     to initialize the map engine inside Android WebView. -->
-<link href="https://appassets.androidplatform.net/assets/maptiler-sdk.css" rel="stylesheet" />
-<script src="https://appassets.androidplatform.net/assets/maptiler-sdk.umd.min.js"></script>
-<script>
-/* The local SDK is packaged with the Android application. */
-if (!window.maptilersdk || typeof window.maptilersdk.Map !== "function") {
-  document.addEventListener("DOMContentLoaded", function () {
-    const box = document.getElementById("arkanMap");
-    if (box) box.innerHTML = '<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تشغيل محرك الخرائط المضمّن داخل التطبيق.</div>';
-  }, {once:true});
-}
-</script>
+<!-- Load the same MapTiler SDK release used by the previously working map screen. -->
+<link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
+<script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
 <style>
 #arkanMap{width:100%;height:min(78vh,820px);min-height:500px;border:1px solid #59636f;border-radius:10px;overflow:hidden;background:#20252d}
 .map-layer-bar{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-start;margin:0;position:absolute;z-index:5;top:58px;right:10px}
@@ -2304,12 +2294,12 @@ if (maptilersdk && maptilersdk.config) {
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
- const maptilerStyle=(id)=>'https://api.maptiler.com/maps/'+id+'/style.json?key='+encodeURIComponent(ARKAN_MAPTILER_KEY);
+ // Use MapTiler's SDK-native style references, as in the original implementation.
  const styles={
-  STREETS:maptilerStyle('streets-v2'),
-  SATELLITE:maptilerStyle('satellite'),
-  HYBRID:maptilerStyle('hybrid'),
-  TOPO:maptilerStyle('topo-v2')
+  STREETS:maptilersdk.MapStyle.STREETS,
+  SATELLITE:maptilersdk.MapStyle.SATELLITE,
+  HYBRID:maptilersdk.MapStyle.HYBRID,
+  TOPO:maptilersdk.MapStyle.TOPO
  };
  function status(message,warning=false){
   const a=el('mapStatus'),b=el('mapPointStatus');
