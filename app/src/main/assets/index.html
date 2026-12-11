@@ -955,6 +955,7 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-green" id="arkanExportExtractGeoJSON">تصدير العناصر المحددة GeoJSON</button>
       <button type="button" class="btn btn-primary" id="arkanExportVisibleRegion">تحديث وتصدير المنطقة الظاهرة</button>
      <button type="button" class="btn btn-primary" id="arkanClearExtract">مسح التحديد اليدوي</button>
+     <button type="button" class="btn" id="arkanToggleExtractVisibility">إخفاء الخطوط</button>
     </div>
     <div id="arkanExtractStatus" class="help" style="margin:6px 0"></div>
     <strong style="display:block;margin:14px 0 10px">إدارة طبقات الخريطة</strong>
@@ -2625,6 +2626,7 @@ if (maptilersdk && maptilersdk.config) {
   if(!map.getLayer('arkanOsmSectorsFill'))map.addLayer({id:'arkanOsmSectorsFill',type:'fill',source:'arkanOsmSectors',paint:{'fill-color':'#4c9b78','fill-opacity':0.20}});
   if(!map.getLayer('arkanOsmSectorsLine'))map.addLayer({id:'arkanOsmSectorsLine',type:'line',source:'arkanOsmSectors',paint:{'line-color':'#26734d','line-width':1,'line-dasharray':[2,2]}});
   applyMapLayerPrefs();
+  arkanApplyExtractOverlayVisibility();
  }
 // Build two open road-edge lines from an OSM road centreline.
  function arkanRoadWidthMeters(tags){
@@ -2777,6 +2779,16 @@ if (maptilersdk && maptilersdk.config) {
   if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
  }
  function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());}
+ const ARKAN_EXTRACT_VISIBLE_KEY='arkan_extract_overlay_visible_v1';
+ function arkanExtractOverlayVisible(){try{return localStorage.getItem(ARKAN_EXTRACT_VISIBLE_KEY)!=='0';}catch(_){return true;}}
+ function arkanSetExtractOverlayVisible(visible){
+  try{localStorage.setItem(ARKAN_EXTRACT_VISIBLE_KEY,visible?'1':'0');}catch(_){}
+  const ids=['arkanManualExtractFill','arkanManualExtractLine','arkanOsmRoadsLine','arkanOsmBuildingsFill','arkanOsmBuildingsLine','arkanOsmSectorsFill','arkanOsmSectorsLine'];
+  ids.forEach(id=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',visible?'visible':'none');});
+  const btn=el('arkanToggleExtractVisibility');
+  if(btn){btn.textContent=visible?'إخفاء الخطوط':'إظهار الخطوط';btn.setAttribute('aria-pressed',visible?'true':'false');}
+ }
+ function arkanApplyExtractOverlayVisibility(){arkanSetExtractOverlayVisible(arkanExtractOverlayVisible());}
  function arkanStartExtract(kind){
   arkanExtractMode=kind;arkanExtractPoints=[];
   const done=el('arkanFinishExtract');if(done)done.hidden=false;
@@ -2842,7 +2854,8 @@ if (maptilersdk && maptilersdk.config) {
  el('arkanExportExtractGeoJSON')?.addEventListener('click',arkanExportExtract);
  el('arkanExportVisibleRegion')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحديث بيانات المنطقة الظاهرة قبل التصدير...';const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();arkanExportExtract();});
  el('arkanClearExtract')?.addEventListener('click',()=>{arkanPersistExtractItems([]);arkanRefreshExtract();el('arkanExtractStatus').textContent='تم مسح العناصر المحددة يدوياً.';});
- map.on('style.load',()=>setTimeout(arkanRefreshExtract,100));
+ el('arkanToggleExtractVisibility')?.addEventListener('click',()=>arkanSetExtractOverlayVisible(!arkanExtractOverlayVisible()));
+ map.on('style.load',()=>setTimeout(()=>{arkanRefreshExtract();arkanApplyExtractOverlayVisibility();},100));
 
  el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';if(map.getZoom()>=13)arkanLoadOsmOverlays();}}});
  function mapExportFeatures(){
