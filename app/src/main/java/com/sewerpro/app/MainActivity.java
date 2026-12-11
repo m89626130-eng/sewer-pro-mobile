@@ -166,7 +166,16 @@ public class MainActivity extends Activity {
                         int code = connection.getResponseCode();
                         InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
                         if (code < 200 || code >= 300) {
-                            lastError = "خادم الخرائط ردّ برمز " + code;
+                            if (code == 429) {
+                                lastError = "خادم الخرائط مزدحم حالياً (429). انتظر قليلاً ثم حاول مجدداً.";
+                                // Do not hammer the same host. Pause before trying the next independent mirror.
+                                try { Thread.sleep(1800); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                            } else if (code == 503 || code == 502 || code == 504) {
+                                lastError = "خادم الخرائط غير متاح مؤقتاً (" + code + ").";
+                                try { Thread.sleep(900); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                            } else {
+                                lastError = "خادم الخرائط ردّ برمز " + code;
+                            }
                             if (stream != null) stream.close();
                             continue;
                         }
