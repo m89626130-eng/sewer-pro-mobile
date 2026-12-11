@@ -1002,12 +1002,13 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
    <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">
-    <div class="arkan-time-heading"><strong>🗺️ تراكب الصور المخصصة</strong><button type="button" id="arkanOverlayToggle">فتح الأدوات</button></div>
+    <div class="arkan-time-heading"><strong>🗺️ إدراج صورة</strong><div style="display:flex;gap:6px;align-items:center">
+     <button type="button" id="arkanOverlayToggle" title="إضافة صورة" aria-label="إضافة صورة">＋ 🖼️</button>
+     <button type="button" id="arkanOverlayRemove" title="إزالة الصورة" aria-label="إزالة الصورة">－ 🖼️</button>
+    </div></div>
     <div id="arkanOverlayControls" hidden style="padding:12px">
      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
       <input type="file" id="arkanOverlayFile" accept="image/jpeg,image/png,image/webp" style="max-width:230px">
-      <button type="button" id="arkanOverlayRemove">إزالة الصورة</button>
-     </div>
      <label style="display:block;margin:8px 0">الشفافية: <b id="arkanOverlayOpacityValue">60%</b><input id="arkanOverlayOpacity" type="range" min="0" max="100" value="60" style="width:100%"></label>
      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
       <label>طريقة المطابقة <select id="arkanOverlayMode"><option value="manual">يدوي: سحب وتكبير وتدوير</option><option value="coords">إحداثيات نقطتين UTM</option></select></label>
