@@ -143,9 +143,10 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 String result = null;
                 String lastError = "تعذر الاتصال بخوادم OpenStreetMap";
+                // Do not call overpass-api.de: this app's previous requests were permanently banned there.
+                // Use the current free public Private.coffee instance first.
                 String[] endpoints = {
-                    "https://overpass-api.de/api/interpreter",
-                    "https://overpass.kumi.systems/api/interpreter"
+                    "https://overpass.private.coffee/api/interpreter"
                 };
                 for (String endpoint : endpoints) {
                     HttpURLConnection connection = null;
