@@ -2613,8 +2613,8 @@ maptilersdk.config.session = false;
 
  // Live OpenStreetMap overlays: roads, building footprints and land-use sectors.
  let arkanOsmTimer=null,arkanOsmLastKey='',arkanOsmBusy=false,arkanOsmLoadPromise=null;
- const arkanOsmData={roads:arkanEmptyFC,buildings:arkanEmptyFC,sectors:arkanEmptyFC};
  const arkanEmptyFC={type:'FeatureCollection',features:[]};
+ const arkanOsmData={roads:{type:'FeatureCollection',features:[]},buildings:{type:'FeatureCollection',features:[]},sectors:{type:'FeatureCollection',features:[]}};
  function arkanEnsureOsmLayers(){
   if(!map)return;
   const addSource=(id)=>{if(!map.getSource(id))map.addSource(id,{type:'geojson',data:arkanEmptyFC});};
