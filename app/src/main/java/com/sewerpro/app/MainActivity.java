@@ -77,10 +77,16 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new SewerNativeBridge(), "SewerNative");
         webView.setWebViewClient(new WebViewClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                Uri uri = request.getUrl();
+                android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
+                if (local != null) return local;
+                return interceptArcGisTile(uri.toString());
             }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
-                return assetLoader.shouldInterceptRequest(Uri.parse(url));
+                Uri uri = Uri.parse(url);
+                android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
+                if (local != null) return local;
+                return interceptArcGisTile(url);
             }
             @Override public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); Log.i("ARKAN_WEB", "Page loaded: " + url); }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) { super.onReceivedError(view, request, error); Log.e("ARKAN_WEB", "Load error: " + request.getUrl() + " / " + error.getDescription()); }
@@ -138,6 +144,52 @@ public class MainActivity extends Activity {
         });
         setContentView(webView);
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+    }
+
+    /*
+     * ArcGIS raster tiles are fetched by MapLibre inside WebView. Some Android
+     * WebView/network combinations reject cross-origin tile fetches with the
+     * opaque "Failed to fetch (0)" error. Fetch ArcGIS tiles natively and
+     * return the image with permissive CORS headers to the embedded map.
+     */
+    private android.webkit.WebResourceResponse interceptArcGisTile(String address) {
+        if (address == null || !(address.startsWith("https://services.arcgisonline.com/ArcGIS/rest/services/")
+                || address.startsWith("https://server.arcgisonline.com/ArcGIS/rest/services/")
+                || address.startsWith("https://wayback.maptiles.arcgis.com/arcgis/rest/services/"))) {
+            return null;
+        }
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(20000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8");
+            int code = connection.getResponseCode();
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
+            headers.put("Cache-Control", "public, max-age=86400");
+            if (code >= 200 && code < 300) {
+                String mime = connection.getContentType();
+                if (mime == null || !mime.startsWith("image/")) mime = "image/jpeg";
+                return new android.webkit.WebResourceResponse(mime, "binary", 200, "OK", headers, connection.getInputStream());
+            }
+            InputStream error = connection.getErrorStream();
+            if (error == null) error = new java.io.ByteArrayInputStream(new byte[0]);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", code, "ArcGIS tile HTTP error", headers, error);
+        } catch (Exception ex) {
+            Log.e("ARKAN_TILE", "Native ArcGIS tile request failed: " + address, ex);
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            byte[] message = ("ArcGIS tile request failed: " + ex.getMessage()).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502, "Tile proxy error", headers,
+                    new java.io.ByteArrayInputStream(message));
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private class SewerNativeBridge {
