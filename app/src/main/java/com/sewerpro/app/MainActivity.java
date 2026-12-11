@@ -236,11 +236,11 @@ public class MainActivity extends Activity {
             HttpURLConnection fallback = null;
             try {
                 String alternate = address.replaceFirst(
-                        "(?i)://services\\\\.arcgisonline\\\\.com",
+                        "(?i)://services\\.arcgisonline\\.com",
                         "://server.arcgisonline.com");
                 if (alternate.equals(address)) {
                     alternate = address.replaceFirst(
-                            "(?i)://server\\\\.arcgisonline\\\\.com",
+                            "(?i)://server\\.arcgisonline\\.com",
                             "://services.arcgisonline.com");
                 }
                 fallback = (HttpURLConnection) new URL(alternate).openConnection();
