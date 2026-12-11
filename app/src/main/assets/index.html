@@ -929,9 +929,12 @@ table td,table th{border-color:#4a4a4a!important}
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
     <strong style="display:block;margin-bottom:10px">إدارة طبقات الخريطة</strong>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-     <label><input type="checkbox" id="layerSavedMeasures" checked> القياسات المحفوظة</label>
+     <label><input type="checkbox" id="layerRoads" checked> طبقة الشوارع (أحمر)</label>
+     <label><input type="checkbox" id="layerBuildings" checked> طبقة المباني</label>
+     <label><input type="checkbox" id="layerSectors" checked> القطاعات / استعمالات الأرض</label>
+     <label><input type="checkbox" id="layerSavedMeasures" checked> القياسات المحفوظة (أحمر)</label>
      <label><input type="checkbox" id="layerSavedPoints" checked> النقاط المحفوظة</label>
-     <label><input type="checkbox" id="layerGpsGuidance" checked> خط توجيه GPS</label>
+     <label><input type="checkbox" id="layerGpsGuidance" checked> خط توجيه GPS (أحمر)</label>
      <label><input type="checkbox" id="layerCenterPin" checked> مركز الخريطة</label>
      <label><input type="checkbox" id="layerCenterCoords" checked> إحداثيات المركز</label>
     </div>
@@ -962,6 +965,7 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-primary" id="arkanLayoutPreview">معاينة وتحديث</button>
      <button type="button" class="btn btn-green" id="arkanLayoutPrint">تصدير PDF / طباعة</button>
      <button type="button" class="btn btn-primary" id="arkanLayoutPNG">حفظ PNG</button>
+     <button type="button" class="btn btn-primary" id="arkanLayoutJPG">حفظ JPG</button>
     </div>
     <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُدرج صورة الخريطة الحالية والقياسات والطبقات الظاهرة. اختر الإعدادات ثم اعرض المعاينة.</div>
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
@@ -2433,7 +2437,9 @@ maptilersdk.config.session = false;
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('moveend',arkanScheduleOsmLoad);
+ map.on('style.load',()=>{arkanEnsureOsmLayers();arkanScheduleOsmLoad();});
  setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
@@ -2462,7 +2468,7 @@ maptilersdk.config.session = false;
   if(!map||!map.isStyleLoaded())return false;
   if(!map.getSource('arkanSavedMeasures'))map.addSource('arkanSavedMeasures',{type:'geojson',data:{type:'FeatureCollection',features:savedMeasurements()}});
   if(!map.getLayer('arkanSavedMeasuresFill'))map.addLayer({id:'arkanSavedMeasuresFill',type:'fill',source:'arkanSavedMeasures',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.22}});
-  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],layout:{'visibility':'visible','line-cap':'round','line-join':'round'},paint:{'line-color':['case',['==',['get','kind'],'gps-guidance'],'#e11d48','#006dff'],'line-width':7,'line-opacity':1}});
+  if(!map.getLayer('arkanSavedMeasuresLine'))map.addLayer({id:'arkanSavedMeasuresLine',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],layout:{'visibility':'visible','line-cap':'round','line-join':'round'},paint:{'line-color':'#e00016','line-width':7,'line-opacity':1}});
   if(!map.getLayer('arkanSavedMeasuresHit'))map.addLayer({id:'arkanSavedMeasuresHit',type:'line',source:'arkanSavedMeasures',filter:['==','$type','LineString'],paint:{'line-color':'#000','line-opacity':0,'line-width':22}});
   attachSavedMeasureEvents();
   return !!map.getLayer('arkanSavedMeasuresLine');
@@ -2481,7 +2487,7 @@ maptilersdk.config.session = false;
  map.on('style.load',()=>setTimeout(applyMapLayerPrefs,0));
  map.on('idle',()=>{if(savedMeasurements().length&&(!map.getLayer('arkanSavedMeasuresLine')||!map.getSource('arkanSavedMeasures')))refreshSavedMeasurements();});
  function clearMeasure(){measureSelection=[];if(map.getLayer('arkanMeasureLine'))map.removeLayer('arkanMeasureLine');if(map.getLayer('arkanMeasureFill'))map.removeLayer('arkanMeasureFill');if(map.getSource('arkanMeasureLine'))map.removeSource('arkanMeasureLine');if(measureLineMarker){measureLineMarker.remove();measureLineMarker=null;}const done=el('arkanMeasureFinish');if(done)done.hidden=true;}
- function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#315dff','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
+ function drawMeasureGeometry(close=false){if(measureSelection.length<2)return;const coords=measureSelection.map(p=>[p.lon,p.lat]);const geom=close&&coords.length>=3?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};const data={type:'FeatureCollection',features:[{type:'Feature',geometry:geom,properties:{}}]};if(map.getSource('arkanMeasureLine'))map.getSource('arkanMeasureLine').setData(data);else{map.addSource('arkanMeasureLine',{type:'geojson',data});map.addLayer({id:'arkanMeasureLine',type:'line',source:'arkanMeasureLine',paint:{'line-color':'#e00016','line-width':3}});map.addLayer({id:'arkanMeasureFill',type:'fill',source:'arkanMeasureLine',filter:['==','$type','Polygon'],paint:{'fill-color':'#315dff','fill-opacity':.2}});}}
  function persistFinishedMeasure(mode,points,metric){
   const coords=points.map(p=>[p.lon,p.lat]),geometry=mode==='area'?{type:'Polygon',coordinates:[[...coords,coords[0]]]}:{type:'LineString',coordinates:coords};
   const uid='measure-'+Date.now()+'-'+Math.floor(Math.random()*100000);
@@ -2565,13 +2571,60 @@ maptilersdk.config.session = false;
  function applyMapLayerPrefs(){
   const p=readLayerPrefs();
   const set=(id,key,def)=>{const e=el(id);if(e){e.checked=p[key]!==undefined?p[key]:def;e.onchange=()=>{p[key]=e.checked;localStorage.setItem(layerPrefsKey,JSON.stringify(p));applyMapLayerPrefs();};}};
+  set('layerRoads','roads',true);set('layerBuildings','buildings',true);set('layerSectors','sectors',true);
   set('layerSavedMeasures','measures',true);set('layerSavedPoints','points',true);set('layerGpsGuidance','gps',true);set('layerCenterPin','center',true);set('layerCenterCoords','coords',true);
   const visible=(key,def)=>p[key]===undefined?def:p[key];
-  ['arkanSavedMeasuresLine','arkanSavedMeasuresHit','arkanSavedMeasuresFill'].forEach(id=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',visible('measures',true)?'visible':'none');});
-  ['arkanGpsGuidanceLine'].forEach(id=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',visible('gps',true)?'visible':'none');});
+  const setVis=(id,on)=>{if(map&&map.getLayer(id))map.setLayoutProperty(id,'visibility',on?'visible':'none');};
+  ['arkanSavedMeasuresLine','arkanSavedMeasuresHit','arkanSavedMeasuresFill'].forEach(id=>setVis(id,visible('measures',true)));
+  ['arkanGpsGuidanceLine'].forEach(id=>setVis(id,visible('gps',true)));
+  ['arkanOsmRoadsLine'].forEach(id=>setVis(id,visible('roads',true)));
+  ['arkanOsmBuildingsFill','arkanOsmBuildingsLine'].forEach(id=>setVis(id,visible('buildings',true)));
+  ['arkanOsmSectorsFill','arkanOsmSectorsLine'].forEach(id=>setVis(id,visible('sectors',true)));
   (savedMarkers||[]).forEach(m=>{try{m.getElement().style.display=visible('points',true)?'':'none';}catch(_){}});
   const cp=el('arkanFixedCenterPin'),cc=el('arkanCenterCoordinates');if(cp)cp.style.display=visible('center',true)?'':'none';if(cc)cc.style.display=visible('coords',true)?'':'none';
  }
+
+ // Live OpenStreetMap overlays: roads, building footprints and land-use sectors.
+ let arkanOsmTimer=null,arkanOsmLastKey='',arkanOsmBusy=false;
+ const arkanEmptyFC={type:'FeatureCollection',features:[]};
+ function arkanEnsureOsmLayers(){
+  if(!map)return;
+  const addSource=(id)=>{if(!map.getSource(id))map.addSource(id,{type:'geojson',data:arkanEmptyFC});};
+  addSource('arkanOsmRoads');addSource('arkanOsmBuildings');addSource('arkanOsmSectors');
+  if(!map.getLayer('arkanOsmRoadsLine'))map.addLayer({id:'arkanOsmRoadsLine',type:'line',source:'arkanOsmRoads',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#e00016','line-width':['interpolate',['linear'],['zoom'],12,1.2,17,3.5], 'line-opacity':0.96}});
+  if(!map.getLayer('arkanOsmBuildingsFill'))map.addLayer({id:'arkanOsmBuildingsFill',type:'fill',source:'arkanOsmBuildings',paint:{'fill-color':'#d8dce2','fill-opacity':0.72}});
+  if(!map.getLayer('arkanOsmBuildingsLine'))map.addLayer({id:'arkanOsmBuildingsLine',type:'line',source:'arkanOsmBuildings',paint:{'line-color':'#555f6d','line-width':0.8}});
+  if(!map.getLayer('arkanOsmSectorsFill'))map.addLayer({id:'arkanOsmSectorsFill',type:'fill',source:'arkanOsmSectors',paint:{'fill-color':'#4c9b78','fill-opacity':0.20}});
+  if(!map.getLayer('arkanOsmSectorsLine'))map.addLayer({id:'arkanOsmSectorsLine',type:'line',source:'arkanOsmSectors',paint:{'line-color':'#26734d','line-width':1,'line-dasharray':[2,2]}});
+  applyMapLayerPrefs();
+ }
+ async function arkanLoadOsmOverlays(){
+  if(!map||arkanOsmBusy||map.getZoom()<13)return;
+  const b=map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();
+  const key=[sw.lat.toFixed(4),sw.lng.toFixed(4),ne.lat.toFixed(4),ne.lng.toFixed(4)].join(',');
+  if(key===arkanOsmLastKey)return;
+  arkanOsmBusy=true;
+  const query='[out:json][timeout:20];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
+  try{
+   const response=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
+   if(!response.ok)throw new Error('OSM '+response.status);
+   const json=await response.json(),roads=[],buildings=[],sectors=[];
+   (json.elements||[]).forEach(w=>{
+    if(w.type!=='way'||!Array.isArray(w.geometry)||w.geometry.length<2)return;
+    const coords=w.geometry.map(p=>[p.lon,p.lat]),tags=w.tags||{},closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
+    const feature={type:'Feature',properties:tags,geometry:closed?{type:'Polygon',coordinates:[coords]}:{type:'LineString',coordinates:coords}};
+    if(tags.highway)roads.push(feature);
+    if(tags.building&&closed)buildings.push(feature);
+    if((tags.landuse||tags.leisure)&&closed)sectors.push(feature);
+   });
+   const set=(id,features)=>{const src=map.getSource(id);if(src)src.setData({type:'FeatureCollection',features});};
+   set('arkanOsmRoads',roads);set('arkanOsmBuildings',buildings);set('arkanOsmSectors',sectors);arkanOsmLastKey=key;
+   const st=el('mapExportStatus');if(st)st.textContent='طبقات OSM: '+roads.length+' شارع، '+buildings.length+' مبنى، '+sectors.length+' قطاع.';
+  }catch(err){const st=el('mapExportStatus');if(st)st.textContent='تعذر تحميل طبقات الشوارع والمباني والقطاعات حالياً؛ تحقق من اتصال الإنترنت ثم حرّك الخريطة.';}
+  finally{arkanOsmBusy=false;}
+ }
+ function arkanScheduleOsmLoad(){clearTimeout(arkanOsmTimer);arkanOsmTimer=setTimeout(arkanLoadOsmOverlays,700);}
+
  el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p)p.hidden=!p.hidden;});
  function mapExportFeatures(){
   const features=[];
@@ -2658,7 +2711,7 @@ maptilersdk.config.session = false;
   window.addEventListener('afterprint',cleanup,{once:true});setTimeout(()=>{if(root.isConnected)cleanup();},120000);
   if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
  }
- function arkanLayoutPNG(){
+ function arkanLayoutImage(format){
   arkanLayoutCapture();
   if(!arkanLayoutSnapshot){el('arkanLayoutStatus').textContent='تعذر التقاط الخريطة؛ قد يمنع مصدر الخريطة تصويرها.';return;}
   const paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
@@ -2689,7 +2742,7 @@ maptilersdk.config.session = false;
    if(el('arkanLayoutCoords').checked){const c=map.getCenter(),z=Math.max(1,Math.min(60,parseInt(el('mapZone')?.value||'38',10))),u=utm(c.lat,c.lng,z);ctx.fillText('Zone '+z+' | E '+u.E.toFixed(2)+' m | N '+u.Q.toFixed(2)+' m',pad,footerY);footerY+=25;ctx.fillText('Lat '+c.lat.toFixed(7)+' | Lon '+c.lng.toFixed(7),pad,footerY);}
    if(el('arkanLayoutDate').checked){ctx.textAlign='right';ctx.fillText(new Date().toLocaleString(),W-pad,H-footH+30);}
    ctx.textAlign='right';ctx.fillText(paper+' · '+orientation.toUpperCase(),W-pad,H-30);
-   canvas.toBlob(blob=>{if(!blob){el('arkanLayoutStatus').textContent='فشل إنشاء ملف PNG.';return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ARKAN_SURVEY_Layout_'+paper+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('arkanLayoutStatus').textContent='تم إنشاء صورة PNG كاملة للوحة الطباعة.';},'image/png');
+   canvas.toBlob(blob=>{if(!blob){el('arkanLayoutStatus').textContent='فشل إنشاء ملف PNG.';return;}const mime=format==='jpg'?'image/jpeg':'image/png',ext=format==='jpg'?'jpg':'png',url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ARKAN_SURVEY_Layout_'+paper+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('arkanLayoutStatus').textContent='تم إنشاء صورة '+ext.toUpperCase()+' كاملة للوحة الطباعة.';},format==='jpg'?'image/jpeg':'image/png',0.94);
   };
   img.onerror=()=>{el('arkanLayoutStatus').textContent='تعذر تحميل لقطة الخريطة لإنتاج الصورة.';};
   img.src=arkanLayoutSnapshot;
@@ -2698,7 +2751,7 @@ maptilersdk.config.session = false;
  el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
  el('arkanLayoutPreview')?.addEventListener('click',arkanLayoutRefresh);
  el('arkanLayoutPrint')?.addEventListener('click',arkanLayoutPrint);
- el('arkanLayoutPNG')?.addEventListener('click',arkanLayoutPNG);
+ el('arkanLayoutPNG')?.addEventListener('click',()=>arkanLayoutImage('png'));el('arkanLayoutJPG')?.addEventListener('click',()=>arkanLayoutImage('jpg'));
  ['arkanLayoutPaper','arkanLayoutOrientation','arkanLayoutTitle','arkanLayoutLegend','arkanLayoutNorth','arkanLayoutScale','arkanLayoutCoords','arkanLayoutDate'].forEach(id=>el(id)?.addEventListener('change',()=>{if(!el('arkanPrintLayoutPanel').hidden)arkanLayoutRefresh();}));
 
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
