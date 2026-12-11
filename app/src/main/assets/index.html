@@ -526,8 +526,8 @@ table td,table th{border-color:#4a4a4a!important}
 #pipeRunResultTable td.inside-manhole{color:#ff3030!important;font-weight:700!important}
 @media(max-width:600px){#pipeRunCard .table-wrap:has(#pipeRunResultTable){overflow-x:hidden!important}#pipeRunResultTable{font-size:9px!important}#pipeRunResultTable th,#pipeRunResultTable td{padding:5px 2px!important;font-size:9px!important;letter-spacing:-.15px}}
 </style>
-<link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
-<script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
+<!-- MapLibre/MapTiler styles are loaded only when the map screen is opened. -->
+<!-- Map SDK is loaded on demand when the user opens the map. --></script>
 <style>
 #arkanMap{width:100%;height:min(78vh,820px);min-height:500px;border:1px solid #59636f;border-radius:10px;overflow:hidden;background:#20252d}
 .map-layer-bar{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-start;margin:0;position:absolute;z-index:5;top:58px;right:10px}
@@ -2279,12 +2279,32 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 </style>
 
 <script>
-const maptilersdk = window.maptilersdk;
-// Use public Esri basemaps directly. This removes the failing api.maptiler.com
-// style.json dependency from the live map. No MapTiler key/session is needed.
-maptilersdk.config.telemetry = false;
-maptilersdk.config.session = false;
-(function(){
+/* Lazy map startup: keep the calculator/survey screens immediately responsive.
+   The large map SDK and map engine are not downloaded or initialized until MAP is opened. */
+let arkanMapInitPromise=null;
+function arkanEnsureMapLibrary(){
+ if(window.maptilersdk)return Promise.resolve(window.maptilersdk);
+ if(window.__arkanMapLibraryPromise)return window.__arkanMapLibraryPromise;
+ window.__arkanMapLibraryPromise=new Promise((resolve,reject)=>{
+  if(!document.getElementById('arkanMapSdkCss')){
+   const css=document.createElement('link');css.id='arkanMapSdkCss';css.rel='stylesheet';
+   css.href='https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css';document.head.appendChild(css);
+  }
+  const script=document.createElement('script');script.src='https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js';
+  script.async=true;script.onload=()=>window.maptilersdk?resolve(window.maptilersdk):reject(new Error('Map SDK loaded without its global API'));
+  script.onerror=()=>reject(new Error('تعذر تحميل مكتبة الخرائط. تحقق من اتصال الإنترنت ثم أعد فتح صفحة الخرائط.'));
+  document.head.appendChild(script);
+ });
+ return window.__arkanMapLibraryPromise;
+}
+function arkanStartMap(){
+ if(arkanMapInitPromise)return arkanMapInitPromise;
+ arkanMapInitPromise=(async()=>{
+  try{
+   const maptilersdk=await arkanEnsureMapLibrary();
+   maptilersdk.config.telemetry=false;
+   maptilersdk.config.session=false;
+   (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
  const esri='https://server.arcgisonline.com/ArcGIS/rest/services/';
@@ -3036,7 +3056,20 @@ maptilersdk.config.session = false;
  map.on('load',overlayGestureSetup);
 
  renderSaved();
-})();
+   })();
+  }catch(error){
+   console.error('ARKAN lazy map initialization failed',error);
+   const box=document.getElementById('mapStatus');
+   if(box)box.textContent=error&&error.message?error.message:'تعذر تشغيل الخرائط';
+   arkanMapInitPromise=null;
+  }
+ })();
+ return arkanMapInitPromise;
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-page="map"]');
+ if(button)setTimeout(()=>{arkanStartMap().then(()=>{if(window.arkanMapResize)window.arkanMapResize();});},80);
+});
 </script>
 
 </body></html>
