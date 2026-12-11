@@ -2695,7 +2695,7 @@ maptilersdk.config.session = false;
  function arkanStartExtract(kind){
   arkanExtractMode=kind;arkanExtractPoints=[];
   const done=el('arkanFinishExtract');if(done)done.hidden=false;
-  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'حدد نقاط مسار الشارع على الخريطة ثم اضغط إنهاء.':'حدد زوايا القطاع/القطعة (3 نقاط أو أكثر) ثم اضغط إنهاء.';
+  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'تتبّع حافة الشارع الأولى، ثم نهاية الشارع، ثم الحافة الثانية بالعودة إلى البداية لإغلاق مساحة الشارع. أدخل نقاطاً إضافية عند المنحنيات والاستدارات ثم اضغط إنهاء.':'حدد جميع زوايا حدود القطاع (3 نقاط أو أكثر) بالترتيب ثم اضغط إنهاء.';
   if(map)map.getCanvas().style.cursor='crosshair';
  }
  function arkanCancelExtract(){
@@ -2707,10 +2707,13 @@ maptilersdk.config.session = false;
  function arkanFinishExtract(){
   if(!arkanExtractMode)return;
   const kind=arkanExtractMode,pts=arkanExtractPoints.map(p=>[p.lng,p.lat]);
-  if(kind==='road'&&pts.length<2){el('arkanExtractManualStatus').textContent='الشارع يحتاج نقطتين على الأقل.';return;}
+  if(kind==='road'&&pts.length<4){el('arkanExtractManualStatus').textContent='لتحديد الشارع بحدّيه: تتبّع حافة الشارع الأولى، ثم أكمل حول نهاية الشارع وتتبع الحافة الثانية عائداً إلى نقطة البداية. يلزم 4 نقاط على الأقل.';return;}
   if(kind==='sector'&&pts.length<3){el('arkanExtractManualStatus').textContent='القطاع يحتاج ثلاث نقاط على الأقل.';return;}
-  const geometry=kind==='road'?{type:'LineString',coordinates:pts}:{type:'Polygon',coordinates:[[...pts,pts[0]]]};
-  const feature={type:'Feature',id:'extract-'+Date.now(),geometry,properties:{kind:kind==='road'?'manual-road':'manual-sector',source:'manual',name:kind==='road'?'شارع محدد يدوياً':'قطاع محدد يدوياً'}};
+  // Roads are saved as closed areas, not centre-line strings. The user traces
+  // both kerb edges and the two end caps in one continuous perimeter.
+  const ring=kind==='road'?[...pts,pts[0]]:[...pts,pts[0]];
+  const geometry={type:'Polygon',coordinates:[ring]};
+  const feature={type:'Feature',id:'extract-'+Date.now(),geometry,properties:{kind:kind==='road'?'manual-road-area':'manual-sector',source:'manual',boundary_method:'user-traced-closed-perimeter',name:kind==='road'?'مساحة شارع بحدّين مرسومة يدوياً':'قطاع مغلق محدد يدوياً'}};
   const all=arkanExtractItems();all.push(feature);arkanPersistExtractItems(all);arkanRefreshExtract();
   arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ العنصر يدوياً. إجمالي العناصر اليدوية: '+all.length;
  }
@@ -2739,7 +2742,7 @@ maptilersdk.config.session = false;
   saveTextFile('ARKAN_SURVEY_Extracted_Map.geojson','application/geo+json',JSON.stringify({type:'FeatureCollection',name:'ARKAN SURVEY Extracted Map',features:items},null,2));
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
- el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
+ el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات مضلعات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط؛ لا يحوّل محور الشارع إلى حدود تقديرية.';});
  el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}});
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
