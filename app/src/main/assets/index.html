@@ -1025,12 +1025,7 @@ table td,table th{border-color:#4a4a4a!important}
       </div>
       <div id="arkanOverlayManualHelp" hidden style="padding:10px;border:1px solid #596777;border-radius:9px;margin:9px 0">
        <b>التحكم اليدوي بالصورة</b>
-       <div style="font-size:12px;margin-top:5px">حرّك الصورة بالسحب أو بأزرار الاتجاهات، واستخدم إصبعين للتكبير والتصغير والدوران، أو اسحب مقبض ↻ لتدويرها. الشفافية من الشريط الظاهر فوق الخريطة.</div>
-       <div style="display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,42px);gap:6px;justify-content:center;align-items:center;margin:10px auto 6px;direction:ltr">
-        <span></span><button type="button" id="arkanOverlayMoveUp" aria-label="تحريك الصورة للأعلى" title="أعلى">▲</button><span></span>
-        <button type="button" id="arkanOverlayMoveLeft" aria-label="تحريك الصورة لليسار" title="يسار">◀</button><button type="button" id="arkanOverlayMoveDown" aria-label="تحريك الصورة للأسفل" title="أسفل">▼</button><button type="button" id="arkanOverlayMoveRight" aria-label="تحريك الصورة لليمين" title="يمين">▶</button>
-       </div>
-       <small style="display:block;text-align:center">كل ضغطة تحرّك الصورة خطوة صغيرة على الشاشة.</small>
+       <div style="font-size:12px;margin-top:5px">حرّك الصورة مباشرةً باللمس والسحب بإصبع واحد، واستخدم إصبعين للتكبير والتصغير والدوران. يمكنك أيضاً سحب مقبض ↻ للتدوير. الشفافية من الشريط الظاهر فوق الخريطة.</div>
        <button type="button" id="arkanOverlayManualReposition" style="margin-top:8px">إعادة وضع الصورة بمنتصف الشاشة</button>
       </div>
       <label style="display:block;margin:8px 0">الشفافية: <b id="arkanOverlayOpacityValue">60%</b>
@@ -3217,11 +3212,6 @@ if (maptilersdk && maptilersdk.config) {
  el('arkanOverlayModeCoords')?.addEventListener('click',()=>{overlayShowMode('coords');overlayDrawPickPreview();overlayStatus('حدد النقطة الأولى على الصورة وأدخل E وN، ثم الثانية، والثالثة اختيارية.');});
  el('arkanOverlayBackToModes')?.addEventListener('click',()=>{el('arkanOverlayModeChoice').hidden=false;el('arkanOverlayManualHelp').hidden=true;el('arkanOverlayCoordModePanel').hidden=true;});
  el('arkanOverlayManualReposition')?.addEventListener('click',()=>overlayPlaceAtCenter());
- function overlayNudge(dx,dy){if(!overlayPlacement||overlayPlacement.mode!=='manual'||!overlayPlacement.center)return;const p=map.project({lng:overlayPlacement.center[0],lat:overlayPlacement.center[1]}),q=map.unproject([p.x+dx,p.y+dy]);overlayPlacement.center=[q.lng,q.lat];overlayRenderImageOnly();overlaySave();}
- el('arkanOverlayMoveRight')?.addEventListener('click',()=>overlayNudge(14,0));
- el('arkanOverlayMoveLeft')?.addEventListener('click',()=>overlayNudge(-14,0));
- el('arkanOverlayMoveUp')?.addEventListener('click',()=>overlayNudge(0,-14));
- el('arkanOverlayMoveDown')?.addEventListener('click',()=>overlayNudge(0,14));
 
  el('arkanOverlayChoose')?.addEventListener('click',()=>el('arkanOverlayFile')?.click());
  el('arkanOverlayPoint1')?.addEventListener('click',()=>overlayChooseImagePoint(1));
