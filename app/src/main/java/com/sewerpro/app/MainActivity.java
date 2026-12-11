@@ -80,16 +80,12 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
                 if (local != null) return local;
-                android.webkit.WebResourceResponse maptiler = interceptMapTilerResource(uri.toString());
-                if (maptiler != null) return maptiler;
                 return interceptArcGisTile(uri.toString());
             }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
                 Uri uri = Uri.parse(url);
                 android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
                 if (local != null) return local;
-                android.webkit.WebResourceResponse maptiler = interceptMapTilerResource(url);
-                if (maptiler != null) return maptiler;
                 return interceptArcGisTile(url);
             }
             @Override public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); Log.i("ARKAN_WEB", "Page loaded: " + url); }
