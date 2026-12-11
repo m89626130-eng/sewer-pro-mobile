@@ -80,12 +80,16 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
                 if (local != null) return local;
+                android.webkit.WebResourceResponse maptiler = interceptMapTilerResource(uri.toString());
+                if (maptiler != null) return maptiler;
                 return interceptArcGisTile(uri.toString());
             }
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, String url) {
                 Uri uri = Uri.parse(url);
                 android.webkit.WebResourceResponse local = assetLoader.shouldInterceptRequest(uri);
                 if (local != null) return local;
+                android.webkit.WebResourceResponse maptiler = interceptMapTilerResource(url);
+                if (maptiler != null) return maptiler;
                 return interceptArcGisTile(url);
             }
             @Override public void onPageFinished(WebView view, String url) { super.onPageFinished(view, url); Log.i("ARKAN_WEB", "Page loaded: " + url); }
@@ -292,6 +296,83 @@ public class MainActivity extends Activity {
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502,
                     "Tile proxy error: " + reason, headers, new java.io.ByteArrayInputStream(message));
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+
+    /*
+     * MapTiler styles, sprites, glyphs and raster tiles are fetched by MapLibre
+     * inside WebView. Fetch these resources natively as well so WebView CORS /
+     * opaque fetch failures do not prevent the map style from loading.
+     */
+    private android.webkit.WebResourceResponse interceptMapTilerResource(String address) {
+        if (address == null) return null;
+        final Uri uri;
+        try { uri = Uri.parse(address); } catch (Exception ignored) { return null; }
+        if (!"api.maptiler.com".equalsIgnoreCase(uri.getHost())
+                || !"https".equalsIgnoreCase(uri.getScheme())) return null;
+
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "ARKAN-SEWER-PRO-Android/1.0");
+            connection.setRequestProperty("Accept", "*/*");
+            connection.setRequestProperty("Accept-Encoding", "identity");
+            int code = connection.getResponseCode();
+            InputStream stream = (code >= 200 && code < 300)
+                    ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) stream = new java.io.ByteArrayInputStream(new byte[0]);
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try (InputStream in = stream) {
+                byte[] buffer = new byte[16384];
+                int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            }
+            byte[] body = out.toByteArray();
+            String contentType = connection.getContentType();
+            String mime = "application/octet-stream";
+            String encoding = null;
+            if (contentType != null) {
+                String[] parts = contentType.split(";");
+                if (parts.length > 0 && !parts[0].trim().isEmpty()) mime = parts[0].trim();
+                for (int i = 1; i < parts.length; i++) {
+                    String part = parts[i].trim();
+                    if (part.toLowerCase(java.util.Locale.ROOT).startsWith("charset=")) {
+                        encoding = part.substring(8).replace("\"", "").trim();
+                    }
+                }
+            }
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
+            headers.put("Cache-Control", "public, max-age=3600");
+            headers.put("Content-Type", mime);
+            if (code >= 200 && code < 300) {
+                Log.i("ARKAN_MAPTILER", "Resource OK " + code + " " + mime + " bytes=" + body.length + " " + uri.getPath());
+                return new android.webkit.WebResourceResponse(mime, encoding, code, "OK",
+                        headers, new java.io.ByteArrayInputStream(body));
+            }
+            String preview = new String(body, java.nio.charset.StandardCharsets.UTF_8);
+            if (preview.length() > 240) preview = preview.substring(0, 240);
+            Log.e("ARKAN_MAPTILER", "HTTP " + code + " " + uri.getPath() + " response=" + preview);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8",
+                    code >= 400 && code <= 599 ? code : 502, "MapTiler HTTP " + code,
+                    headers, new java.io.ByteArrayInputStream(body));
+        } catch (Exception ex) {
+            String reason = ex.getClass().getSimpleName() + ": "
+                    + (ex.getMessage() == null ? "network error" : ex.getMessage());
+            Log.e("ARKAN_MAPTILER", "Native MapTiler request failed: " + address, ex);
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            byte[] body = ("MapTiler proxy error: " + reason).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            return new android.webkit.WebResourceResponse("text/plain", "UTF-8", 502,
+                    "MapTiler proxy error", headers, new java.io.ByteArrayInputStream(body));
         } finally {
             if (connection != null) connection.disconnect();
         }
