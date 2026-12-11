@@ -2610,6 +2610,7 @@ if (maptilersdk && maptilersdk.config) {
   ['arkanOsmSectorsFill','arkanOsmSectorsLine'].forEach(id=>setVis(id,visible('sectors',true)));
   (savedMarkers||[]).forEach(m=>{try{m.getElement().style.display=visible('points',true)?'':'none';}catch(_){}});
   const cp=el('arkanFixedCenterPin'),cc=el('arkanCenterCoordinates');if(cp)cp.style.display=visible('center',true)?'':'none';if(cc)cc.style.display=visible('coords',true)?'':'none';
+  if(typeof arkanApplyExtractOverlayVisibility==='function')arkanApplyExtractOverlayVisibility();
  }
 
  // Live OpenStreetMap overlays: roads, building footprints and land-use sectors.
@@ -2778,7 +2779,7 @@ if (maptilersdk && maptilersdk.config) {
   if(!map.getLayer('arkanManualExtractFill'))map.addLayer({id:'arkanManualExtractFill',type:'fill',source:'arkanManualExtract',filter:['==','$type','Polygon'],paint:{'fill-color':'#f59e0b','fill-opacity':0.22}});
   if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
  }
- function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());}
+ function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());arkanApplyExtractOverlayVisibility();}
  const ARKAN_EXTRACT_VISIBLE_KEY='arkan_extract_overlay_visible_v1';
  function arkanExtractOverlayVisible(){try{return localStorage.getItem(ARKAN_EXTRACT_VISIBLE_KEY)!=='0';}catch(_){return true;}}
  function arkanSetExtractOverlayVisible(visible){
