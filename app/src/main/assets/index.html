@@ -928,11 +928,11 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
     <strong style="display:block;margin-bottom:10px">استخراج الخريطة — Export Map</strong>
-    <div style="font-size:12px;line-height:1.8;color:#d8e5f3;background:#172b40;padding:9px;border-radius:8px;margin-bottom:10px">اختر المنطقة على صورة الأقمار الصناعية ثم اضغط «استخراج تلقائي». الاستخراج الحالي يجلب العناصر المرسومة فعلياً في OpenStreetMap؛ لا يحلل بكسلات الصورة ولا يخترع حافتي طريق من محور الشارع. التعرف الحقيقي على حافتي الطريق من الصورة يحتاج نموذج تحليل صور مدمجاً، وهو غير موجود في هذه النسخة. حدود القطع القانونية تحتاج بيانات كادسترية رسمية.</div>
+    <div style="font-size:12px;line-height:1.8;color:#d8e5f3;background:#172b40;padding:9px;border-radius:8px;margin-bottom:10px">استخراج مجاني من بيانات OpenStreetMap: يحفظ حافتي الشارع كخطين مفتوحين عند توفر بيانات الطريق، والمباني والقطع كحدود مغلقة. إذا كانت بيانات الشارع مجرد محور، تُحسب الحافتان بإزاحة تقديرية حسب عرض الطريق أو عدد المسارات/تصنيف الشارع؛ لذلك لا تُعدّ مسحاً مساحياً دقيقاً لحافة الرصيف. القطع القانونية لا تتوفر إلا إذا كانت مرسومة في مصدر موثوق.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
      <label style="flex:1;min-width:150px">طريقة التحديد
       <select id="arkanExtractMode" style="width:100%;padding:9px;background:#171a20;color:#fff;border:1px solid #777;border-radius:7px">
-       <option value="auto">تلقائي — بيانات الخرائط المتاحة</option>
+       <option value="auto">تلقائي مجاني — حافتا الشارع والمباني والقطع</option>
        <option value="manual">تصحيح يدوي — القطاعات فقط</option>
       </select>
      </label>
@@ -2655,15 +2655,41 @@ maptilersdk.config.session = false;
    }
    if(!json)throw new Error(lastError+' — جرّب إعادة المحاولة بعد قليل.');
    const roads=[],buildings=[],sectors=[];
+   const roadWidthMeters=(tags)=>{
+    const raw=String(tags.width||'').replace(',','.').match(/[0-9]+(?:\\.[0-9]+)?/);
+    if(raw){const v=Number(raw[0]);if(v>=2.2&&v<=60)return {width:v,method:'OSM width tag'};}
+    const lanes=Number(tags.lanes||tags['lanes:forward']||0);
+    if(lanes>=1&&lanes<=12)return {width:Math.max(2.8,lanes*3.1),method:'estimated from OSM lanes'};
+    const widths={motorway:12,trunk:10,primary:8,secondary:7,tertiary:6.2,unclassified:5.5,residential:5.5,living_street:4.5,service:4,track:3};
+    return {width:widths[tags.highway]||5.5,method:'estimated from highway class'};
+   };
+   const offsetLine=(coords,offset)=>{
+    const lat0=coords.reduce((a,p)=>a+p[1],0)/coords.length*Math.PI/180,mx=111320*Math.cos(lat0),my=110540;
+    const xy=coords.map(p=>[p[0]*mx,p[1]*my]);
+    return xy.map((p,i)=>{
+     const a=xy[Math.max(0,i-1)],b=xy[Math.min(xy.length-1,i+1)];
+     let dx=b[0]-a[0],dy=b[1]-a[1],ln=Math.hypot(dx,dy)||1,nx=-dy/ln,ny=dx/ln,off=offset;
+     if(i>0&&i<xy.length-1){
+      const p0=xy[i-1],p1=xy[i],p2=xy[i+1],d1=Math.hypot(p1[0]-p0[0],p1[1]-p0[1])||1,d2=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1;
+      const n1=[-(p1[1]-p0[1])/d1,(p1[0]-p0[0])/d1],n2=[-(p2[1]-p1[1])/d2,(p2[0]-p1[0])/d2];
+      const ax=n1[0]+n2[0],ay=n1[1]+n2[1],al=Math.hypot(ax,ay)||1;nx=ax/al;ny=ay/al;
+      const dot=Math.max(.4,nx*n1[0]+ny*n1[1]);off=offset/dot;
+     }
+     return [p[0]+nx*off/mx,p[1]+ny*off/my];
+    });
+   };
    (json.elements||[]).forEach(w=>{
     if(w.type!=='way'||!Array.isArray(w.geometry)||w.geometry.length<2)return;
     const coords=w.geometry.map(p=>[p.lon,p.lat]),tags=w.tags||{},closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
-    const feature={type:'Feature',properties:tags,geometry:closed?{type:'Polygon',coordinates:[coords]}:{type:'LineString',coordinates:coords}};
-    if((tags['area:highway']||tags.area==='yes')&&closed){
-     roads.push({type:'Feature',properties:{...tags,road_boundary_source:'mapped_polygon'},geometry:{type:'Polygon',coordinates:[coords]}});
+    if(tags.highway&&!closed){
+     const wi=roadWidthMeters(tags),half=wi.width/2;
+     ['left','right'].forEach((side,i)=>{
+      roads.push({type:'Feature',id:'osm-road-'+w.id+'-'+side,properties:{...tags,kind:'road-edge',road_id:w.id,edge_side:side,edge_geometry:'open-line',edge_width_m:wi.width,width_method:wi.method,accuracy_note:'estimated from OSM centreline; not surveyed kerb'},geometry:{type:'LineString',coordinates:offsetLine(coords,i===0?half:-half)}});
+     });
     }
-    if(tags.building&&closed)buildings.push(feature);
-    if((tags.place==='plot'||tags.boundary==='parcel'||tags['parcel']||tags['cadastre'])&&closed){sectors.push({type:'Feature',properties:{...tags,parcel_boundary_source:'mapped_parcel_polygon'},geometry:{type:'Polygon',coordinates:[coords]}});}
+    if(tags['area:highway']&&closed)roads.push({type:'Feature',id:'osm-road-area-'+w.id,properties:{...tags,kind:'road-area',boundary_geometry:'mapped-area'},geometry:{type:'Polygon',coordinates:[coords]}});
+    if(tags.building&&closed)buildings.push({type:'Feature',id:'osm-building-'+w.id,properties:{...tags,kind:'building-footprint',boundary_geometry:'closed-polygon'},geometry:{type:'Polygon',coordinates:[coords]}});
+    if((tags.place==='plot'||tags.boundary==='parcel'||tags.parcel||tags.cadastre)&&closed)sectors.push({type:'Feature',id:'osm-parcel-'+w.id,properties:{...tags,kind:'parcel-boundary',boundary_geometry:'closed-polygon'},geometry:{type:'Polygon',coordinates:[coords]}});
    });
    arkanOsmData.roads={type:'FeatureCollection',features:roads};
    arkanOsmData.buildings={type:'FeatureCollection',features:buildings};
@@ -2746,7 +2772,7 @@ maptilersdk.config.session = false;
   const existing=arkanExtractItems(),seen=new Set(existing.map(f=>JSON.stringify([f.geometry?.type,f.geometry?.coordinates,f.properties?.kind])));
   const fresh=inside.filter(f=>{const k=JSON.stringify([f.geometry?.type,f.geometry?.coordinates,f.properties?.kind]);if(seen.has(k))return false;seen.add(k);return true;});
   arkanPersistExtractItems([...existing,...fresh]);arkanRefreshExtract();
-  if(st)st.textContent='تم حفظ '+fresh.length+' عنصر جديد من بيانات OSM: مضلعات طرق مرسومة '+arkanOsmData.roads.features.length+'، مبانٍ '+arkanOsmData.buildings.features.length+'، قطع موثقة '+arkanOsmData.sectors.features.length+'. تنبيه: هذا ليس تحليلاً آلياً لبكسلات صورة الأقمار الصناعية؛ حافتا الطريق لا تُستخرجان من محور الطريق.';
+  const edgeCount=arkanOsmData.roads.features.filter(f=>f.geometry?.type==='LineString').length;const areaCount=arkanOsmData.roads.features.filter(f=>f.geometry?.type==='Polygon').length;if(st)st.textContent='اكتمل الاستخراج المجاني: '+edgeCount+' خط حافة شارع مفتوح (يمين/يسار)، '+areaCount+' مسطح طريق مرسوم، '+arkanOsmData.buildings.features.length+' مبنى مغلق، '+arkanOsmData.sectors.features.length+' قطعة مغلقة موثقة. حواف المحاور تقديرية وتتبع دقة بيانات OSM وليست كشفاً بصرياً من القمر الصناعي.';
  }
  function arkanExportExtract(){
   const items=arkanExtractItems();
@@ -2754,7 +2780,7 @@ maptilersdk.config.session = false;
   saveTextFile('ARKAN_SURVEY_Extracted_Map.geojson','application/geo+json',JSON.stringify({type:'FeatureCollection',name:'ARKAN SURVEY Extracted Map',features:items},null,2));
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
- el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'التصحيح اليدوي متاح لحدود القطاعات المغلقة فقط؛ لا حاجة لرسم حافتي الطريق.':'الاستخراج التلقائي يعتمد على عناصر OSM المرسومة فعلياً، وليس على تحليل صورة القمر الصناعي.';});
+ el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'التصحيح اليدوي متاح لحدود القطاعات المغلقة فقط؛ لا حاجة لرسم حافتي الطريق.':'الاستخراج التلقائي يعتمد على بيانات OSM المجانية؛ حواف المحاور تقديرية وليست تحليلاً لبكسلات القمر الصناعي.';});
  el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}});
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
