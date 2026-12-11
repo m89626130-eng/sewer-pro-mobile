@@ -29,6 +29,11 @@ import android.speech.RecognizerIntent;
 import org.json.JSONObject;
 import java.util.ArrayList;
 import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_OPEN_JSON = 701;
@@ -132,6 +137,60 @@ public class MainActivity extends Activity {
                     requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQUEST_NATIVE_SPEECH_PERMISSION);
                 } else launchNativeSpeechRecognition();
             });
+        }
+
+        @JavascriptInterface public void fetchMapData(String query, String callbackId) {
+            new Thread(() -> {
+                String result = null;
+                String lastError = "تعذر الاتصال بخوادم OpenStreetMap";
+                String[] endpoints = {
+                    "https://overpass-api.de/api/interpreter",
+                    "https://overpass.kumi.systems/api/interpreter"
+                };
+                for (String endpoint : endpoints) {
+                    HttpURLConnection connection = null;
+                    try {
+                        connection = (HttpURLConnection) new URL(endpoint).openConnection();
+                        connection.setRequestMethod("POST");
+                        connection.setConnectTimeout(7000);
+                        connection.setReadTimeout(9000);
+                        connection.setDoOutput(true);
+                        connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                        connection.setRequestProperty("Accept", "application/json");
+                        byte[] payload = ("data=" + java.net.URLEncoder.encode(query, "UTF-8")).getBytes("UTF-8");
+                        connection.getOutputStream().write(payload);
+                        int code = connection.getResponseCode();
+                        InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                        if (code < 200 || code >= 300) {
+                            lastError = "خادم الخرائط ردّ برمز " + code;
+                            if (stream != null) stream.close();
+                            continue;
+                        }
+                        StringBuilder body = new StringBuilder();
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) body.append(line);
+                        }
+                        result = body.toString();
+                        if (result.length() < 2 || result.charAt(0) != '{') {
+                            result = null;
+                            lastError = "خادم الخرائط لم يُرجع بيانات JSON.";
+                            continue;
+                        }
+                        break;
+                    } catch (Exception ex) {
+                        lastError = ex.getMessage() == null ? "فشل الاتصال بخادم الخرائط" : ex.getMessage();
+                    } finally {
+                        if (connection != null) connection.disconnect();
+                    }
+                }
+                final String response = result != null ? result : "{\"error\":" + JSONObject.quote(lastError + " — حاول مجدداً بعد قليل.") + "}";
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("window.arkanMapDataCallbacks && window.arkanMapDataCallbacks[" + JSONObject.quote(callbackId) + "] && window.arkanMapDataCallbacks[" + JSONObject.quote(callbackId) + "](" + JSONObject.quote(response) + ")", null);
+                    }
+                });
+            }, "ARKAN-OSM-download").start();
         }
 
         @JavascriptInterface public void saveFile(String fileName, String mimeType, String base64) {
