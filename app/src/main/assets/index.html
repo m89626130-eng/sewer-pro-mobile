@@ -2293,29 +2293,23 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 
 <script>
 const maptilersdk = window.maptilersdk;
-// Use public Esri basemaps directly. This removes the failing api.maptiler.com
-// style.json dependency from the live map. No MapTiler key/session is needed.
+// Use the same MapTiler account key already configured by the native offline-map
+// screen. This avoids the Esri host that failed DNS resolution on the device.
+const ARKAN_MAPTILER_KEY = '3DxWNIjohUXgNMwYM28B';
 if (maptilersdk && maptilersdk.config) {
+  maptilersdk.config.apiKey = ARKAN_MAPTILER_KEY;
   maptilersdk.config.telemetry = false;
   maptilersdk.config.session = false;
 }
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
- const esri='https://services.arcgisonline.com/ArcGIS/rest/services/';
- const attribution='Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
- const rasterStyle=(id,url,extraSources={},extraLayers=[])=>({
-  version:8,
-  sources:{base:{type:'raster',tiles:[url],tileSize:256,attribution,maxzoom:19},...extraSources},
-  layers:[{id:'base-raster',type:'raster',source:'base'},...extraLayers]
- });
+ const maptilerStyle=(id)=>'https://api.maptiler.com/maps/'+id+'/style.json?key='+encodeURIComponent(ARKAN_MAPTILER_KEY);
  const styles={
-  STREETS:rasterStyle('streets',esri+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'),
-  SATELLITE:rasterStyle('satellite',esri+'World_Imagery/MapServer/tile/{z}/{y}/{x}'),
-  HYBRID:rasterStyle('hybrid',esri+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{
-   labels:{type:'raster',tiles:[esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Esri'}
-  },[{id:'labels-overlay',type:'raster',source:'labels',paint:{'raster-opacity':1}}]),
-  TOPO:rasterStyle('topo',esri+'World_Topo_Map/MapServer/tile/{z}/{y}/{x}')
+  STREETS:maptilerStyle('streets-v2'),
+  SATELLITE:maptilerStyle('satellite'),
+  HYBRID:maptilerStyle('hybrid'),
+  TOPO:maptilerStyle('topo-v2')
  };
  function status(message,warning=false){
   const a=el('mapStatus'),b=el('mapPointStatus');
