@@ -2284,8 +2284,10 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 const maptilersdk = window.maptilersdk;
 // Use public Esri basemaps directly. This removes the failing api.maptiler.com
 // style.json dependency from the live map. No MapTiler key/session is needed.
-maptilersdk.config.telemetry = false;
-maptilersdk.config.session = false;
+if (maptilersdk && maptilersdk.config) {
+  maptilersdk.config.telemetry = false;
+  maptilersdk.config.session = false;
+}
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
