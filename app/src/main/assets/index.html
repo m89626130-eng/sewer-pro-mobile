@@ -2641,9 +2641,20 @@ maptilersdk.config.session = false;
   arkanOsmLoadPromise=(async()=>{
   const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[area:highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
   try{
-   let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(!response||!response.ok)throw new Error('Overpass unavailable');
-   if(!response.ok)throw new Error('OSM '+response.status);
-   const json=await response.json(),roads=[],buildings=[],sectors=[];
+   let json=null,lastError='تعذر الاتصال بخوادم بيانات الخرائط';
+   const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.nchc.org.tw/api/interpreter'];
+   for(const endpoint of endpoints){
+    try{
+     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(query)});
+     const body=await response.text();
+     if(!response.ok){lastError='الخادم ردّ برمز '+response.status;continue;}
+     try{json=JSON.parse(body);}catch(_){lastError='خادم الخرائط أعاد صفحة HTML بدلاً من بيانات JSON؛ قد يكون مزدحماً أو يرفض الطلب.';continue;}
+     if(!json||!Array.isArray(json.elements)){json=null;lastError='صيغة بيانات الخرائط غير صحيحة.';continue;}
+     break;
+    }catch(err){lastError=err&&err.message?err.message:'فشل الاتصال';}
+   }
+   if(!json)throw new Error(lastError+' — جرّب إعادة المحاولة بعد قليل.');
+   const roads=[],buildings=[],sectors=[];
    (json.elements||[]).forEach(w=>{
     if(w.type!=='way'||!Array.isArray(w.geometry)||w.geometry.length<2)return;
     const coords=w.geometry.map(p=>[p.lon,p.lat]),tags=w.tags||{},closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
@@ -2660,7 +2671,7 @@ maptilersdk.config.session = false;
    const set=(id,data)=>{const src=map.getSource(id);if(src)src.setData(data);};
    set('arkanOsmRoads',arkanOsmData.roads);set('arkanOsmBuildings',arkanOsmData.buildings);set('arkanOsmSectors',arkanOsmData.sectors);arkanOsmLastKey=key;
    const st=el('mapExportStatus');if(st)st.textContent='بيانات المنطقة الحالية: '+roads.length+' مضلع حدود شارع موثّق، '+buildings.length+' مبنى، '+sectors.length+' مضلع قطاع. لا يتم تحويل محور الطريق إلى حدود تقديرية؛ إذا لم تتوفر مضلعات الشوارع ارسم الحدود يدوياً.';
-  }catch(err){const st=el('mapExportStatus');if(st)st.textContent='فشل طلب بيانات OSM: '+(err&&err.message?err.message:'تحقق من الإنترنت أو جرّب لاحقاً.');return false;}
+  }catch(err){const st=el('mapExportStatus');if(st)st.textContent='تعذر تحميل بيانات الخرائط: '+(err&&err.message?err.message:'تحقق من الإنترنت ثم أعد المحاولة.');return false;}
   finally{arkanOsmBusy=false;arkanOsmLoadPromise=null;}
   return true;
   })();
