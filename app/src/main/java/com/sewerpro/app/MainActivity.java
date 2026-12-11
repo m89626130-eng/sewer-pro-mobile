@@ -143,10 +143,12 @@ public class MainActivity extends Activity {
             new Thread(() -> {
                 String result = null;
                 String lastError = "تعذر الاتصال بخوادم OpenStreetMap";
-                // Do not call overpass-api.de: this app's previous requests were permanently banned there.
-                // Use the current free public Private.coffee instance first.
+                // Free public global instances. Prefer the Asia mirror for lower latency from Iraq.
+                // Never retry a 429 on the same host; move to another independent instance.
                 String[] endpoints = {
-                    "https://overpass.private.coffee/api/interpreter"
+                    "https://ovp.dresel.systems/api-as/interpreter",
+                    "https://overpass.private.coffee/api/interpreter",
+                    "https://maps.vk.com/osm/tools/overpass/api/"
                 };
                 for (String endpoint : endpoints) {
                     HttpURLConnection connection = null;
@@ -158,6 +160,7 @@ public class MainActivity extends Activity {
                         connection.setDoOutput(true);
                         connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
                         connection.setRequestProperty("Accept", "application/json");
+                        connection.setRequestProperty("User-Agent", "ARKAN-SURVEY-Android/1.0 (OpenStreetMap data client)");
                         byte[] payload = ("data=" + java.net.URLEncoder.encode(query, "UTF-8")).getBytes("UTF-8");
                         connection.getOutputStream().write(payload);
                         int code = connection.getResponseCode();
