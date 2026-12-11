@@ -2489,10 +2489,12 @@ if (maptilersdk && maptilersdk.config) {
     }
     unique.push(item);
    }
-   // Capture metadata is optional; release dates are always retained as a truthful fallback.
-   return await Promise.all(unique.map(async item=>Object.assign(item,{meta:await waybackMetadata(item,point,tile.z)})));
+   // Keep only imagery with verified acquisition dates; archive publication dates are not capture dates.
+   const withMetadata=await Promise.all(unique.map(async item=>Object.assign(item,{meta:await waybackMetadata(item,point,tile.z)})));
+   return withMetadata.filter(item=>item.meta?.captureDateLabel)
+    .sort((a,b)=>a.meta.captureDateLabel.localeCompare(b.meta.captureDateLabel)||a.releaseDateLabel.localeCompare(b.releaseDateLabel));
   }
-  function waybackDisplayDate(item){return item?.meta?.captureDateLabel||item?.releaseDateLabel||'تاريخ غير متوفر';}
+  function waybackDisplayDate(item){return item?.meta?.captureDateLabel||'تاريخ التصوير غير متوفر';}
   async function loadWaybackCatalog(){
    const left=el('arkanTimeLeftDate'),right=el('arkanTimeRightDate'),msg=el('arkanTimeStatus');
    try{
@@ -2502,16 +2504,20 @@ if (maptilersdk && maptilersdk.config) {
     const raw=await response.json(),center=map?map.getCenter():{lng:46.2,lat:31.0},zoom=map?map.getZoom():15;
     const local=await waybackLocalHistory(raw,center,zoom);
     if(!local.length)throw new Error('لا توجد صور محلية متغيرة في هذا الموقع أو تعذر تحديدها.');
-    waybackItems=local.slice().reverse();
-    const options=waybackItems.slice().reverse().map(item=>'<option value="'+item.releaseNum+'">'+waybackDisplayDate(item)+' · إصدار '+item.releaseDateLabel+'</option>').join('');
-    left.innerHTML=options;right.innerHTML=options;
-    const newest=waybackItems[waybackItems.length-1],previous=waybackItems.length>1?waybackItems[waybackItems.length-2]:newest;
-    left.value=String(previous.releaseNum);right.value=String(newest.releaseNum);
+    // Sorted by verified capture date, oldest to newest.
+    waybackItems=local.slice();
+    if(!waybackItems.length)throw new Error('لا توجد صور بتاريخ التقاط موثق لهذا الموقع؛ لن نستخدم تاريخ إصدار الأرشيف بديلاً عن تاريخ التصوير.');
+    const options=waybackItems.map(item=>'<option value="'+item.releaseNum+'">'+waybackDisplayDate(item)+' · إصدار أرشيف '+item.releaseDateLabel+'</option>').join('');
+    left.innerHTML=options;
+    const newest=waybackItems[waybackItems.length-1];
+    right.innerHTML='<option value="'+newest.releaseNum+'">'+waybackDisplayDate(newest)+' · أحدث تصوير متاح</option>';
+    left.value=String(waybackItems.length>1?waybackItems[0].releaseNum:newest.releaseNum);
+    right.value=String(newest.releaseNum);right.disabled=true;
+    el('arkanTimeTarget').value='left';el('arkanTimeTarget').disabled=true;
     try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
     if(map){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(newest));}
     renderTimeTimeline();applyTimeCompareDates();
-    msg.textContent='تم العثور على '+waybackItems.length+' نسخة بصور مختلفة فعلياً في موقع الخريطة. التاريخ المعروض هو تاريخ التصوير عند توفر بيانات Esri، وليس تاريخ نشر الخريطة.';
-   }catch(e){msg.textContent='تعذر فحص التغيّر المحلي للصور: '+(e?.message||'تحقق من الإنترنت وأعد فتح المقارنة.');console.error('Wayback local imagery history',e);}
+    msg.textContent='اختر تاريخ الصورة من اليسار؛ اليمين مثبت على أحدث تصوير فعلي متاح ('+waybackDisplayDate(newest)+'). الإصدارات بلا تاريخ التقاط موثق مستبعدة.';   }catch(e){msg.textContent='تعذر فحص التغيّر المحلي للصور: '+(e?.message||'تحقق من الإنترنت وأعد فتح المقارنة.');console.error('Wayback local imagery history',e);}
   }
   function updateTimeClip(){
   const value=Number(el('arkanTimeSlider').value);
@@ -2528,7 +2534,8 @@ if (maptilersdk && maptilersdk.config) {
  function applyTimeCompareDates(){
   if(!waybackItems.length)return;
   const leftItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeLeftDate').value));
-  const rightItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeRightDate').value));
+  const rightItem=waybackItems[waybackItems.length-1];
+  if(rightItem)el('arkanTimeRightDate').value=String(rightItem.releaseNum);
   if(leftItem&&timeCompareLeftMap)timeCompareLeftMap.setStyle(waybackStyle(leftItem));
   if(rightItem&&timeCompareRightMap)timeCompareRightMap.setStyle(waybackStyle(rightItem));
   const leftDate=waybackDisplayDate(leftItem),rightDate=waybackDisplayDate(rightItem);
@@ -2538,9 +2545,8 @@ if (maptilersdk && maptilersdk.config) {
  }
  function renderTimeTimeline(){
   const box=el('arkanTimeTimeline');if(!box||!waybackItems.length)return;
-  const target=el('arkanTimeTarget')?.value||'left';
-  const selected=Number(el(target==='left'?'arkanTimeLeftDate':'arkanTimeRightDate').value);
-  box.innerHTML=waybackItems.slice().reverse().map(item=>'<button type="button" data-wayback-release="'+item.releaseNum+'" class="'+(item.releaseNum===selected?'active':'')+'">'+waybackDisplayDate(item)+'</button>').join('');
+  const selected=Number(el('arkanTimeLeftDate').value);
+  box.innerHTML=waybackItems.map(item=>'<button type="button" data-wayback-release="'+item.releaseNum+'" class="'+(item.releaseNum===selected?'active':'')+'">'+waybackDisplayDate(item)+'</button>').join('');
  }
  function setTimeDivider(clientX){
   const rect=el('arkanTimeCompare').getBoundingClientRect();
@@ -2563,7 +2569,7 @@ if (maptilersdk && maptilersdk.config) {
    setTimeout(()=>{map.resize();timeCompareLeftMap?.resize();timeCompareRightMap?.resize();syncTimeCompare();updateTimeClip();},120);
   }else{
    // Keep the right-hand (newer selected) comparison date as the main satellite image.
-   const chosen=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeRightDate')?.value));
+   const chosen=waybackItems[waybackItems.length-1];
    if(chosen){try{localStorage.setItem('arkan_primary_wayback_release',String(chosen.releaseNum));}catch(_){}currentMapStyle='WAYBACK';map.setStyle(waybackStyle(chosen));}
    map.off('move',syncTimeCompare);
    setTimeout(()=>{map.resize();},100);
@@ -2576,7 +2582,7 @@ if (maptilersdk && maptilersdk.config) {
  el('arkanTimeTarget')?.addEventListener('change',renderTimeTimeline);
  el('arkanTimeTimeline')?.addEventListener('click',event=>{
   const button=event.target.closest('[data-wayback-release]');if(!button)return;
-  const target=el('arkanTimeTarget').value,select=el(target==='left'?'arkanTimeLeftDate':'arkanTimeRightDate');
+  const select=el('arkanTimeLeftDate');
   select.value=button.dataset.waybackRelease;applyTimeCompareDates();
  });
  const divider=el('arkanTimeDivider');
