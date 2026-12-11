@@ -941,8 +941,10 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanExtractManualTools" hidden style="padding:10px;border:1px solid #666;border-radius:9px;margin:8px 0">
      <div style="font-size:13px;margin-bottom:8px">اختر نوع العنصر ثم اضغط نقاطه على الخريطة. أنهِ الرسم بزر الإنهاء.</div>
      <div style="display:flex;gap:7px;flex-wrap:wrap">
-      <button type="button" class="btn btn-primary" id="arkanDrawRoad">＋ تحديد شارع / خط</button>
-      <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ تحديد قطاع / قطعة</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawRoadLeft">＋ حد الشارع الأيسر</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawRoadRight">＋ حد الشارع الأيمن</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawBuilding">＋ مبنى مغلق</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ قطعة أرض مغلقة</button>
       <button type="button" class="btn btn-green" id="arkanFinishExtract" hidden>✓ إنهاء العنصر</button>
       <button type="button" class="btn" id="arkanCancelExtract">إلغاء الرسم</button>
      </div>
@@ -2780,7 +2782,8 @@ maptilersdk.config.session = false;
  function arkanStartExtract(kind){
   arkanExtractMode=kind;arkanExtractPoints=[];
   const done=el('arkanFinishExtract');if(done)done.hidden=false;
-  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'حدد نقاط مسار الشارع على الخريطة ثم اضغط إنهاء.':'حدد زوايا القطاع/القطعة (3 نقاط أو أكثر) ثم اضغط إنهاء.';
+  const labels={'road-left':'حد الحافة الخارجية اليسرى للشارع','road-right':'حد الحافة الخارجية اليمنى للشارع','building':'حدود المبنى','sector':'حدود قطعة الأرض'};
+  const st=el('arkanExtractManualStatus');if(st)st.textContent='تتبّع على صورة الأقمار الصناعية: '+(labels[kind]||'العنصر')+'. '+(kind==='road-left'||kind==='road-right'?'حدد نقطتين أو أكثر على الحافة نفسها.':'حدد الزوايا (3 نقاط أو أكثر) ثم اضغط إنهاء.');
   if(map)map.getCanvas().style.cursor='crosshair';
  }
  function arkanCancelExtract(){
@@ -2792,15 +2795,15 @@ maptilersdk.config.session = false;
  function arkanFinishExtract(){
   if(!arkanExtractMode)return;
   const kind=arkanExtractMode,pts=arkanExtractPoints.map(p=>[p.lng,p.lat]);
-  if(kind==='road'&&pts.length<2){el('arkanExtractManualStatus').textContent='الشارع يحتاج نقطتين على الأقل.';return;}
-  if(kind==='sector'&&pts.length<3){el('arkanExtractManualStatus').textContent='القطاع يحتاج ثلاث نقاط على الأقل.';return;}
+  const isRoadEdge=kind==='road-left'||kind==='road-right';
+  if(isRoadEdge&&pts.length<2){el('arkanExtractManualStatus').textContent='حد الشارع يحتاج نقطتين على الأقل.';return;}
+  if(!isRoadEdge&&pts.length<3){el('arkanExtractManualStatus').textContent='المضلع يحتاج ثلاث نقاط على الأقل.';return;}
   const all=arkanExtractItems(),stamp=Date.now();
-  if(kind==='road'){
-   const edges=arkanRoadEdgeFeatures(pts,{highway:'residential',width:'6'}, {kind:'manual-road-edge',source:'manual',name:'حدود شارع مرسومة يدوياً'});
-   edges.forEach((f,i)=>{f.id='extract-'+stamp+'-'+i;all.push(f);});
+  if(isRoadEdge){
+   all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'LineString',coordinates:pts},properties:{kind:'manual-road-outer-edge',roadSide:kind==='road-left'?'left':'right',source:'satellite-manual-trace',name:kind==='road-left'?'الحافة الخارجية اليسرى':'الحافة الخارجية اليمنى',geometryRole:'open-road-edge',accuracy:'traced-on-visible-imagery'}});
   }else{
-   const ring=[...pts,pts[0]];
-   all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'Polygon',coordinates:[ring]},properties:{kind:'manual-sector',source:'manual',name:'قطعة/قطاع مغلق يدوياً',geometryRole:'closed-parcel-polygon'}});
+   const ring=[...pts,pts[0]],isBuilding=kind==='building';
+   all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'Polygon',coordinates:[ring]},properties:{kind:isBuilding?'manual-building':'manual-parcel',source:'satellite-manual-trace',name:isBuilding?'مبنى مرسوم على الصورة الجوية':'قطعة أرض مرسومة على الصورة الجوية',geometryRole:isBuilding?'closed-building-polygon':'closed-parcel-polygon'}});
   }
   arkanPersistExtractItems(all);arkanRefreshExtract();
   arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ العنصر يدوياً. إجمالي العناصر اليدوية: '+all.length;
@@ -2832,7 +2835,9 @@ maptilersdk.config.session = false;
  }
  el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
  el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}});
- el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
+ el('arkanDrawRoadLeft')?.addEventListener('click',()=>arkanStartExtract('road-left'));
+ el('arkanDrawRoadRight')?.addEventListener('click',()=>arkanStartExtract('road-right'));
+ el('arkanDrawBuilding')?.addEventListener('click',()=>arkanStartExtract('building'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
  el('arkanFinishExtract')?.addEventListener('click',arkanFinishExtract);
  el('arkanCancelExtract')?.addEventListener('click',arkanCancelExtract);
@@ -2844,6 +2849,13 @@ maptilersdk.config.session = false;
  el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';if(map.getZoom()>=13)arkanLoadOsmOverlays();}}});
  function mapExportFeatures(){
   const features=[];
+  // Include the actual extracted geometry, including satellite-traced edges/polygons.
+  arkanExtractItems().forEach(f=>{if(f&&f.geometry)features.push({...f,properties:{...(f.properties||{}),name:f.properties?.name||'Extracted feature'}});});
+  // Include currently loaded OSM geometry as a separate source layer in KML/GeoJSON.
+  ['roads','buildings','sectors'].forEach(key=>{
+   const fc=arkanOsmData&&arkanOsmData[key];
+   (fc?.features||[]).forEach((f,i)=>features.push({...f,properties:{...(f.properties||{}),name:f.properties?.name||((key==='roads'?'OSM road edge ':key==='buildings'?'OSM building ':'OSM land-use ')+(i+1)),source:'OpenStreetMap'}}));
+  });
   (JSON.parse(localStorage.getItem('arkan_map_points')||'[]')||[]).forEach((p,i)=>{
    const lat=Number(p.lat),lon=Number(p.lon);if(Number.isFinite(lat)&&Number.isFinite(lon))features.push({type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:{kind:'saved-point',name:p.name||('Point '+(i+1)),zone:p.zone||38,easting:p.E??null,northing:p.N??null}});
   });
@@ -2864,7 +2876,7 @@ maptilersdk.config.session = false;
  }
  function exportKML(){const fc=mapExportFeatures();const placemarks=fc.features.map((f,i)=>'<Placemark><name>'+xmlEscape(f.properties?.name||('Feature '+(i+1)))+'</name><description>'+xmlEscape(JSON.stringify(f.properties||{}))+'</description>'+geometryKml(f.geometry)+'</Placemark>').join('');
   const kml='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>ARKAN SURVEY Map Data</name>'+placemarks+'</Document></kml>';
-  saveTextFile('ARKAN_SURVEY_Map_Data.kml','application/vnd.google-earth.kml+xml',kml);el('mapExportStatus').textContent='KML: '+fc.features.length+' feature(s) prepared.';
+  saveTextFile('ARKAN_SURVEY_Map_Data.kml','application/vnd.google-earth.kml+xml',kml);el('mapExportStatus').textContent='KML: '+fc.features.length+' عنصر (العناصر المرسومة على الصورة + بيانات OSM المحمّلة + القياسات والنقاط).';
  }
  function quickMapPDF(){
   const c=getFixedCenterPinLngLat(),z=Number(el('mapZone')?.value||38);
