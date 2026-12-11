@@ -526,16 +526,17 @@ table td,table th{border-color:#4a4a4a!important}
 #pipeRunResultTable td.inside-manhole{color:#ff3030!important;font-weight:700!important}
 @media(max-width:600px){#pipeRunCard .table-wrap:has(#pipeRunResultTable){overflow-x:hidden!important}#pipeRunResultTable{font-size:9px!important}#pipeRunResultTable th,#pipeRunResultTable td{padding:5px 2px!important;font-size:9px!important;letter-spacing:-.15px}}
 </style>
-<link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
-<script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<!-- Load the SDK from the APK's merged assets; do not depend on a CDN
+     to initialize the map engine inside Android WebView. -->
+<link href="file:///android_asset/maptiler-sdk.css" rel="stylesheet" />
+<script src="file:///android_asset/maptiler-sdk.umd.min.js"></script>
 <script>
-/* Prefer the MapTiler SDK used by the working V196 map. Use MapLibre only
-   when MapTiler did not load; never overwrite a working MapTiler instance. */
-if ((!window.maptilersdk || typeof window.maptilersdk.Map !== "function") &&
-    window.maplibregl && typeof window.maplibregl.Map === "function") {
-  window.maptilersdk = window.maplibregl;
+/* The local SDK is packaged with the Android application. */
+if (!window.maptilersdk || typeof window.maptilersdk.Map !== "function") {
+  document.addEventListener("DOMContentLoaded", function () {
+    const box = document.getElementById("arkanMap");
+    if (box) box.innerHTML = '<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تشغيل محرك الخرائط المضمّن داخل التطبيق.</div>';
+  }, {once:true});
 }
 </script>
 <style>
