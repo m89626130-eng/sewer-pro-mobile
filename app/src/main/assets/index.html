@@ -2416,46 +2416,80 @@ if (maptilersdk && maptilersdk.config) {
    return {z,x,y};
   }
   function waybackCaptureLabel(value){
-   if(value===null||value===undefined||value===''||Number(value)<=0)return '';
-   const d=new Date(Number(value));return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);
+   if(value===null||value===undefined||value==='')return '';
+   const raw=String(value).trim();
+   if(/^\\d{4}-\\d{2}-\\d{2}/.test(raw))return raw.slice(0,10);
+   if(/^\\d{8}$/.test(raw))return raw.slice(0,4)+'-'+raw.slice(4,6)+'-'+raw.slice(6,8);
+   const n=Number(value);
+   if(!Number.isFinite(n)||n<=0)return '';
+   const d=new Date(n);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);
   }
   async function waybackMetadata(item,point,zoom){
    try{
     if(!item.metadataLayerUrl)return null;
     const layerId=Math.max(0,Math.min(13,23-Math.round(zoom)));
-    const params=new URLSearchParams({f:'json',where:'1=1',outFields:'SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC',geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects'});
-    const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString());
-    if(!res.ok)return null;const data=await res.json(),a=data?.features?.[0]?.attributes;if(!a)return null;
-    return {captureDate:a.SRC_DATE2,captureDateLabel:waybackCaptureLabel(a.SRC_DATE2),provider:a.NICE_DESC||'',source:a.SRC_DESC||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC};
+    const params=new URLSearchParams({f:'json',where:'1=1',outFields:'SRC_DATE2,SRC_DATE,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC',geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects',resultRecordCount:'5'});
+    const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString(),{signal:AbortSignal.timeout(12000)});
+    if(!res.ok)return null;
+    const data=await res.json(),a=data?.features?.[0]?.attributes;if(!a)return null;
+    const captureDateLabel=waybackCaptureLabel(a.SRC_DATE2)||waybackCaptureLabel(a.SRC_DATE);
+    return {captureDate:a.SRC_DATE2||a.SRC_DATE,captureDateLabel,provider:a.NICE_DESC||'',source:a.SRC_DESC||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC};
    }catch(err){console.warn('Wayback capture metadata',item.releaseNum,err);return null;}
   }
   async function waybackLocalHistory(raw,point,zoom){
-   const releases=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||'',metadataLayerUrl:v.metadataLayerUrl||''}))
-    .filter(x=>x.releaseDateLabel&&x.releaseDateLabel>='2014-02-20')
-    .sort((a,b)=>b.releaseDateLabel.localeCompare(a.releaseDateLabel)||b.releaseNum-a.releaseNum);
-   if(!releases.length)return [];
+   const releases=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||'',metadataLayerUrl:v.metadataLayerUrl||'',itemURL:v.itemURL||''}))
+    .filter(x=>Number.isFinite(x.releaseNum)&&x.releaseDateLabel>='2014-02-20')
+    .sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel)||a.releaseNum-b.releaseNum);
+   if(!releases.length)throw new Error('قائمة إصدارات Esri فارغة أو لا تحتوي تواريخ صالحة.');
    const tile=waybackTileXY(point.lng,point.lat,zoom),base='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
-   const byRelease=new Map(releases.map(x=>[x.releaseNum,x])),candidates=[],seen=new Set();let release=releases[0].releaseNum,guard=0;
-   while(release&&guard++<releases.length){
-    const res=await fetch(base+'/tilemap/'+release+'/'+tile.z+'/'+tile.y+'/'+tile.x);
-    if(!res.ok)throw new Error('تعذر فحص تغيّر الصور محلياً: '+res.status);
-    const tm=await res.json();if(!tm?.data?.[0])break;
-    const changed=Number(tm.select?.[0]||release),item=byRelease.get(changed);
-    if(item&&!seen.has(changed)){item.tileSize=Number(tm.size?.[0]||0);candidates.push(item);seen.add(changed);}
-    const idx=releases.findIndex(x=>x.releaseNum===changed);release=idx>=0?releases[idx+1]?.releaseNum:null;
-   }
-   if(!candidates.length)return [];
-   const unique=[];
-   for(const item of candidates){
-    const prev=unique[unique.length-1];
-    if(prev&&item.tileSize&&prev.tileSize&&item.tileSize===prev.tileSize){
+   const sizes=new Map(),failed=[];
+   // Wayback tilemap requires the explicit 1x1 width/height suffix.
+   const batchSize=8;
+   for(let start=0;start<releases.length;start+=batchSize){
+    const batch=releases.slice(start,start+batchSize);
+    await Promise.all(batch.map(async item=>{
      try{
-      const [a,b]=await Promise.all([fetch(base+'/tile/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x),fetch(base+'/tile/'+prev.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x)]);
-      if(a.ok&&b.ok){const [ab,bb]=await Promise.all([a.arrayBuffer(),b.arrayBuffer()]);if(ab.byteLength===bb.byteLength){const aa=new Uint8Array(ab),ba=new Uint8Array(bb);let same=true;for(let i=0;i<aa.length;i++){if(aa[i]!==ba[i]){same=false;break;}}if(same)continue;}}
-     }catch(err){console.warn('Wayback tile duplicate check',err);}
+      const url=base+'/tilemap/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x+'/1/1?f=json';
+      const res=await fetch(url,{signal:AbortSignal.timeout(15000)});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const tm=await res.json();
+      if(tm?.error)throw new Error(tm.error.message||'Tilemap service error');
+      const size=Number(tm?.size?.[0]);
+      if(tm?.valid===true&&Number.isFinite(size)&&size>0)sizes.set(item.releaseNum,size);
+     }catch(err){failed.push(item.releaseNum);console.warn('Wayback tilemap release '+item.releaseNum,err);}
+    }));
+   }
+   const available=releases.filter(x=>sizes.has(x.releaseNum));
+   if(!available.length)throw new Error('لم يرجع خادم Esri أحجام الصور المحلية لأي إصدار ('+failed.length+' طلبات فاشلة من '+releases.length+').');
+   // Keep only releases whose local tile size changed; order remains chronological.
+   const changed=[];let previousSize=null;
+   for(const item of available){
+    const size=sizes.get(item.releaseNum);
+    if(previousSize===null||size!==previousSize){item.tileSize=size;changed.push(item);previousSize=size;}
+   }
+   // Equal-size tiles can occasionally differ; compare adjacent candidate images to avoid missing a real update.
+   const unique=[];
+   for(const item of changed){
+    const prev=unique[unique.length-1];
+    if(prev&&item.tileSize===prev.tileSize){
+     try{
+      const [ra,rb]=await Promise.all([
+       fetch(base+'/tile/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x,{signal:AbortSignal.timeout(15000)}),
+       fetch(base+'/tile/'+prev.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x,{signal:AbortSignal.timeout(15000)})
+      ]);
+      if(ra.ok&&rb.ok){
+       const [aa,bb]=await Promise.all([ra.arrayBuffer(),rb.arrayBuffer()]);
+       if(aa.byteLength===bb.byteLength){
+        const x=new Uint8Array(aa),y=new Uint8Array(bb);let same=true;
+        for(let i=0;i<x.length;i++){if(x[i]!==y[i]){same=false;break;}}
+        if(same)continue;
+       }
+      }
+     }catch(err){console.warn('Wayback exact tile comparison',err);}
     }
     unique.push(item);
    }
+   // Capture metadata is optional; release dates are always retained as a truthful fallback.
    return await Promise.all(unique.map(async item=>Object.assign(item,{meta:await waybackMetadata(item,point,tile.z)})));
   }
   function waybackDisplayDate(item){return item?.meta?.captureDateLabel||item?.releaseDateLabel||'تاريخ غير متوفر';}
