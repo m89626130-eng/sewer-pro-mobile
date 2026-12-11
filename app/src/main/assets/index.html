@@ -939,9 +939,9 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-primary" id="arkanExtractAuto">استخراج تلقائي</button>
     </div>
     <div id="arkanExtractManualTools" hidden style="padding:10px;border:1px solid #666;border-radius:9px;margin:8px 0">
-     <div style="font-size:13px;margin-bottom:8px">اختر نوع العنصر ثم اضغط نقاطه على الخريطة. أنهِ الرسم بزر الإنهاء.</div>
+     <div style="font-size:13px;margin-bottom:8px">للشارع: ارسم الحافة اليمنى ثم اضغط إنهاء الحافة، وبعدها ارسم اليسرى واضغط إنهاء مرة ثانية. كل حافة تبقى خطاً مفتوحاً. للقطاع: ارسم محيطاً مغلقاً.</div>
      <div style="display:flex;gap:7px;flex-wrap:wrap">
-      <button type="button" class="btn btn-primary" id="arkanDrawRoad">＋ تحديد شارع / خط</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawRoad">＋ تحديد حافتي شارع مفتوحتين</button>
       <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ تحديد قطاع / قطعة</button>
       <button type="button" class="btn btn-green" id="arkanFinishExtract" hidden>✓ إنهاء العنصر</button>
       <button type="button" class="btn" id="arkanCancelExtract">إلغاء الرسم</button>
@@ -2681,7 +2681,7 @@ maptilersdk.config.session = false;
 
  // Export Map: automatic map-data extraction and manual digitizing.
  const ARKAN_EXTRACT_KEY='arkan_export_map_features_v1';
- let arkanExtractMode=null,arkanExtractPoints=[];
+ let arkanExtractMode=null,arkanExtractPoints=[],arkanRoadEdges=[];
  function arkanExtractItems(){try{return JSON.parse(localStorage.getItem(ARKAN_EXTRACT_KEY)||'[]');}catch(_){return [];}}
  function arkanPersistExtractItems(items){localStorage.setItem(ARKAN_EXTRACT_KEY,JSON.stringify(items));}
  function arkanExtractFC(){return {type:'FeatureCollection',features:arkanExtractItems()};}
@@ -2689,17 +2689,17 @@ maptilersdk.config.session = false;
   if(!map||!map.isStyleLoaded())return;
   if(!map.getSource('arkanManualExtract'))map.addSource('arkanManualExtract',{type:'geojson',data:arkanExtractFC()});
   if(!map.getLayer('arkanManualExtractFill'))map.addLayer({id:'arkanManualExtractFill',type:'fill',source:'arkanManualExtract',filter:['==','$type','Polygon'],paint:{'fill-color':'#f59e0b','fill-opacity':0.22}});
-  if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
+  if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
  }
  function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());}
  function arkanStartExtract(kind){
-  arkanExtractMode=kind;arkanExtractPoints=[];
+  arkanExtractMode=kind;arkanExtractPoints=[];arkanRoadEdges=[];
   const done=el('arkanFinishExtract');if(done)done.hidden=false;
-  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'تتبّع حافة الشارع الأولى، ثم نهاية الشارع، ثم الحافة الثانية بالعودة إلى البداية لإغلاق مساحة الشارع. أدخل نقاطاً إضافية عند المنحنيات والاستدارات ثم اضغط إنهاء.':'حدد جميع زوايا حدود القطاع (3 نقاط أو أكثر) بالترتيب ثم اضغط إنهاء.';
+  const st=el('arkanExtractManualStatus');if(st)st.textContent=kind==='road'?'الخطوة 1/2: تتبّع حافة الشارع اليمنى بنقاط متتابعة على المنحنيات، ثم اضغط «إنهاء الحافة» لحفظها والانتقال إلى اليسرى.':'حدد جميع زوايا حدود القطاع (3 نقاط أو أكثر) بالترتيب ثم اضغط إنهاء.';
   if(map)map.getCanvas().style.cursor='crosshair';
  }
  function arkanCancelExtract(){
-  arkanExtractMode=null;arkanExtractPoints=[];
+  arkanExtractMode=null;arkanExtractPoints=[];arkanRoadEdges=[];
   const done=el('arkanFinishExtract');if(done)done.hidden=true;
   const st=el('arkanExtractManualStatus');if(st)st.textContent='تم إلغاء الرسم الحالي.';
   if(map)map.getCanvas().style.cursor='';
@@ -2707,15 +2707,27 @@ maptilersdk.config.session = false;
  function arkanFinishExtract(){
   if(!arkanExtractMode)return;
   const kind=arkanExtractMode,pts=arkanExtractPoints.map(p=>[p.lng,p.lat]);
-  if(kind==='road'&&pts.length<4){el('arkanExtractManualStatus').textContent='لتحديد الشارع بحدّيه: تتبّع حافة الشارع الأولى، ثم أكمل حول نهاية الشارع وتتبع الحافة الثانية عائداً إلى نقطة البداية. يلزم 4 نقاط على الأقل.';return;}
-  if(kind==='sector'&&pts.length<3){el('arkanExtractManualStatus').textContent='القطاع يحتاج ثلاث نقاط على الأقل.';return;}
-  // Roads are saved as closed areas, not centre-line strings. The user traces
-  // both kerb edges and the two end caps in one continuous perimeter.
-  const ring=kind==='road'?[...pts,pts[0]]:[...pts,pts[0]];
-  const geometry={type:'Polygon',coordinates:[ring]};
-  const feature={type:'Feature',id:'extract-'+Date.now(),geometry,properties:{kind:kind==='road'?'manual-road-area':'manual-sector',source:'manual',boundary_method:'user-traced-closed-perimeter',name:kind==='road'?'مساحة شارع بحدّين مرسومة يدوياً':'قطاع مغلق محدد يدوياً'}};
+  if(kind==='road'){
+   if(pts.length<2){el('arkanExtractManualStatus').textContent='حدد نقطتين على الأقل للحافة الحالية.';return;}
+   arkanRoadEdges.push(pts);arkanExtractPoints=[];
+   if(arkanRoadEdges.length===1){
+    el('arkanExtractManualStatus').textContent='تم حفظ الحافة اليمنى ('+pts.length+' نقطة). الآن تتبّع الحافة اليسرى بشكل مستقل وبالاتجاه نفسه أو العكسي، ثم اضغط «إنهاء الحافة» مرة ثانية.';
+    return;
+   }
+   const stamp=Date.now(),items=arkanExtractItems();
+   ['right','left'].forEach((side,index)=>items.push({
+    type:'Feature',id:'extract-'+stamp+'-'+side,
+    geometry:{type:'LineString',coordinates:arkanRoadEdges[index]},
+    properties:{kind:'manual-road-edge',side,source:'manual',boundary_method:'independently-traced-open-edge',name:side==='right'?'حافة الشارع اليمنى':'حافة الشارع اليسرى'}
+   }));
+   arkanPersistExtractItems(items);arkanRefreshExtract();arkanCancelExtract();
+   const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ حافتي الشارع كخطين مفتوحين مستقلين. إجمالي العناصر: '+items.length;
+   return;
+  }
+  if(pts.length<3){el('arkanExtractManualStatus').textContent='القطاع يحتاج ثلاث نقاط على الأقل.';return;}
+  const feature={type:'Feature',id:'extract-'+Date.now(),geometry:{type:'Polygon',coordinates:[[...pts,pts[0]]]},properties:{kind:'manual-sector',source:'manual',boundary_method:'user-traced-closed-perimeter',name:'قطاع مغلق محدد يدوياً'}};
   const all=arkanExtractItems();all.push(feature);arkanPersistExtractItems(all);arkanRefreshExtract();
-  arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ العنصر يدوياً. إجمالي العناصر اليدوية: '+all.length;
+  arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ القطاع المغلق. إجمالي العناصر اليدوية: '+all.length;
  }
  function arkanAutoExtract(){
   const st=el('arkanExtractStatus');
@@ -2742,7 +2754,7 @@ maptilersdk.config.session = false;
   saveTextFile('ARKAN_SURVEY_Extracted_Map.geojson','application/geo+json',JSON.stringify({type:'FeatureCollection',name:'ARKAN SURVEY Extracted Map',features:items},null,2));
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
- el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات مضلعات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط؛ لا يحوّل محور الشارع إلى حدود تقديرية.';});
+ el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: الشارع يُحفظ كحافتين مفتوحتين مستقلتين، والقطاع كمضلع مغلق.':'الوضع التلقائي يعتمد على بيانات مضلعات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط؛ لا يحوّل محور الشارع إلى حدود تقديرية.';});
  el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}});
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
@@ -2889,7 +2901,7 @@ maptilersdk.config.session = false;
 
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
- map.on('click',e=>{if(arkanExtractMode){arkanExtractPoints.push(e.lngLat);const st=el('arkanExtractManualStatus');if(st)st.textContent='تم تحديد '+arkanExtractPoints.length+' نقطة. استمر أو اضغط إنهاء.';}else if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
+ map.on('click',e=>{if(arkanExtractMode){arkanExtractPoints.push(e.lngLat);const st=el('arkanExtractManualStatus');if(st)st.textContent='تم تحديد '+arkanExtractPoints.length+' نقطة للحافة/الحد الحالي. استمر ثم اضغط إنهاء.';}else if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
  function selectSavedMeasurement(feature,lngLat){
   const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
   const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
