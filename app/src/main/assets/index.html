@@ -2829,10 +2829,12 @@ if (maptilersdk && maptilersdk.config) {
  function applyTimeCompareDates(){
   if(!waybackItems.length)return;
   const leftItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeLeftDate').value));
+  const latest=waybackNewestPrimary();
   if(leftItem&&timeCompareLeftMap)timeCompareLeftMap.setStyle(waybackStyle(leftItem));
+  if(latest&&timeCompareRightMap)timeCompareRightMap.setStyle(waybackStyle(latest));
   const label=i=>waybackDateKind(i)+' '+waybackDisplayDate(i)+' (نشر '+(i?.releaseDateLabel||'—')+')';
   const leftSource=leftItem?.meta?.provider||leftItem?.meta?.source||'';
-  el('arkanTimeStatus').textContent='التاريخ المختار: '+label(leftItem)+' '+leftSource+' | الجهة الثانية: الصورة الحديثة الثابتة';
+  el('arkanTimeStatus').textContent='التاريخ التاريخي: '+label(leftItem)+' '+leftSource+' | الصورة الحديثة ثابتة: '+label(latest);
   renderTimeTimeline();
  }
  function renderTimeTimeline(){
@@ -2872,8 +2874,9 @@ if (maptilersdk && maptilersdk.config) {
    map.on('move',syncTimeCompare);
    setTimeout(()=>{map.resize();timeCompareLeftMap?.resize();timeCompareRightMap?.resize();syncTimeCompare();updateTimeClip();},120);
   }else{
-   // Keep the current satellite imagery as the fixed 2026-side reference.
-   currentMapStyle='SATELLITE';map.setStyle(styles.SATELLITE);
+   // Keep the newest Esri Wayback snapshot as the fixed current/2026 reference.
+   const latest=waybackNewestPrimary();
+   if(latest){try{localStorage.setItem('arkan_primary_wayback_release',String(latest.releaseNum));}catch(_){}currentMapStyle='WAYBACK';currentWaybackRelease=latest.releaseNum;map.setStyle(waybackStyle(latest));}
    map.off('move',syncTimeCompare);
    setTimeout(()=>{map.resize();},100);
   }
@@ -2908,7 +2911,7 @@ if (maptilersdk && maptilersdk.config) {
   toggleTimeCompare(true);
   applyTimeCompareDates();
  }
- el('arkanYearCompareButton')?.addEventListener('click',()=>{refreshCompareYearOptions();el('arkanYearComparePopup').hidden=!el('arkanYearComparePopup').hidden;});
+ el('arkanYearCompareButton')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;toggleTimeCompare(true);});
  el('arkanCloseYearCompare')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;});
  el('arkanStartYearCompare')?.addEventListener('click',startYearCompare);
  el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
