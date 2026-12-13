@@ -1122,6 +1122,7 @@ table td,table th{border-color:#4a4a4a!important}
    <section class="arkan-time-panel" >
     <div class="arkan-time-heading" hidden></div>
     <div id="arkanTimeControls" hidden>
+     <button type="button" id="arkanTimeToggle" class="btn btn-primary" style="width:100%;margin-bottom:10px">إنهاء المقارنة</button>
      <div class="arkan-time-selects">
       <label>اختر تاريخ الصورة التاريخية <select id="arkanTimeLeftDate"><option>جارٍ تحميل تواريخ Esri...</option></select></label>
       <select id="arkanTimeRightDate" hidden aria-hidden="true" tabindex="-1"><option value="0">الصورة الحديثة الثابتة</option></select>
@@ -2882,7 +2883,7 @@ if (maptilersdk && maptilersdk.config) {
  el('arkanYearCompareButton')?.addEventListener('click',()=>{refreshCompareYearOptions();el('arkanYearComparePopup').hidden=false;});
  el('arkanCloseYearCompare')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;});
  el('arkanStartYearCompare')?.addEventListener('click',startYearCompare);
- el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
+ el('arkanTimeToggle')?.addEventListener('click',()=>{toggleTimeCompare(false);el('arkanYearComparePopup').hidden=true;});
  el('arkanTimeSlider')?.addEventListener('input',updateTimeClip);
  el('arkanTimeLeftDate')?.addEventListener('change',applyTimeCompareDates);
  // The current satellite image on the right stays fixed; only the historical date changes.
