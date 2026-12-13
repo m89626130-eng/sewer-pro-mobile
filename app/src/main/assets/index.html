@@ -428,7 +428,20 @@ table td,table th{border-color:#4a4a4a!important}
  .report-sheet,.report-sheet .card-body{background:#fff!important;color:#111!important}
 }
 
- .arkan-measure-label-popup .maplibregl-popup-content,.arkan-measure-label-popup .maptilersdk-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important}.arkan-measure-label-popup .maplibregl-popup-tip,.arkan-measure-label-popup .maptilersdk-popup-tip{display:none!important}.arkan-point-coordinate-popup .maplibregl-popup-content,.arkan-point-coordinate-popup .maptilersdk-popup-content,.arkan-measure-delete-popup .maplibregl-popup-content,.arkan-measure-delete-popup .maptilersdk-popup-content{padding:0!important;background:#fff!important;color:#c8102e!important;border-radius:9px!important;box-shadow:0 3px 14px #0005!important;max-width:290px!important}.arkan-point-coordinate-popup .maplibregl-popup-tip,.arkan-point-coordinate-popup .maptilersdk-popup-tip{border-top-color:#fff!important;border-bottom-color:#fff!important}</style>
+ .arkan-measure-label-popup .maplibregl-popup-content,.arkan-measure-label-popup .maptilersdk-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important}.arkan-measure-label-popup .maplibregl-popup-tip,.arkan-measure-label-popup .maptilersdk-popup-tip{display:none!important}.arkan-point-coordinate-popup .maplibregl-popup-content,.arkan-point-coordinate-popup .maptilersdk-popup-content,.arkan-measure-delete-popup .maplibregl-popup-content,.arkan-measure-delete-popup .maptilersdk-popup-content{padding:0!important;background:#fff!important;color:#c8102e!important;border-radius:9px!important;box-shadow:0 3px 14px #0005!important;max-width:290px!important}.arkan-point-coordinate-popup .maplibregl-popup-tip,.arkan-point-coordinate-popup .maptilersdk-popup-tip{border-top-color:#fff!important;border-bottom-color:#fff!important}
+/* Dedicated historical comparison shortcut */
+#arkanYearCompareButton{position:absolute;top:12px;right:12px;z-index:35;width:48px;height:48px;padding:0;border:2px solid #fff;border-radius:50%;background:#7b1838;color:#fff;display:grid;place-items:center;box-shadow:0 3px 14px #0009;pointer-events:auto}
+#arkanYearCompareButton svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#arkanYearComparePopup{position:absolute;top:68px;right:12px;z-index:36;width:min(310px,calc(100% - 24px));padding:14px;border:1px solid #8c9aaa;border-radius:13px;background:#172333f5;color:#fff;box-shadow:0 8px 28px #0009;pointer-events:auto}
+#arkanYearComparePopup[hidden]{display:none!important}
+#arkanYearComparePopup label{display:block;font-size:13px;font-weight:800;margin-bottom:8px}
+#arkanYearComparePopup select{width:100%;min-height:43px;padding:8px 12px;border-radius:8px;background:#252e39;color:#fff;border:1px solid #8793a2;font:inherit}
+#arkanYearComparePopup .year-compare-actions{display:flex;gap:8px;margin-top:10px}
+#arkanYearComparePopup button{flex:1;min-height:40px;background:#7b1838;color:#fff;border-radius:8px}
+#arkanYearComparePopup button.secondary{background:#354354}
+#arkanYearCompareHint{display:block;margin-top:8px;color:#d8e0ea;font-size:11px;line-height:1.5}
+.arkan-time-panel{display:none!important}
+</style>
 
 <style id="arkan-compact-all-fields-v1">
 /* Compact form controls consistently across every ARKAN module */
@@ -896,6 +909,8 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" data-map-style="TOPO">تضاريس</button>
    </div>
    <div class="arkan-map-stage">
+    <button type="button" id="arkanYearCompareButton" title="مقارنة الصور حسب السنة" aria-label="مقارنة الصور حسب السنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
+    <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">اختر السنة القديمة للمقارنة</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
    <div id="arkanOverlayFloatingTools" hidden style="position:absolute;inset:0;z-index:28;pointer-events:none">
     <label style="position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:11px;background:#172333ed;color:#fff;font-size:12px;font-weight:800;pointer-events:auto">شفافية <b id="arkanOverlayFloatValue">60%</b><input id="arkanOverlayFloatOpacity" type="range" min="0" max="100" value="60" style="width:105px;accent-color:#e5a52e"></label>
@@ -2549,6 +2564,7 @@ if (maptilersdk && maptilersdk.config) {
    const oldLeft=left.value,oldRight=right.value;
    const options=()=>{let lastYear='';return waybackItems.map(i=>{const y=waybackItemDate(i).slice(0,4);const group=y!==lastYear?'<optgroup label="'+y+'">':'';lastYear=y;return group+'<option value="'+i.releaseNum+'">'+waybackOptionLabel(i)+'</option>';}).join('');};
    left.innerHTML=options();right.innerHTML=options();left.disabled=false;right.disabled=false;
+   refreshCompareYearOptions();
    const newest=waybackNewestPrimary();
    left.value=waybackItems.some(i=>String(i.releaseNum)===oldLeft)?oldLeft:String(waybackItems[0].releaseNum);
    right.value=waybackItems.some(i=>String(i.releaseNum)===oldRight)?oldRight:String(newest.releaseNum);
@@ -2735,6 +2751,32 @@ if (maptilersdk && maptilersdk.config) {
    setTimeout(()=>{map.resize();},100);
   }
  }
+ function refreshCompareYearOptions(){
+  const select=el('arkanCompareYear');if(!select)return;
+  const years=Array.from({length:17},(_,i)=>String(2010+i));
+  const counts=new Map();waybackItems.forEach(item=>{const y=waybackItemDate(item).slice(0,4);if(years.includes(y))counts.set(y,(counts.get(y)||0)+1);});
+  const previous=select.value;
+  select.innerHTML=years.map(y=>'<option value="'+y+'">'+y+(counts.has(y)?' — '+counts.get(y)+' صورة متاحة':' — لا توجد صورة مؤرشفة حالياً')+'</option>').join('');
+  if(years.includes(previous))select.value=previous;
+  else{const newest=waybackNewestPrimary(),ny=newest?Number(waybackItemDate(newest).slice(0,4)):2026;const defaults=years.filter(y=>Number(y)<ny&&counts.has(y));select.value=defaults.length?defaults[defaults.length-1]:(counts.size?[...counts.keys()].sort().pop():'2010');}
+ }
+ function startYearCompare(){
+  const year=el('arkanCompareYear')?.value;if(!year)return;
+  const matches=waybackItems.filter(i=>waybackItemDate(i).startsWith(year+'-'));
+  if(!matches.length){el('arkanYearCompareHint').textContent='لا توجد صورة مؤرشفة متاحة لهذه السنة في موقعك حالياً. اختر سنة أخرى من القائمة.';return;}
+  const esri=matches.filter(i=>i.sourceType!=='NASA_MODIS');
+  const old=(esri.length?esri:matches).slice().sort((a,b)=>waybackItemDate(a).localeCompare(waybackItemDate(b))).pop();
+  const latest=waybackNewestPrimary();
+  if(!latest){el('arkanYearCompareHint').textContent='الصورة الحديثة غير جاهزة بعد؛ انتظر تحميل أرشيف الصور.';return;}
+  el('arkanTimeLeftDate').value=String(old.releaseNum);
+  el('arkanTimeRightDate').value=String(latest.releaseNum);
+  el('arkanYearComparePopup').hidden=true;
+  toggleTimeCompare(true);
+  applyTimeCompareDates();
+ }
+ el('arkanYearCompareButton')?.addEventListener('click',()=>{refreshCompareYearOptions();el('arkanYearComparePopup').hidden=!el('arkanYearComparePopup').hidden;});
+ el('arkanCloseYearCompare')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;});
+ el('arkanStartYearCompare')?.addEventListener('click',startYearCompare);
  el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
  el('arkanTimeSlider')?.addEventListener('input',updateTimeClip);
  el('arkanTimeLeftDate')?.addEventListener('change',applyTimeCompareDates);
