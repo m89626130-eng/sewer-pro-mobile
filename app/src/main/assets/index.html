@@ -2627,53 +2627,12 @@ if (maptilersdk && maptilersdk.config) {
    const byNum=new Map(rows.map(x=>[x.releaseNum,x]));
    const releases=[...byNum.values()].sort((a,b)=>b.releaseDateLabel.localeCompare(a.releaseDateLabel)||b.releaseNum-a.releaseNum);
    if(!releases.length)throw new Error('تعذر قراءة إصدارات Esri: لم نعثر على releaseNum وتاريخ صالح داخل كتالوج Wayback.');
-   const tile=waybackTileXY(point.lng,point.lat,zoom);
-   const base='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
-   // Follow Esri's official tilemap change-detector: start at newest release,
-   // then jump backwards to the release selected by the tilemap response.
-   const candidates=[],seen=new Set();let current=releases[0].releaseNum,guard=0;
-   while(current&&guard++<releases.length+5){
-    const url=base+'/tilemap/'+current+'/'+tile.z+'/'+tile.y+'/'+tile.x;
-    const response=await fetch(url,{signal:AbortSignal.timeout(18000)});
-    if(!response.ok)throw new Error('فشل فحص صور Esri المحلية: HTTP '+response.status);
-    const tm=await response.json();
-    if(tm?.error)throw new Error(tm.error.message||'خطأ من خدمة Esri tilemap');
-    if(!Array.isArray(tm?.data)||!tm.data.length)throw new Error('استجابة Esri tilemap لا تحتوي data؛ لا يمكن تحديد أحدث صورة.');
-    if(!Number(tm.data[0]))break;
-    const selected=Number(tm.select?.[0]||current);
-    const item=byNum.get(selected);
-    if(item&&!seen.has(selected)){candidates.push(item);seen.add(selected);}
-    const idx=releases.findIndex(x=>x.releaseNum===selected);
-    if(idx<0)break;
-    current=releases[idx+1]?.releaseNum||0;
-   }
-   if(!candidates.length)throw new Error('Esri لم يرجع أي إصدار بصورة محلية مختلفة لهذا الموقع ومستوى التكبير.');
-   // Confirm candidate differences using the actual tile bytes, not byte-size
-   // alone (different images can have equal file sizes).
-   const distinct=[];
-   for(const item of candidates.reverse()){
-    const previous=distinct[distinct.length-1];
-    if(previous){
-     try{
-      const tileUrl=base+'/tile/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x;
-      const prevUrl=base+'/tile/'+previous.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x;
-      const [a,b]=await Promise.all([
-       fetch(tileUrl,{signal:AbortSignal.timeout(15000)}),
-       fetch(prevUrl,{signal:AbortSignal.timeout(15000)})
-      ]);
-      if(a.ok&&b.ok){
-       const [ab,bb]=await Promise.all([a.arrayBuffer(),b.arrayBuffer()]);
-       if(ab.byteLength===bb.byteLength){
-        const aa=new Uint8Array(ab),ba=new Uint8Array(bb);let same=true;
-        for(let i=0;i<aa.length;i++){if(aa[i]!==ba[i]){same=false;break;}}
-        if(same)continue;
-       }
-      }
-     }catch(err){console.warn('Wayback tile comparison',err);}
-    }
-    distinct.push(item);
-   }
-   return distinct;
+   // Do not restrict the history to releases that changed only the single
+   // tile under the map center. That tilemap shortcut hides valid imagery
+   // dates elsewhere in the visible map area and often returns only a few.
+   // Resolve the actual capture metadata for every Esri Wayback release;
+   // waybackMetadata() below filters releases with no imagery at this point.
+   return releases.filter(item=>item.releaseDateLabel>='2014-02-20');
   }
   function waybackItemDate(item){return item?.meta?.captureDateLabel||item?.captureDateLabel||item?.releaseDateLabel||'';}
   function waybackDisplayDate(item){
