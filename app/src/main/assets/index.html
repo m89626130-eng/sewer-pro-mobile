@@ -1839,6 +1839,73 @@ html body section#layerHeights #layerExcavationReading {
 
 
 <!-- ARKAN ICON REDESIGN BUILD TRIGGER -->
+
+<style id="arkan-module-export-v1">
+.arkan-module-export{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.arkan-module-export button{font-size:13px;padding:9px 13px;border-radius:9px}
+@media print{
+ body.arkan-export-printing>*{display:none!important}
+ body.arkan-export-printing #arkanExportPrintRoot{display:block!important;position:static!important}
+ #arkanExportPrintRoot{padding:12px;background:#fff;color:#111;direction:rtl}
+ #arkanExportPrintRoot table{width:100%;border-collapse:collapse;margin:10px 0}
+ #arkanExportPrintRoot th,#arkanExportPrintRoot td{border:1px solid #777;padding:6px;text-align:center}
+ #arkanExportPrintRoot button,#arkanExportPrintRoot input,#arkanExportPrintRoot select,.no-print{display:none!important}
+}
+</style>
+<script id="ARKAN_MODULE_EXPORT_V1">
+(function(){
+ const modules=[
+  ['infrastructure','أعمال البنية التحتية','INFRASTRUCTURE'],
+  ['roads','أعمال الطرق','ROAD_WORKS'],
+  ['quantities','حساب الكميات','QUANTITIES'],
+  ['utm','تحويل الإحداثيات','UTM_COORDINATES'],
+  ['map','الخرائط','MAP_DATA']
+ ];
+ function cleanName(s){return String(s||'Data').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,28)||'Data'}
+ function moduleData(id){
+  const root=document.getElementById(id);if(!root)return null;
+  const tables=[...root.querySelectorAll('table')].filter(t=>t.rows.length);
+  const inputs=[...root.querySelectorAll('input,select,textarea')].filter(e=>e.type!=='file'&&e.type!=='button'&&e.type!=='hidden');
+  return {root,tables,inputs};
+ }
+ function exportExcel(id,label,base){
+  try{
+   if(!window.XLSX)throw new Error('مكتبة Excel غير متاحة حالياً');
+   const d=moduleData(id);if(!d)throw new Error('القسم غير موجود');
+   const wb=XLSX.utils.book_new();let count=0;
+   d.tables.forEach((t,i)=>{
+    const rows=[...t.rows].map(r=>[...r.cells].map(c=>c.innerText.trim()));
+    if(rows.length){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),cleanName(t.closest('.card')?.querySelector('.card-head h3')?.innerText||('Table '+(++count))));}
+   });
+   const inputRows=[['البيان','القيمة']];
+   d.inputs.forEach(e=>{const labelText=e.labels?.[0]?.innerText||e.getAttribute('aria-label')||e.placeholder||e.id;if(labelText)inputRows.push([labelText,e.value||'']);});
+   if(inputRows.length>1)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(inputRows),'Inputs');
+   if(!wb.SheetNames.length)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([[label],['لا توجد جداول أو بيانات مدخلة ظاهرة حالياً']]),'Summary');
+   XLSX.writeFile(wb,'ARKAN_'+base+'.xlsx');
+  }catch(e){alert('تعذر تصدير Excel: '+e.message)}
+ }
+ function exportPdf(id,label){
+  const d=moduleData(id);if(!d){alert('القسم غير موجود');return}
+  const old=document.getElementById('arkanExportPrintRoot');if(old)old.remove();
+  const root=document.createElement('div');root.id='arkanExportPrintRoot';
+  const title=document.createElement('h2');title.textContent='ARKAN SURVEY — '+label;root.appendChild(title);
+  const stamp=document.createElement('p');stamp.textContent='تاريخ التصدير: '+new Date().toLocaleString('ar-IQ');root.appendChild(stamp);
+  const clone=d.root.cloneNode(true);clone.querySelectorAll('button,input[type=file],.arkan-module-export').forEach(e=>e.remove());
+  root.appendChild(clone);document.body.appendChild(root);document.body.classList.add('arkan-export-printing');
+  const cleanup=()=>{document.body.classList.remove('arkan-export-printing');root.remove();window.removeEventListener('afterprint',cleanup)};
+  window.addEventListener('afterprint',cleanup);setTimeout(()=>window.print(),150);
+  setTimeout(cleanup,30000);
+ }
+ modules.forEach(([id,label,base])=>{
+  const page=document.getElementById(id);if(!page||page.querySelector('.arkan-module-export'))return;
+  const bar=document.createElement('div');bar.className='arkan-module-export no-print';
+  const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='تصدير PDF';pdf.addEventListener('click',()=>exportPdf(id,label));
+  const excel=document.createElement('button');excel.type='button';excel.className='btn btn-green';excel.textContent='تصدير Excel';excel.addEventListener('click',()=>exportExcel(id,label,base));
+  bar.append(pdf,excel);
+  const head=page.querySelector('.page-head');if(head)head.appendChild(bar);else page.insertBefore(bar,page.firstChild);
+ });
+})();
+</script>
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
