@@ -2885,7 +2885,7 @@ if (maptilersdk && maptilersdk.config) {
   const yearSelect=el('arkanCompareCalendarYear'),dateSelect=el('arkanCompareYear');
   if(!yearSelect||!dateSelect)return;
   const allYears=Array.from({length:17},(_,i)=>String(2010+i));
-  const available=waybackItems.filter(item=>item.sourceType!=='NASA_MODIS').map(item=>({item,date:waybackItemDate(item)})).filter(x=>/^20(1[0-9]|2[0-6])-\\d{2}-\\d{2}$/.test(x.date));
+  const available=waybackItems.filter(item=>item.sourceType!=='NASA_MODIS'&&item.meta?.captureDateLabel).map(item=>({item,date:item.meta.captureDateLabel})).filter(x=>/^20(1[0-9]|2[0-6])-\\d{2}-\\d{2}$/.test(x.date));
   const previousYear=yearSelect.value;
   yearSelect.innerHTML='<option value="">اختر السنة</option>'+allYears.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
   const selectedYear=allYears.includes(previousYear)?previousYear:(available.length?available.map(x=>x.date.slice(0,4)).sort().slice(-1)[0]:'');
