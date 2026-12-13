@@ -1116,7 +1116,7 @@ table td,table th{border-color:#4a4a4a!important}
     </div>
    </section>
    <section class="arkan-time-panel" >
-    <div class="arkan-time-heading"><strong>مقارنة</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
+    <div class="arkan-time-heading" hidden></div>
     <div id="arkanTimeControls" hidden>
      <div class="arkan-time-selects">
       <label>اختر تاريخ الصورة التاريخية <select id="arkanTimeLeftDate"><option>جارٍ تحميل تواريخ Esri...</option></select></label>
@@ -2862,7 +2862,7 @@ if (maptilersdk && maptilersdk.config) {
  function toggleTimeCompare(open){
   const overlay=el('arkanTimeCompare'),controls=el('arkanTimeControls');
   overlay.hidden=!open;controls.hidden=!open;
-  el('arkanTimeToggle').textContent=open?'إنهاء المقارنة':'فتح المقارنة';
+  if(el('arkanTimeToggle'))el('arkanTimeToggle').textContent=open?'إنهاء المقارنة':'فتح المقارنة';
   if(open){
    const center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
    if(!timeCompareLeftMap){
