@@ -444,7 +444,7 @@ table td,table th{border-color:#4a4a4a!important}
 #arkanYearComparePopup button{flex:1;min-height:40px;background:#7b1838;color:#fff;border-radius:8px}
 #arkanYearComparePopup button.secondary{background:#354354}
 #arkanYearCompareHint{display:block;margin-top:8px;color:#d8e0ea;font-size:11px;line-height:1.5}
-.arkan-time-panel{display:none!important}
+.arkan-time-panel{display:block!important}
 
 /* High-resolution home dashboard icon set */
 #home{padding-top:clamp(12px,3vh,28px)!important}
@@ -2862,7 +2862,7 @@ if (maptilersdk && maptilersdk.config) {
  function toggleTimeCompare(open){
   const overlay=el('arkanTimeCompare'),controls=el('arkanTimeControls');
   overlay.hidden=!open;controls.hidden=!open;
-  el('arkanTimeToggle').textContent=open?'إغلاق المقارنة':'فتح المقارنة';
+  el('arkanTimeToggle').textContent=open?'إنهاء المقارنة':'فتح المقارنة';
   if(open){
    const center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
    if(!timeCompareLeftMap){
@@ -2911,7 +2911,7 @@ if (maptilersdk && maptilersdk.config) {
   toggleTimeCompare(true);
   applyTimeCompareDates();
  }
- el('arkanYearCompareButton')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;toggleTimeCompare(true);});
+ el('arkanYearCompareButton')?.addEventListener('click',()=>{refreshCompareYearOptions();el('arkanYearComparePopup').hidden=false;});
  el('arkanCloseYearCompare')?.addEventListener('click',()=>{el('arkanYearComparePopup').hidden=true;});
  el('arkanStartYearCompare')?.addEventListener('click',startYearCompare);
  el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
