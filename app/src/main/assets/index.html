@@ -2568,8 +2568,8 @@ if (maptilersdk && maptilersdk.config) {
     if(missing)el('arkanTimeStatus').textContent+=' — Esri لم يوفّر تاريخ تصوير موثقاً لـ '+missing+' إصدار/إصدارات.';}
   }
   async function loadNasaDailyArchive(key){
-   if(nasaArchiveLookupKey===key)return;nasaArchiveLookupKey=key;
-   const cacheKey='arkan_nasa_modis_dates_v1';
+   if(nasaArchiveLookupKey===key)return;
+   const cacheKey='arkan_nasa_modis_dates_v2';
    const endDate=new Date().toISOString().slice(0,10);
    const addDates=dates=>{
     if(key!==waybackLookupKey||!Array.isArray(dates))return;
@@ -2587,8 +2587,10 @@ if (maptilersdk && maptilersdk.config) {
     const response=await fetch('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/wmts.cgi?'+params.toString(),{signal:AbortSignal.timeout(25000)});
     if(!response.ok)throw new Error('NASA GIBS HTTP '+response.status);
     const xml=await response.text();
-    const domains=[...xml.matchAll(/<Domain>([^<]+)<\/Domain>/g)].map(m=>m[1].trim()).filter(Boolean);
-    if(!domains.length)throw new Error('NASA لم يرجع نطاق تواريخ صالحاً للطبقة اليومية.');
+    const parsed=new DOMParser().parseFromString(xml,'application/xml');
+    if(parsed.querySelector('parsererror'))throw new Error('استجابة NASA ليست XML صالحة.');
+    const domains=[...parsed.getElementsByTagNameNS('*','Domain')].map(n=>(n.textContent||'').trim()).filter(Boolean);
+    if(!domains.length)throw new Error('NASA لم يرجع نطاق تواريخ للطبقة.');
     const dates=new Set();
     domains.join(',').split(',').forEach(part=>{
      const bits=part.trim().split('/');
@@ -2604,7 +2606,8 @@ if (maptilersdk && maptilersdk.config) {
     const list=[...dates].filter(d=>d>='2010-01-01'&&d<=endDate).sort();if(!list.length)throw new Error('لم تتوفر تواريخ صور NASA ضمن 2010–2026.');
     try{localStorage.setItem(cacheKey,JSON.stringify(list));}catch(_){ }
     addDates(list);
-    const status=el('arkanTimeStatus');if(status)status.textContent+=' | أضيف أرشيف NASA اليومي: '+list.length+' تاريخاً (MODIS نحو 500م؛ قد تتأثر الصورة المحلية بالغيوم).';
+    nasaArchiveLookupKey=key;
+    const status=el('arkanTimeStatus');if(status)status.textContent+=' | أضيف أرشيف NASA اليومي: '+list.length+' تاريخاً متاحاً ضمن نطاق الخدمة (MODIS نحو 500م؛ قد تتأثر الصورة المحلية بالغيوم).';
    }catch(err){
     console.warn('NASA MODIS archive',err);
     if(key===waybackLookupKey&&el('arkanTimeStatus'))el('arkanTimeStatus').textContent+=' | تعذر تحميل أرشيف NASA اليومي: '+(err?.message||'تحقق من الاتصال.');
@@ -2624,6 +2627,7 @@ if (maptilersdk && maptilersdk.config) {
      if(Array.isArray(cached)&&cached.length){
       waybackItems=cached.map(i=>({...i,meta:undefined}));
       waybackRefreshDateUI();cachedUsed=true;
+      loadNasaDailyArchive(key);
       const cachedNewest=waybackNewestPrimary();
       if(map&&cachedNewest&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==cachedNewest.releaseNum)){
        currentMapStyle='WAYBACK';currentWaybackRelease=cachedNewest.releaseNum;map.setStyle(waybackStyle(cachedNewest));
