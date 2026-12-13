@@ -2337,7 +2337,7 @@ if (maptilersdk && maptilersdk.config) {
 }
 (function(){
  const el=id=>document.getElementById(id);
- let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[], waybackTimelineYear='', waybackTimelineMonth='', nasaArchiveLookupKey='';
+ let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, timeCompareSyncFrame=0, waybackItems=[], waybackTimelineYear='', waybackTimelineMonth='', nasaArchiveLookupKey='';
  // Use MapTiler's SDK-native style references, as in the original implementation.
  const styles={
   STREETS:maptilersdk.MapStyle.STREETS,
@@ -2411,7 +2411,7 @@ if (maptilersdk && maptilersdk.config) {
   if(item?.sourceType==='NASA_MODIS'){
    const date=item.captureDateLabel;
    const tile='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/'+date+'/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg';
-   return {version:8,sources:{nasa_modis:{type:'raster',tiles:[tile],tileSize:256,attribution:'NASA GIBS · MODIS Terra Surface Reflectance · 500 m',maxzoom:9}},layers:[{id:'nasa-modis-imagery',type:'raster',source:'nasa_modis',paint:{'raster-fade-duration':0}}]};
+   return {version:8,sources:{nasa_modis:{type:'raster',tiles:[tile],tileSize:256,attribution:'NASA GIBS · MODIS Terra Surface Reflectance · 500 m',maxzoom:9}},layers:[{id:'nasa-modis-imagery',type:'raster',source:'nasa_modis',paint:{'raster-fade-duration':180}}]};
   }
   const release=Number(item.releaseNum||item.release);
   const tile='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/'+release+'/{z}/{y}/{x}';
@@ -2671,10 +2671,13 @@ if (maptilersdk && maptilersdk.config) {
   el('arkanTimeDivider').style.left=value+'%';
  }
  function syncTimeCompare(){
-  if(!map)return;
-  const c=map.getCenter(),opts={center:c,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()};
-  if(timeCompareLeftMap)timeCompareLeftMap.jumpTo(opts);
-  if(timeCompareRightMap)timeCompareRightMap.jumpTo(opts);
+  if(!map||timeCompareSyncFrame)return;
+  timeCompareSyncFrame=requestAnimationFrame(()=>{
+   timeCompareSyncFrame=0;
+   const c=map.getCenter(),opts={center:c,zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()};
+   if(timeCompareLeftMap)timeCompareLeftMap.jumpTo(opts);
+   if(timeCompareRightMap)timeCompareRightMap.jumpTo(opts);
+  });
  }
  function applyTimeCompareDates(){
   if(!waybackItems.length)return;
@@ -2717,7 +2720,7 @@ if (maptilersdk && maptilersdk.config) {
   if(open){
    const center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
    if(!timeCompareLeftMap){
-    timeCompareLeftMap=new maptilersdk.Map({container:'arkanTimeLeftMap',style:styles.SATELLITE,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left'});
+    timeCompareLeftMap=new maptilersdk.Map({container:'arkanTimeLeftMap',style:styles.SATELLITE,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left',fadeDuration:180,maxTileCacheSize:96,maxTileCacheZoomLevels:3,refreshExpiredTiles:false,preserveDrawingBuffer:false,renderWorldCopies:false});
     timeCompareRightMap=new maptilersdk.Map({container:'arkanTimeRightMap',style:styles.SATELLITE,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left'});
     timeCompareLeftMap.on('load',()=>{applyTimeCompareDates();updateTimeClip();});
     timeCompareRightMap.on('load',()=>{applyTimeCompareDates();updateTimeClip();});
@@ -2753,7 +2756,7 @@ if (maptilersdk && maptilersdk.config) {
  // Catalog loading is deferred until the map has initialized.
 
  if(!maptilersdk || typeof maptilersdk.Map !== 'function'){ const box=el('arkanMap'); if(box)box.innerHTML='<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تحميل مكتبة الخرائط. تحقق من اتصال الإنترنت ثم أعد فتح التطبيق.</div>'; status('تعذر تحميل مكتبة الخرائط؛ لم يتم تشغيل الخريطة.',true); return; }
- map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true,fadeDuration:180,maxTileCacheSize:128,maxTileCacheZoomLevels:3,refreshExpiredTiles:false});
  window.arkanSurveyMap=map;
  function updateMapCenterReadout(){
   if(!map)return;
