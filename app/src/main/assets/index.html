@@ -936,7 +936,7 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" data-map-style="ESRI_TOPO">Esri طبوغرافي</button>
    </div>
    <div class="arkan-map-stage">
-    <button type="button" id="arkanYearCompareButton" title="الأرشيف التاريخي والمقارنة" aria-label="الأرشيف التاريخي والمقارنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
+    <button type="button" id="arkanYearCompareButton" title="مقارنة الصور الجوية حسب التاريخ" aria-label="مقارنة الصور الجوية حسب التاريخ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
     <button type="button" id="mapLocateBtn" class="arkan-map-locate-icon" title="تحديد الموقع الحالي" aria-label="تحديد الموقع الحالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-13a7 7 0 1 0-14 0c0 6.8 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/><path d="M12 2V0M22 9h2"/></svg></button>
    <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">الأرشيف التاريخي — اختر تاريخ التصوير للمقارنة</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
@@ -2771,6 +2771,8 @@ if (maptilersdk && maptilersdk.config) {
     const left=el('arkanTimeLeftDate'),right=el('arkanTimeRightDate'),msg=el('arkanTimeStatus');
     const center=map?map.getCenter():{lng:46.2,lat:31.0},zoom=map?map.getZoom():15,tile=waybackTileXY(center.lng,center.lat,zoom);
     const key=tile.z+'/'+tile.x+'/'+tile.y;if(key===waybackLookupKey)return;waybackLookupKey=key;
+    // NASA date catalog loads independently; an Esri Wayback failure must not hide 2010+ dates.
+    loadNasaDailyArchive(key);
     const cacheKey='arkan_wayback_local_history_'+key;
     let cachedUsed=false;
     try{
@@ -2803,7 +2805,7 @@ if (maptilersdk && maptilersdk.config) {
      }
      renderTimeTimeline();applyTimeCompareDates();
      msg.textContent='تم تحديث الصورة والتواريخ المحلية. جارٍ جلب تاريخ التصوير الفعلي...';
-     waybackResolveMetadata(center,zoom,key);loadNasaDailyArchive(key);
+     waybackResolveMetadata(center,zoom,key);
     }catch(e){
      if(waybackLookupKey===key){
       if(waybackItems.length)waybackRefreshDateUI();
