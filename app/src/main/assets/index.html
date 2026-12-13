@@ -2461,15 +2461,12 @@ if (maptilersdk && maptilersdk.config) {
    }
    const available=releases.filter(x=>sizes.has(x.releaseNum));
    if(!available.length)throw new Error('لم يرجع خادم Esri أحجام الصور المحلية لأي إصدار ('+failed.length+' طلبات فاشلة من '+releases.length+').');
-   // Keep only releases whose local tile size changed; order remains chronological.
-   const changed=[];let previousSize=null;
-   for(const item of available){
-    const size=sizes.get(item.releaseNum);
-    if(previousSize===null||size!==previousSize){item.tileSize=size;changed.push(item);previousSize=size;}
-   }
-   // Equal-size tiles can occasionally differ; compare adjacent candidate images to avoid missing a real update.
+   // Keep every locally available release. Tile byte size alone is not a reliable
+   // change detector: two different satellite images can have identical byte sizes.
+   for(const item of available)item.tileSize=sizes.get(item.releaseNum);
+   // Compare consecutive available tiles byte-for-byte, including equal-size tiles.
    const unique=[];
-   for(const item of changed){
+   for(const item of available){
     const prev=unique[unique.length-1];
     if(prev&&item.tileSize===prev.tileSize){
      try{
@@ -2495,13 +2492,20 @@ if (maptilersdk && maptilersdk.config) {
     .sort((a,b)=>a.meta.captureDateLabel.localeCompare(b.meta.captureDateLabel)||a.releaseDateLabel.localeCompare(b.releaseDateLabel));
   }
   function waybackDisplayDate(item){return item?.meta?.captureDateLabel||'تاريخ التصوير غير متوفر';}
+  let waybackLookupKey='';
+  let waybackLookupTimer=null;
   async function loadWaybackCatalog(){
    const left=el('arkanTimeLeftDate'),right=el('arkanTimeRightDate'),msg=el('arkanTimeStatus');
+   const center=map?map.getCenter():{lng:46.2,lat:31.0},zoom=map?map.getZoom():15;
+   const lookupTile=waybackTileXY(center.lng,center.lat,zoom);
+   const lookupKey=lookupTile.z+'/'+lookupTile.x+'/'+lookupTile.y;
+   if(lookupKey===waybackLookupKey)return;
+   waybackLookupKey=lookupKey;
    try{
-    msg.textContent='جارٍ فحص الصور المتغيرة فعلياً في موقع الخريطة...';
+    msg.textContent='جارٍ فحص أحدث الصور المتاحة في موقع الخريطة...';
     const response=await fetch('https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json');
     if(!response.ok)throw new Error('HTTP '+response.status);
-    const raw=await response.json(),center=map?map.getCenter():{lng:46.2,lat:31.0},zoom=map?map.getZoom():15;
+    const raw=await response.json();
     const local=await waybackLocalHistory(raw,center,zoom);
     if(!local.length)throw new Error('لا توجد صور محلية متغيرة في هذا الموقع أو تعذر تحديدها.');
     // Sorted by verified capture date, oldest to newest.
@@ -2517,7 +2521,11 @@ if (maptilersdk && maptilersdk.config) {
     try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
     if(map){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(newest));}
     renderTimeTimeline();applyTimeCompareDates();
-    msg.textContent='اختر تاريخ الصورة من اليسار؛ اليمين مثبت على أحدث تصوير فعلي متاح ('+waybackDisplayDate(newest)+'). الإصدارات بلا تاريخ التقاط موثق مستبعدة.';   }catch(e){msg.textContent='تعذر فحص التغيّر المحلي للصور: '+(e?.message||'تحقق من الإنترنت وأعد فتح المقارنة.');console.error('Wayback local imagery history',e);}
+    msg.textContent='اختر تاريخ الصورة من اليسار؛ اليمين مثبت على أحدث تصوير فعلي متاح ('+waybackDisplayDate(newest)+'). الإصدارات بلا تاريخ التقاط موثق مستبعدة.';   }catch(e){
+    if(waybackLookupKey===lookupKey)waybackLookupKey='';
+    msg.textContent='تعذر فحص الصور المحلية: '+(e?.message||'تحقق من الإنترنت وأعد فتح المقارنة.');
+    console.error('Wayback local imagery history',e);
+   }
   }
   function updateTimeClip(){
   const value=Number(el('arkanTimeSlider').value);
@@ -2589,7 +2597,7 @@ if (maptilersdk && maptilersdk.config) {
  divider?.addEventListener('pointerdown',event=>{divider.setPointerCapture(event.pointerId);setTimeDivider(event.clientX);});
  divider?.addEventListener('pointermove',event=>{if(divider.hasPointerCapture(event.pointerId))setTimeDivider(event.clientX);});
  divider?.addEventListener('pointerup',event=>{if(divider.hasPointerCapture(event.pointerId))divider.releasePointerCapture(event.pointerId);});
- loadWaybackCatalog();
+ // Catalog loading is deferred until the map has initialized.
 
  if(!maptilersdk || typeof maptilersdk.Map !== 'function'){ const box=el('arkanMap'); if(box)box.innerHTML='<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تحميل مكتبة الخرائط. تحقق من اتصال الإنترنت ثم أعد فتح التطبيق.</div>'; status('تعذر تحميل مكتبة الخرائط؛ لم يتم تشغيل الخريطة.',true); return; }
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
@@ -2601,8 +2609,17 @@ if (maptilersdk && maptilersdk.config) {
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();const saved=Number(localStorage.getItem('arkan_primary_wayback_release')||0);const primary=waybackItems.find(x=>x.releaseNum===saved)||waybackItems[waybackItems.length-1];if(primary){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(primary));}status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('load',()=>{loadWaybackCatalog();renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();const saved=Number(localStorage.getItem('arkan_primary_wayback_release')||0);const primary=waybackItems.find(x=>x.releaseNum===saved)||waybackItems[waybackItems.length-1];if(primary){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(primary));}status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('moveend',arkanScheduleOsmLoad);
+ map.on('moveend',()=>{
+  clearTimeout(waybackLookupTimer);
+  waybackLookupTimer=setTimeout(()=>{
+   if(!map)return;
+   const c=map.getCenter(),t=waybackTileXY(c.lng,c.lat,map.getZoom());
+   const key=t.z+'/'+t.x+'/'+t.y;
+   if(key!==waybackLookupKey)loadWaybackCatalog();
+  },700);
+ });
  map.on('style.load',()=>{arkanEnsureOsmLayers();arkanScheduleOsmLoad();});
  setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
