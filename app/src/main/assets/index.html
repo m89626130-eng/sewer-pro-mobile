@@ -2627,7 +2627,6 @@ if (maptilersdk && maptilersdk.config) {
      if(Array.isArray(cached)&&cached.length){
       waybackItems=cached.map(i=>({...i,meta:undefined}));
       waybackRefreshDateUI();cachedUsed=true;
-      loadNasaDailyArchive(key);
       const cachedNewest=waybackNewestPrimary();
       if(map&&cachedNewest&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==cachedNewest.releaseNum)){
        currentMapStyle='WAYBACK';currentWaybackRelease=cachedNewest.releaseNum;map.setStyle(waybackStyle(cachedNewest));
