@@ -2444,39 +2444,76 @@ if (maptilersdk && maptilersdk.config) {
    }catch(err){console.warn('Wayback metadata '+item.releaseNum,err);return null;}
   }
   async function waybackLocalHistory(raw,point,zoom){
-   const releases=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),
-    releaseDateLabel:(v.itemTitle||v.title||'').match(/\d{4}-\d{2}-\d{2}/)?.[0]||v.releaseDateLabel||'',
-    itemTitle:v.itemTitle||v.title||'',metadataLayerUrl:v.metadataLayerUrl||'',itemURL:v.itemURL||''}))
-    .filter(x=>Number.isFinite(x.releaseNum)&&/^\d{4}-\d{2}-\d{2}$/.test(x.releaseDateLabel))
-    .sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel)||a.releaseNum-b.releaseNum);
-   if(!releases.length)throw new Error('قائمة إصدارات Esri فارغة أو بلا تواريخ صالحة.');
-   const tile=waybackTileXY(point.lng,point.lat,zoom),base='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
-   const sizes=new Map(),failed=[],batchSize=16;
-   for(let start=0;start<releases.length;start+=batchSize){
-    await Promise.all(releases.slice(start,start+batchSize).map(async item=>{
-     try{const u=base+'/tilemap/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x+'/1/1?f=json';
-      const r=await fetch(u,{signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('HTTP '+r.status);
-      const j=await r.json();if(j?.error)throw Error(j.error.message||'Tilemap error');
-      const size=Number(j?.size?.[0]);if(j?.valid===true&&Number.isFinite(size)&&size>0)sizes.set(item.releaseNum,size);
-     }catch(e){failed.push(item.releaseNum);console.warn('Wayback tilemap '+item.releaseNum,e);}
-    }));
+   // Parse Esri's official WaybackConfig: numeric release keys, with
+   // itemTitle/itemURL/metadataLayerUrl fields. Accept array/wrapper forms too.
+   const rows=[];
+   const add=(key,v)=>{
+    if(!v||typeof v!=='object')return;
+    const releaseNum=Number(v.releaseNum??v.releaseNumber??key);
+    if(!Number.isFinite(releaseNum)||releaseNum<=0)return;
+    const title=String(v.itemTitle||v.title||'');
+    const dateMatch=title.match(/\\d{4}-\\d{2}-\\d{2}/);
+    const date=String(v.releaseDateLabel||v.dateLabel||dateMatch?.[0]||'').slice(0,10);
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
+    rows.push({releaseNum,releaseDateLabel:date,itemTitle:title,
+     itemURL:v.itemURL||'',metadataLayerUrl:v.metadataLayerUrl||''});
+   };
+   if(Array.isArray(raw))raw.forEach((v,i)=>add(i,v));
+   else if(raw&&typeof raw==='object'){
+    const source=raw.releases||raw.items||raw.waybackItems||raw.config||raw;
+    if(Array.isArray(source))source.forEach((v,i)=>add(i,v));
+    else if(source&&typeof source==='object')Object.entries(source).forEach(([k,v])=>add(k,v));
    }
-   const available=releases.filter(x=>sizes.has(x.releaseNum));
-   if(!available.length)throw new Error('Esri لم يرجع صوراً صالحة لهذا الموقع ('+failed.length+' طلبات فاشلة).');
-   const unique=[];
-   for(const item of available){
-    const prev=unique[unique.length-1];
-    if(prev&&sizes.get(item.releaseNum)===sizes.get(prev.releaseNum)){
-     try{const u=base+'/tile/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x,pu=base+'/tile/'+prev.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x;
-      const [r1,r2]=await Promise.all([fetch(u),fetch(pu)]);
-      if(r1.ok&&r2.ok){const [x,y]=await Promise.all([r1.arrayBuffer(),r2.arrayBuffer()]);
-       if(x.byteLength===y.byteLength){const xa=new Uint8Array(x),ya=new Uint8Array(y);let same=true;for(let i=0;i<xa.length;i++)if(xa[i]!==ya[i]){same=false;break;}if(same)continue;}
+   const byNum=new Map(rows.map(x=>[x.releaseNum,x]));
+   const releases=[...byNum.values()].sort((a,b)=>b.releaseDateLabel.localeCompare(a.releaseDateLabel)||b.releaseNum-a.releaseNum);
+   if(!releases.length)throw new Error('تعذر قراءة إصدارات Esri: لم نعثر على releaseNum وتاريخ صالح داخل كتالوج Wayback.');
+   const tile=waybackTileXY(point.lng,point.lat,zoom);
+   const base='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer';
+   // Follow Esri's official tilemap change-detector: start at newest release,
+   // then jump backwards to the release selected by the tilemap response.
+   const candidates=[],seen=new Set();let current=releases[0].releaseNum,guard=0;
+   while(current&&guard++<releases.length+5){
+    const url=base+'/tilemap/'+current+'/'+tile.z+'/'+tile.y+'/'+tile.x;
+    const response=await fetch(url,{signal:AbortSignal.timeout(18000)});
+    if(!response.ok)throw new Error('فشل فحص صور Esri المحلية: HTTP '+response.status);
+    const tm=await response.json();
+    if(tm?.error)throw new Error(tm.error.message||'خطأ من خدمة Esri tilemap');
+    if(!Array.isArray(tm?.data)||!tm.data.length)throw new Error('استجابة Esri tilemap لا تحتوي data؛ لا يمكن تحديد أحدث صورة.');
+    if(!Number(tm.data[0]))break;
+    const selected=Number(tm.select?.[0]||current);
+    const item=byNum.get(selected);
+    if(item&&!seen.has(selected)){candidates.push(item);seen.add(selected);}
+    const idx=releases.findIndex(x=>x.releaseNum===selected);
+    if(idx<0)break;
+    current=releases[idx+1]?.releaseNum||0;
+   }
+   if(!candidates.length)throw new Error('Esri لم يرجع أي إصدار بصورة محلية مختلفة لهذا الموقع ومستوى التكبير.');
+   // Confirm candidate differences using the actual tile bytes, not byte-size
+   // alone (different images can have equal file sizes).
+   const distinct=[];
+   for(const item of candidates.reverse()){
+    const previous=distinct[distinct.length-1];
+    if(previous){
+     try{
+      const tileUrl=base+'/tile/'+item.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x;
+      const prevUrl=base+'/tile/'+previous.releaseNum+'/'+tile.z+'/'+tile.y+'/'+tile.x;
+      const [a,b]=await Promise.all([
+       fetch(tileUrl,{signal:AbortSignal.timeout(15000)}),
+       fetch(prevUrl,{signal:AbortSignal.timeout(15000)})
+      ]);
+      if(a.ok&&b.ok){
+       const [ab,bb]=await Promise.all([a.arrayBuffer(),b.arrayBuffer()]);
+       if(ab.byteLength===bb.byteLength){
+        const aa=new Uint8Array(ab),ba=new Uint8Array(bb);let same=true;
+        for(let i=0;i<aa.length;i++){if(aa[i]!==ba[i]){same=false;break;}}
+        if(same)continue;
+       }
       }
-     }catch(e){console.warn('Wayback tile compare',e);}
+     }catch(err){console.warn('Wayback tile comparison',err);}
     }
-    unique.push(item);
+    distinct.push(item);
    }
-   return unique;
+   return distinct;
   }
   function waybackDisplayDate(item){return item?.meta?.captureDateLabel||('إصدار '+(item?.releaseDateLabel||'غير معروف'));}
   function waybackDateKind(item){return item?.meta?.captureDateLabel?'تاريخ التصوير الفعلي':'تاريخ إصدار الأرشيف (ليس تاريخ التصوير)';}
