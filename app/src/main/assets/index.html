@@ -1863,7 +1863,7 @@ html body section#layerHeights #layerExcavationReading {
  ];
  function cleanName(s){return String(s||'Data').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,28)||'Data'}
  function moduleData(id){
-  const root=document.getElementById(id);if(!root)return null;
+  const root=typeof id==='string'?document.getElementById(id):id;if(!root)return null;
   const tables=[...root.querySelectorAll('table')].filter(t=>t.rows.length);
   const inputs=[...root.querySelectorAll('input,select,textarea')].filter(e=>e.type!=='file'&&e.type!=='button'&&e.type!=='hidden');
   return {root,tables,inputs};
@@ -1897,12 +1897,23 @@ html body section#layerHeights #layerExcavationReading {
   setTimeout(cleanup,30000);
  }
  modules.forEach(([id,label,base])=>{
-  const page=document.getElementById(id);if(!page||page.querySelector('.arkan-module-export'))return;
-  const bar=document.createElement('div');bar.className='arkan-module-export no-print';
-  const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='تصدير PDF';pdf.addEventListener('click',()=>exportPdf(id,label));
-  const excel=document.createElement('button');excel.type='button';excel.className='btn btn-green';excel.textContent='تصدير Excel';excel.addEventListener('click',()=>exportExcel(id,label,base));
-  bar.append(pdf,excel);
-  const head=page.querySelector('.page-head');if(head)head.appendChild(bar);else page.insertBefore(bar,page.firstChild);
+  const page=document.getElementById(id);if(!page)return;
+  // Put PDF and Excel export controls inside every tool card in this module.
+  const cards=[...page.querySelectorAll('.card')];
+  cards.forEach((card,index)=>{
+   if(card.querySelector(':scope > .card-body > .arkan-module-export'))return;
+   const title=card.querySelector('.card-head h3')?.innerText?.trim()||label+' — '+(index+1);
+   const bar=document.createElement('div');bar.className='arkan-module-export no-print';
+   const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='تصدير PDF';pdf.addEventListener('click',()=>exportPdf(card,title));
+   const excel=document.createElement('button');excel.type='button';excel.className='btn btn-green';excel.textContent='تصدير Excel';excel.addEventListener('click',()=>exportExcel(card,title,base+'_'+(index+1)));
+   const body=card.querySelector('.card-body')||card;body.appendChild(bar);bar.append(pdf,excel);
+  });
+  if(!page.querySelector(':scope > .arkan-module-export')){
+   const bar=document.createElement('div');bar.className='arkan-module-export no-print';
+   const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='تصدير الوحدة كاملة PDF';pdf.addEventListener('click',()=>exportPdf(page,label));
+   const excel=document.createElement('button');excel.type='button';excel.className='btn btn-green';excel.textContent='تصدير الوحدة كاملة Excel';excel.addEventListener('click',()=>exportExcel(page,label,base));
+   bar.append(pdf,excel);const head=page.querySelector('.page-head');if(head)head.appendChild(bar);else page.insertBefore(bar,page.firstChild);
+  }
  });
 })();
 </script>
