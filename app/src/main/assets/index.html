@@ -2426,23 +2426,30 @@ if (maptilersdk && maptilersdk.config) {
   }
   async function waybackMetadata(item,point,zoom){
    if(!item.metadataLayerUrl)return null;
-   const preferred=Math.max(0,Math.min(13,23-Math.round(zoom)));
-   const layerIds=[preferred,...Array.from({length:14},(_,i)=>i).filter(i=>i!==preferred)];
-   const params=new URLSearchParams({f:'json',where:'1=1',outFields:'*',geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects',resultRecordCount:'10'});
-   for(const layerId of layerIds){
-    try{
-     const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString(),{signal:AbortSignal.timeout(9000)});
-     if(!res.ok)continue;
-     const data=await res.json(),features=data?.features||[];
-     for(const feature of features){
-      const a=feature?.attributes||{};
-      const dateValue=a.SRC_DATE2??a.SRC_DATE??a.CAPTURE_DATE??a.AcquisitionDate??a.DATE;
-      const captureDateLabel=waybackCaptureLabel(dateValue);
-      if(captureDateLabel)return {captureDate:dateValue,captureDateLabel,provider:a.NICE_DESC||a.PROVIDER||'',source:a.SRC_DESC||a.SOURCE||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC,metadataLayer:layerId};
-     }
-    }catch(err){console.warn('Wayback metadata layer '+layerId+' release '+item.releaseNum,err);}
+   // Esri's official Wayback API maps zoom 23..10 to metadata sublayers 0..13.
+   // Query only the matching layer; probing all 14 serially kept mobile dates loading.
+   const z=Math.max(10,Math.min(23,Math.round(zoom)));
+   const layerId=23-z;
+   const params=new URLSearchParams({
+    f:'json',where:'1=1',
+    outFields:'SRC_DATE2,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC',
+    geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),
+    returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects'
+   });
+   try{
+    const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString(),{signal:AbortSignal.timeout(6500)});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    if(data?.error)throw new Error(data.error.message||'Metadata service error');
+    const a=data?.features?.[0]?.attributes||{};
+    const dateValue=a.SRC_DATE2??a.SRC_DATE??a.CAPTURE_DATE??a.AcquisitionDate??a.DATE;
+    const captureDateLabel=waybackCaptureLabel(dateValue);
+    if(!captureDateLabel)return null;
+    return {captureDate:dateValue,captureDateLabel,provider:a.NICE_DESC||'',source:a.SRC_DESC||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC,metadataLayer:layerId};
+   }catch(err){
+    console.warn('Wayback metadata release '+item.releaseNum+' layer '+layerId,err);
+    return null;
    }
-   return null;
   }
   async function waybackLocalHistory(raw,point,zoom){
    const releases=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||'',metadataLayerUrl:v.metadataLayerUrl||'',itemURL:v.itemURL||''}))
@@ -2494,12 +2501,10 @@ if (maptilersdk && maptilersdk.config) {
     }
     unique.push(item);
    }
-   // Keep only imagery with verified acquisition dates; archive publication dates are not capture dates.
+   // Query each changed release once, concurrently, using Esri's zoom-specific metadata layer.
+   // Archive publication order stays chronological; capture dates remain separate metadata.
    const withMetadata=await Promise.all(unique.map(async item=>Object.assign(item,{meta:await waybackMetadata(item,point,tile.z)})));
-   // Do not hide locally available imagery when Esri's separate capture-metadata
-   // service has no response for a release. Keep the archive date visible and label it honestly.
-   return withMetadata
-    .sort((a,b)=>(a.meta?.captureDateLabel||a.releaseDateLabel).localeCompare(b.meta?.captureDateLabel||b.releaseDateLabel)||a.releaseDateLabel.localeCompare(b.releaseDateLabel));
+   return withMetadata.sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel)||a.releaseNum-b.releaseNum);
   }
   function waybackDisplayDate(item){return item?.meta?.captureDateLabel||('أرشيف '+(item?.releaseDateLabel||'تاريخ غير متوفر'));}
   function waybackDateKind(item){return item?.meta?.captureDateLabel?'تاريخ التصوير':'تاريخ إصدار الأرشيف (ليس تاريخ التصوير)';}
