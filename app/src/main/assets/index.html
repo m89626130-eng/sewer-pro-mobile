@@ -2546,15 +2546,17 @@ if (maptilersdk && maptilersdk.config) {
   function waybackRefreshDateUI(){
    const left=el('arkanTimeLeftDate'),right=el('arkanTimeRightDate');if(!left||!right||!waybackItems.length)return;
    waybackSortItems();
-   const old=left.value;let lastYear='';
-   left.innerHTML=waybackItems.map(i=>{const y=waybackItemDate(i).slice(0,4);const group=y!==lastYear?'<optgroup label="'+y+'">':'';lastYear=y;return group+'<option value="'+i.releaseNum+'">'+waybackOptionLabel(i)+'</option>';}).join('');
-   if(waybackItems.some(i=>String(i.releaseNum)===old))left.value=old;
+   const oldLeft=left.value,oldRight=right.value;
+   const options=()=>{let lastYear='';return waybackItems.map(i=>{const y=waybackItemDate(i).slice(0,4);const group=y!==lastYear?'<optgroup label="'+y+'">':'';lastYear=y;return group+'<option value="'+i.releaseNum+'">'+waybackOptionLabel(i)+'</option>';}).join('');};
+   left.innerHTML=options();right.innerHTML=options();left.disabled=false;right.disabled=false;
    const newest=waybackNewestPrimary();
-   right.innerHTML='<option value="'+newest.releaseNum+'">'+waybackDisplayDate(newest)+' · أحدث صورة متاحة</option>';right.value=String(newest.releaseNum);right.disabled=true;
-   const selected=waybackItems.find(i=>i.releaseNum===Number(left.value))||waybackItems[0];
-   const label=i=>waybackDateKind(i)+' '+waybackDisplayDate(i)+' (نشر '+i.releaseDateLabel+')';
+   left.value=waybackItems.some(i=>String(i.releaseNum)===oldLeft)?oldLeft:String(waybackItems[0].releaseNum);
+   right.value=waybackItems.some(i=>String(i.releaseNum)===oldRight)?oldRight:String(newest.releaseNum);
+   const leftItem=waybackItems.find(i=>i.releaseNum===Number(left.value));
+   const rightItem=waybackItems.find(i=>i.releaseNum===Number(right.value));
+   const label=i=>waybackDateKind(i)+' '+waybackDisplayDate(i)+' (نشر '+(i?.releaseDateLabel||'—')+')';
    const pending=waybackItems.filter(i=>i.sourceType!=='NASA_MODIS'&&i.meta===undefined).length;
-   el('arkanTimeStatus').textContent='اليسار: '+label(selected)+' | اليمين: '+label(newest)+(pending?' | جارٍ جلب بيانات التصوير لـ '+pending+' إصدار':' | اكتمل فحص بيانات التصوير');
+   el('arkanTimeStatus').textContent='اليسار: '+label(leftItem)+' | اليمين: '+label(rightItem)+(pending?' | جارٍ جلب بيانات التصوير لـ '+pending+' إصدار':' | اكتمل فحص بيانات التصوير');
    renderTimeTimeline();
   }
   async function waybackResolveMetadata(point,zoom,key){
@@ -2643,9 +2645,9 @@ if (maptilersdk && maptilersdk.config) {
      try{localStorage.setItem(cacheKey,JSON.stringify(local));}catch(e){console.warn('Wayback cache save',e);}
      const newest=waybackNewestPrimary();
      left.innerHTML=waybackItems.map(i=>'<option value="'+i.releaseNum+'">'+waybackDisplayDate(i)+' · أرشيف '+i.releaseDateLabel+'</option>').join('');
-     left.value=String(waybackItems.length>1?waybackItems[0].releaseNum:newest.releaseNum);
-     right.innerHTML='<option value="'+newest.releaseNum+'">'+waybackDisplayDate(newest)+' · أحدث صورة متاحة</option>';
-     right.value=String(newest.releaseNum);right.disabled=true;el('arkanTimeTarget').value='left';el('arkanTimeTarget').disabled=true;
+     left.value=String(waybackItems[0].releaseNum);
+     right.innerHTML=waybackItems.map(i=>'<option value="'+i.releaseNum+'">'+waybackOptionLabel(i)+'</option>').join('');
+     right.value=String(newest.releaseNum);right.disabled=false;el('arkanTimeTarget').value='left';el('arkanTimeTarget').disabled=false;
      try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
      if(map&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==newest.releaseNum)){
       currentMapStyle='WAYBACK';currentWaybackRelease=newest.releaseNum;map.setStyle(waybackStyle(newest));
@@ -2677,18 +2679,18 @@ if (maptilersdk && maptilersdk.config) {
  function applyTimeCompareDates(){
   if(!waybackItems.length)return;
   const leftItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeLeftDate').value));
-  const rightItem=waybackNewestPrimary();
-  if(rightItem)el('arkanTimeRightDate').value=String(rightItem.releaseNum);
+  const rightItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeRightDate').value));
   if(leftItem&&timeCompareLeftMap)timeCompareLeftMap.setStyle(waybackStyle(leftItem));
   if(rightItem&&timeCompareRightMap)timeCompareRightMap.setStyle(waybackStyle(rightItem));
-  const leftDate=waybackDisplayDate(leftItem),rightDate=waybackDisplayDate(rightItem);
-   const leftSource=leftItem?.meta?.provider||leftItem?.meta?.source||'',rightSource=rightItem?.meta?.provider||rightItem?.meta?.source||'';
-   el('arkanTimeStatus').textContent='اليسار: '+waybackDateKind(leftItem)+' '+leftDate+' (نشر '+(leftItem?.releaseDateLabel||'—')+') '+leftSource+' | اليمين: '+waybackDateKind(rightItem)+' '+rightDate+' (نشر '+(rightItem?.releaseDateLabel||'—')+') '+rightSource;
+  const label=i=>waybackDateKind(i)+' '+waybackDisplayDate(i)+' (نشر '+(i?.releaseDateLabel||'—')+')';
+  const leftSource=leftItem?.meta?.provider||leftItem?.meta?.source||'',rightSource=rightItem?.meta?.provider||rightItem?.meta?.source||'';
+  el('arkanTimeStatus').textContent='اليسار: '+label(leftItem)+' '+leftSource+' | اليمين: '+label(rightItem)+' '+rightSource;
   renderTimeTimeline();
  }
  function renderTimeTimeline(){
   const box=el('arkanTimeTimeline');if(!box||!waybackItems.length)return;
-  const selected=Number(el('arkanTimeLeftDate').value),selectedItem=waybackItems.find(i=>i.releaseNum===selected);
+  const target=el('arkanTimeTarget')?.value||'left';
+  const selected=Number(el(target==='right'?'arkanTimeRightDate':'arkanTimeLeftDate').value),selectedItem=waybackItems.find(i=>i.releaseNum===selected);
   const selectedDate=waybackItemDate(selectedItem||waybackItems[0]);
   if(!waybackTimelineYear)waybackTimelineYear=selectedDate.slice(0,4);
   if(!waybackTimelineMonth)waybackTimelineMonth=selectedDate.slice(5,7);
@@ -2724,7 +2726,7 @@ if (maptilersdk && maptilersdk.config) {
    setTimeout(()=>{map.resize();timeCompareLeftMap?.resize();timeCompareRightMap?.resize();syncTimeCompare();updateTimeClip();},120);
   }else{
    // Keep the right-hand (newer selected) comparison date as the main satellite image.
-   const chosen=waybackNewestPrimary();
+   const chosen=waybackItems.find(i=>i.releaseNum===Number(el('arkanTimeRightDate')?.value))||waybackNewestPrimary();
    if(chosen){try{localStorage.setItem('arkan_primary_wayback_release',String(chosen.releaseNum));}catch(_){}currentMapStyle='WAYBACK';map.setStyle(waybackStyle(chosen));}
    map.off('move',syncTimeCompare);
    setTimeout(()=>{map.resize();},100);
@@ -2739,7 +2741,8 @@ if (maptilersdk && maptilersdk.config) {
   const year=event.target.closest('[data-wayback-year]');if(year){waybackTimelineYear=year.dataset.waybackYear;const first=waybackItems.find(i=>waybackItemDate(i).startsWith(waybackTimelineYear+'-'));waybackTimelineMonth=first?waybackItemDate(first).slice(5,7):'01';renderTimeTimeline();return;}
   const month=event.target.closest('[data-wayback-month]');if(month){waybackTimelineMonth=month.dataset.waybackMonth;renderTimeTimeline();return;}
   const button=event.target.closest('[data-wayback-release]');if(!button)return;
-  const select=el('arkanTimeLeftDate');select.value=button.dataset.waybackRelease;
+  const target=el('arkanTimeTarget')?.value||'left';
+  const select=el(target==='right'?'arkanTimeRightDate':'arkanTimeLeftDate');select.value=button.dataset.waybackRelease;
   const chosen=waybackItems.find(i=>i.releaseNum===Number(select.value));if(chosen){waybackTimelineYear=waybackItemDate(chosen).slice(0,4);waybackTimelineMonth=waybackItemDate(chosen).slice(5,7);}
   applyTimeCompareDates();
  });
