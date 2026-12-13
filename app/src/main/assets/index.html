@@ -2488,10 +2488,13 @@ if (maptilersdk && maptilersdk.config) {
    }
    // Keep only imagery with verified acquisition dates; archive publication dates are not capture dates.
    const withMetadata=await Promise.all(unique.map(async item=>Object.assign(item,{meta:await waybackMetadata(item,point,tile.z)})));
-   return withMetadata.filter(item=>item.meta?.captureDateLabel)
-    .sort((a,b)=>a.meta.captureDateLabel.localeCompare(b.meta.captureDateLabel)||a.releaseDateLabel.localeCompare(b.releaseDateLabel));
+   // Do not hide locally available imagery when Esri's separate capture-metadata
+   // service has no response for a release. Keep the archive date visible and label it honestly.
+   return withMetadata
+    .sort((a,b)=>(a.meta?.captureDateLabel||a.releaseDateLabel).localeCompare(b.meta?.captureDateLabel||b.releaseDateLabel)||a.releaseDateLabel.localeCompare(b.releaseDateLabel));
   }
-  function waybackDisplayDate(item){return item?.meta?.captureDateLabel||'تاريخ التصوير غير متوفر';}
+  function waybackDisplayDate(item){return item?.meta?.captureDateLabel||('أرشيف '+(item?.releaseDateLabel||'تاريخ غير متوفر'));}
+  function waybackDateKind(item){return item?.meta?.captureDateLabel?'تاريخ التصوير':'تاريخ إصدار الأرشيف (ليس تاريخ التصوير)';}
   let waybackLookupKey='';
   let waybackLookupTimer=null;
   async function loadWaybackCatalog(){
@@ -2514,14 +2517,14 @@ if (maptilersdk && maptilersdk.config) {
     const options=waybackItems.map(item=>'<option value="'+item.releaseNum+'">'+waybackDisplayDate(item)+' · إصدار أرشيف '+item.releaseDateLabel+'</option>').join('');
     left.innerHTML=options;
     const newest=waybackItems[waybackItems.length-1];
-    right.innerHTML='<option value="'+newest.releaseNum+'">'+waybackDisplayDate(newest)+' · أحدث تصوير متاح</option>';
+    right.innerHTML='<option value="'+newest.releaseNum+'">'+waybackDisplayDate(newest)+' · أحدث صورة متاحة</option>';
     left.value=String(waybackItems.length>1?waybackItems[0].releaseNum:newest.releaseNum);
     right.value=String(newest.releaseNum);right.disabled=true;
     el('arkanTimeTarget').value='left';el('arkanTimeTarget').disabled=true;
     try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
     if(map){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(newest));}
     renderTimeTimeline();applyTimeCompareDates();
-    msg.textContent='اختر تاريخ الصورة من اليسار؛ اليمين مثبت على أحدث تصوير فعلي متاح ('+waybackDisplayDate(newest)+'). الإصدارات بلا تاريخ التقاط موثق مستبعدة.';   }catch(e){
+    msg.textContent='اختر التاريخ من اليسار للمقارنة؛ اليمين يعرض أحدث صورة محلية متاحة ('+waybackDisplayDate(newest)+'). نوع التاريخ موضح لكل إصدار: تصوير فعلي أو تاريخ أرشفة.';   }catch(e){
     if(waybackLookupKey===lookupKey)waybackLookupKey='';
     msg.textContent='تعذر فحص الصور المحلية: '+(e?.message||'تحقق من الإنترنت وأعد فتح المقارنة.');
     console.error('Wayback local imagery history',e);
@@ -2548,7 +2551,7 @@ if (maptilersdk && maptilersdk.config) {
   if(rightItem&&timeCompareRightMap)timeCompareRightMap.setStyle(waybackStyle(rightItem));
   const leftDate=waybackDisplayDate(leftItem),rightDate=waybackDisplayDate(rightItem);
    const leftSource=leftItem?.meta?.provider||leftItem?.meta?.source||'',rightSource=rightItem?.meta?.provider||rightItem?.meta?.source||'';
-   el('arkanTimeStatus').textContent='اليسار: تصوير '+leftDate+' (نشر '+(leftItem?.releaseDateLabel||'—')+') '+leftSource+' | اليمين: تصوير '+rightDate+' (نشر '+(rightItem?.releaseDateLabel||'—')+') '+rightSource;
+   el('arkanTimeStatus').textContent='اليسار: '+waybackDateKind(leftItem)+' '+leftDate+' (نشر '+(leftItem?.releaseDateLabel||'—')+') '+leftSource+' | اليمين: '+waybackDateKind(rightItem)+' '+rightDate+' (نشر '+(rightItem?.releaseDateLabel||'—')+') '+rightSource;
   renderTimeTimeline();
  }
  function renderTimeTimeline(){
