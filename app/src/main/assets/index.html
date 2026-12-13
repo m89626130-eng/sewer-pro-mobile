@@ -2425,16 +2425,24 @@ if (maptilersdk && maptilersdk.config) {
    const d=new Date(n);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);
   }
   async function waybackMetadata(item,point,zoom){
-   try{
-    if(!item.metadataLayerUrl)return null;
-    const layerId=Math.max(0,Math.min(13,23-Math.round(zoom)));
-    const params=new URLSearchParams({f:'json',where:'1=1',outFields:'SRC_DATE2,SRC_DATE,NICE_DESC,SRC_DESC,SAMP_RES,SRC_ACC',geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects',resultRecordCount:'5'});
-    const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString(),{signal:AbortSignal.timeout(12000)});
-    if(!res.ok)return null;
-    const data=await res.json(),a=data?.features?.[0]?.attributes;if(!a)return null;
-    const captureDateLabel=waybackCaptureLabel(a.SRC_DATE2)||waybackCaptureLabel(a.SRC_DATE);
-    return {captureDate:a.SRC_DATE2||a.SRC_DATE,captureDateLabel,provider:a.NICE_DESC||'',source:a.SRC_DESC||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC};
-   }catch(err){console.warn('Wayback capture metadata',item.releaseNum,err);return null;}
+   if(!item.metadataLayerUrl)return null;
+   const preferred=Math.max(0,Math.min(13,23-Math.round(zoom)));
+   const layerIds=[preferred,...Array.from({length:14},(_,i)=>i).filter(i=>i!==preferred)];
+   const params=new URLSearchParams({f:'json',where:'1=1',outFields:'*',geometry:JSON.stringify({spatialReference:{wkid:4326},x:point.lng,y:point.lat}),returnGeometry:'false',geometryType:'esriGeometryPoint',spatialRel:'esriSpatialRelIntersects',resultRecordCount:'10'});
+   for(const layerId of layerIds){
+    try{
+     const res=await fetch(item.metadataLayerUrl+'/'+layerId+'/query?'+params.toString(),{signal:AbortSignal.timeout(9000)});
+     if(!res.ok)continue;
+     const data=await res.json(),features=data?.features||[];
+     for(const feature of features){
+      const a=feature?.attributes||{};
+      const dateValue=a.SRC_DATE2??a.SRC_DATE??a.CAPTURE_DATE??a.AcquisitionDate??a.DATE;
+      const captureDateLabel=waybackCaptureLabel(dateValue);
+      if(captureDateLabel)return {captureDate:dateValue,captureDateLabel,provider:a.NICE_DESC||a.PROVIDER||'',source:a.SRC_DESC||a.SOURCE||'',resolution:a.SAMP_RES,accuracy:a.SRC_ACC,metadataLayer:layerId};
+     }
+    }catch(err){console.warn('Wayback metadata layer '+layerId+' release '+item.releaseNum,err);}
+   }
+   return null;
   }
   async function waybackLocalHistory(raw,point,zoom){
    const releases=Object.entries(raw).map(([release,v])=>({releaseNum:Number(release),releaseDateLabel:(v.itemTitle||v.title||'').match(/\\d{4}-\\d{2}-\\d{2}/)?.[0]||v.releaseDateLabel||'',itemTitle:v.itemTitle||v.title||'',metadataLayerUrl:v.metadataLayerUrl||'',itemURL:v.itemURL||''}))
@@ -2511,7 +2519,8 @@ if (maptilersdk && maptilersdk.config) {
     const raw=await response.json();
     const local=await waybackLocalHistory(raw,center,zoom);
     if(!local.length)throw new Error('لا توجد صور محلية متغيرة في هذا الموقع أو تعذر تحديدها.');
-    // Sorted by verified capture date, oldest to newest.
+    // Preserve every locally available image and show its actual capture date when metadata is available;
+    // otherwise show the archive publication date explicitly, never pretending it is the capture date.
     waybackItems=local.slice();
     if(!waybackItems.length)throw new Error('لا توجد صور بتاريخ التقاط موثق لهذا الموقع؛ لن نستخدم تاريخ إصدار الأرشيف بديلاً عن تاريخ التصوير.');
     const options=waybackItems.map(item=>'<option value="'+item.releaseNum+'">'+waybackDisplayDate(item)+' · إصدار أرشيف '+item.releaseDateLabel+'</option>').join('');
