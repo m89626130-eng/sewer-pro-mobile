@@ -932,6 +932,8 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" data-map-style="SATELLITE" class="active">أقمار صناعية</button>
     <button type="button" data-map-style="HYBRID">هجين</button>
     <button type="button" data-map-style="TOPO">تضاريس</button>
+     <button type="button" data-map-style="ESRI_IMAGERY">Esri صور جوية</button>
+     <button type="button" data-map-style="ESRI_TOPO">Esri طبوغرافي</button>
    </div>
    <div class="arkan-map-stage">
     <button type="button" id="arkanYearCompareButton" title="الأرشيف التاريخي والمقارنة" aria-label="الأرشيف التاريخي والمقارنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
@@ -2487,8 +2489,10 @@ if (maptilersdk && maptilersdk.config) {
   STREETS:mapStyles.STREETS||'streets-v2',
   SATELLITE:mapStyles.SATELLITE||'satellite',
   HYBRID:mapStyles.HYBRID||'hybrid',
-  TOPO:mapStyles.TOPO||'topo-v2'
- };
+  TOPO:mapStyles.TOPO||'topo-v2',
+   ESRI_IMAGERY:{version:8,sources:{esri:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',minzoom:0,maxzoom:23}},layers:[{id:'esri-imagery',type:'raster',source:'esri',paint:{'raster-fade-duration':0}}]},
+   ESRI_TOPO:{version:8,sources:{esri:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Tiles © Esri — Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCAN, Esri Japan, METI, Esri China (Hong Kong), OpenStreetMap contributors, and the GIS User Community',minzoom:0,maxzoom:19}},layers:[{id:'esri-topo',type:'raster',source:'esri',paint:{'raster-fade-duration':0}}]}
+  };
  function status(message,warning=false){
   const a=el('mapStatus'),b=el('mapPointStatus');
   if(a)a.textContent=message;
