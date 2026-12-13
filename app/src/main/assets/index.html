@@ -2470,13 +2470,24 @@ if (maptilersdk && maptilersdk.config) {
 }
 (function(){
  const el=id=>document.getElementById(id);
+ // Do not let a missing/late MapTiler SDK crash the rest of the application.
+ // Some Android WebView sessions can fail to load the remote SDK asset.
+ if(!maptilersdk){
+  const msg='الخريطة غير متاحة حالياً: تعذر تحميل مكتبة الخرائط. بقية أدوات البرنامج تعمل بشكل طبيعي.';
+  const a=el('mapStatus'),b=el('mapPointStatus');
+  if(a)a.textContent=msg;
+  if(b)b.textContent=msg;
+  console.warn('ARKAN: MapTiler SDK was not loaded; map module skipped.');
+  return;
+ }
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, timeCompareSyncFrame=0, waybackItems=[], waybackTimelineYear='', waybackTimelineMonth='', nasaArchiveLookupKey='';
- // Use MapTiler's SDK-native style references, as in the original implementation.
+ // Support SDK builds where MapStyle is not exposed as an enum.
+ const mapStyles=maptilersdk.MapStyle||{};
  const styles={
-  STREETS:maptilersdk.MapStyle.STREETS,
-  SATELLITE:maptilersdk.MapStyle.SATELLITE,
-  HYBRID:maptilersdk.MapStyle.HYBRID,
-  TOPO:maptilersdk.MapStyle.TOPO
+  STREETS:mapStyles.STREETS||'streets-v2',
+  SATELLITE:mapStyles.SATELLITE||'satellite',
+  HYBRID:mapStyles.HYBRID||'hybrid',
+  TOPO:mapStyles.TOPO||'topo-v2'
  };
  function status(message,warning=false){
   const a=el('mapStatus'),b=el('mapPointStatus');
