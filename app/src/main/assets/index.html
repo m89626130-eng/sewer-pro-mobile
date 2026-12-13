@@ -909,8 +909,8 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" data-map-style="TOPO">تضاريس</button>
    </div>
    <div class="arkan-map-stage">
-    <button type="button" id="arkanYearCompareButton" title="مقارنة الصور حسب السنة" aria-label="مقارنة الصور حسب السنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
-    <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">اختر السنة القديمة للمقارنة</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
+    <button type="button" id="arkanYearCompareButton" title="الأرشيف التاريخي والمقارنة" aria-label="الأرشيف التاريخي والمقارنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
+    <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">الأرشيف التاريخي — اختر تاريخ التصوير للمقارنة</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
    <div id="arkanOverlayFloatingTools" hidden style="position:absolute;inset:0;z-index:28;pointer-events:none">
     <label style="position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:11px;background:#172333ed;color:#fff;font-size:12px;font-weight:800;pointer-events:auto">شفافية <b id="arkanOverlayFloatValue">60%</b><input id="arkanOverlayFloatOpacity" type="range" min="0" max="100" value="60" style="width:105px;accent-color:#e5a52e"></label>
@@ -2753,22 +2753,29 @@ if (maptilersdk && maptilersdk.config) {
  }
  function refreshCompareYearOptions(){
   const select=el('arkanCompareYear');if(!select)return;
-  const years=Array.from({length:17},(_,i)=>String(2010+i));
-  const counts=new Map();waybackItems.forEach(item=>{const y=waybackItemDate(item).slice(0,4);if(years.includes(y))counts.set(y,(counts.get(y)||0)+1);});
+  const dates=waybackItems.filter(item=>{
+   const d=waybackItemDate(item);return /^20(1[0-9]|2[0-6])-/.test(d);
+  }).slice().sort((a,b)=>waybackItemDate(b).localeCompare(waybackItemDate(a))||Number(b.releaseNum)-Number(a.releaseNum));
   const previous=select.value;
-  select.innerHTML=years.map(y=>'<option value="'+y+'">'+y+(counts.has(y)?' — '+counts.get(y)+' صورة متاحة':' — لا توجد صورة مؤرشفة حالياً')+'</option>').join('');
-  if(years.includes(previous))select.value=previous;
-  else{const newest=waybackNewestPrimary(),ny=newest?Number(waybackItemDate(newest).slice(0,4)):2026;const defaults=years.filter(y=>Number(y)<ny&&counts.has(y));select.value=defaults.length?defaults[defaults.length-1]:(counts.size?[...counts.keys()].sort().pop():'2010');}
+  const label=item=>waybackDateKind(item)+' · '+waybackDisplayDate(item)+(item?.sourceType==='NASA_MODIS'?' · دقة متوسطة':' · '+(item?.releaseDateLabel||'أرشيف Esri'));
+  select.innerHTML=dates.map(item=>'<option value="'+item.releaseNum+'">'+label(item)+'</option>').join('');
+  select.disabled=!dates.length;
+  if(dates.some(item=>String(item.releaseNum)===previous))select.value=previous;
+  else{
+   const newest=waybackNewestPrimary(),newestDate=newest?waybackItemDate(newest):'';
+   const older=dates.filter(item=>waybackItemDate(item)<newestDate);
+   const chosen=older[0]||dates[dates.length-1];
+   if(chosen)select.value=String(chosen.releaseNum);
+  }
+  const hint=el('arkanYearCompareHint');
+  if(hint)hint.textContent=dates.length?'اختر تاريخ التصوير القديم من القائمة؛ الصورة الحديثة تبقى ثابتة. عدد التواريخ المتاحة: '+dates.length:'لم تُحمّل تواريخ أرشيف متاحة بين 2010 و2026 لهذا الموقع بعد.';
  }
  function startYearCompare(){
-  const year=el('arkanCompareYear')?.value;if(!year)return;
-  const matches=waybackItems.filter(i=>waybackItemDate(i).startsWith(year+'-'));
-  if(!matches.length){el('arkanYearCompareHint').textContent='لا توجد صورة مؤرشفة متاحة لهذه السنة في موقعك حالياً. اختر سنة أخرى من القائمة.';return;}
-  const esri=matches.filter(i=>i.sourceType!=='NASA_MODIS');
-  const old=(esri.length?esri:matches).slice().sort((a,b)=>waybackItemDate(a).localeCompare(waybackItemDate(b))).pop();
+  const chosen=waybackItems.find(i=>i.releaseNum===Number(el('arkanCompareYear')?.value));
+  if(!chosen){el('arkanYearCompareHint').textContent='التاريخ المحدد غير متوفر حالياً؛ انتظر تحميل الأرشيف أو اختر تاريخاً آخر.';return;}
   const latest=waybackNewestPrimary();
-  if(!latest){el('arkanYearCompareHint').textContent='الصورة الحديثة غير جاهزة بعد؛ انتظر تحميل أرشيف الصور.';return;}
-  el('arkanTimeLeftDate').value=String(old.releaseNum);
+  if(!latest){el('arkanYearCompareHint').textContent='الصورة الحديثة غير جاهزة بعد؛ انتظر تحميل الأرشيف.';return;}
+  el('arkanTimeLeftDate').value=String(chosen.releaseNum);
   el('arkanTimeRightDate').value=String(latest.releaseNum);
   el('arkanYearComparePopup').hidden=true;
   toggleTimeCompare(true);
