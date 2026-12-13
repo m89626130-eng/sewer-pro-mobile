@@ -938,7 +938,7 @@ table td,table th{border-color:#4a4a4a!important}
    <div class="arkan-map-stage">
     <button type="button" id="arkanYearCompareButton" title="مقارنة" aria-label="مقارنة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10a7.7 7.7 0 1 1 1.7 7.7"/><path d="M4.5 4.5V10h5.5"/><path d="M12 7v5l3.2 2"/></svg></button>
     <button type="button" id="mapLocateBtn" class="arkan-map-locate-icon" title="تحديد الموقع الحالي" aria-label="تحديد الموقع الحالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-13a7 7 0 1 0-14 0c0 6.8 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/><path d="M12 2V0M22 9h2"/></svg></button>
-   <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">مقارنة الصور — اختر تاريخ التصوير</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
+   <div id="arkanYearComparePopup" hidden><label for="arkanCompareYear">مقارنة</label><select id="arkanCompareYear" aria-label="السنة القديمة"></select><div class="year-compare-actions"><button type="button" id="arkanStartYearCompare">ابدأ المقارنة</button><button type="button" class="secondary" id="arkanCloseYearCompare">إغلاق</button></div><small id="arkanYearCompareHint">الصورة الحديثة تبقى كما هي؛ اختر سنة الصورة القديمة فقط.</small></div>
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
    <div id="arkanOverlayFloatingTools" hidden style="position:absolute;inset:0;z-index:28;pointer-events:none">
     <label style="position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:7px;padding:8px 10px;border-radius:11px;background:#172333ed;color:#fff;font-size:12px;font-weight:800;pointer-events:auto">شفافية <b id="arkanOverlayFloatValue">60%</b><input id="arkanOverlayFloatOpacity" type="range" min="0" max="100" value="60" style="width:105px;accent-color:#e5a52e"></label>
@@ -1116,7 +1116,7 @@ table td,table th{border-color:#4a4a4a!important}
     </div>
    </section>
    <section class="arkan-time-panel" >
-    <div class="arkan-time-heading"><strong>مقارنة الصور</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
+    <div class="arkan-time-heading"><strong>مقارنة</strong><button type="button" id="arkanTimeToggle">فتح المقارنة</button></div>
     <div id="arkanTimeControls" hidden>
      <div class="arkan-time-selects">
       <label>تاريخ الجهة اليسرى <select id="arkanTimeLeftDate"><option>جارٍ تحميل التواريخ...</option></select></label>
@@ -2054,7 +2054,7 @@ function arkanAiAsk(q){
  'تقرير أعمال البنية التحتية':'Infrastructure Works Report','يتضمن التقرير أقطار الأنابيب والمناسيب المسجلة، ومنسوب الأسفلت المدخل يدوياً فقط.':'The report includes pipe diameters, recorded elevations, and only the manually entered asphalt elevation.',
  'توقيع المهندس المشرف':'Supervising Engineer Signature','ختم المقاول':'Contractor Stamp','شوارع':'Streets','أقمار صناعية':'Satellite','هجين':'Hybrid','تضاريس':'Terrain',
  'البحث عن موقع بالإحداثيات':'Find Location by Coordinates','رقم Zone':'Zone Number','اذهب إلى الموقع':'Go to Location','أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.':'Point and measurement tools are available from the icons at the bottom-right of the map.',
- '📍 تحديد موقعي الحالي':'📍 Locate My Current Position','↩ العودة إلى خريطة العراق':'↩ Return to Iraq Map','⏳ الرجوع بالزمن – مقارنة الصور':'⏳ Historical Imagery Comparison',
+ '📍 تحديد موقعي الحالي':'📍 Locate My Current Position','↩ العودة إلى خريطة العراق':'↩ Return to Iraq Map','مقارنة':'⏳ Historical Imagery Comparison',
  'فتح المقارنة':'Open Comparison','تاريخ الجهة اليسرى':'Left Side Date','جارٍ تحميل التواريخ...':'Loading dates...','تاريخ الجهة اليمنى':'Right Side Date','يسار':'Left','يمين':'Right','الشريط الزمني يطبق على:':'Timeline applies to:','الجهة اليسرى':'Left Side','الجهة اليمنى':'Right Side',
  'اختر تاريخاً مستقلاً لكل جهة، واسحب المقبض العمودي لمقارنة الصور.':'Choose a separate date for each side and drag the vertical handle to compare imagery.',
  'إحداثيات الموقع الحالي':'Current Location Coordinates','حفظ نقطة الموقع على هذا الجهاز':'Save Location Point on This Device','لم يتم تحديد موقع بعد.':'No location has been selected yet.','النقاط المحفوظة':'Saved Points','0 نقطة':'0 points','النقطة':'Point','إجراء':'Action','لا توجد نقاط محفوظة.':'No saved points.','تحفظ النقاط محلياً على الهاتف ضمن بيانات التطبيق.':'Points are stored locally on this phone in the app data.',
