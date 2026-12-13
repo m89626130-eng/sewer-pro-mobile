@@ -1830,6 +1830,109 @@ html body section#layerHeights #layerExcavationReading {
 
 
 
+
+<style id="arkan-all-module-icons-v2">
+/* Unified high-resolution icon tiles throughout every module */
+#mainNav,#sewerNav{align-items:stretch;gap:9px;padding:9px 12px}
+#mainNav button[data-page],#sewerNav button[data-page]{
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ gap:4px!important;min-width:78px!important;min-height:67px!important;padding:7px 9px!important;
+ border:1px solid #526171!important;border-radius:11px!important;background:#202a36!important;
+ color:#e8edf4!important;font-size:10px!important;font-weight:800!important;line-height:1.25!important;
+ white-space:normal!important;text-align:center!important
+}
+#mainNav button[data-page].active,#sewerNav button[data-page].active{background:#254b35!important;border:2px solid #9acd32!important;color:#eaffd8!important}
+.arkan-vector-icon{width:29px;height:29px;min-width:29px;display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#mainNav .arkan-vector-icon,#sewerNav .arkan-vector-icon{width:27px;height:27px}
+.qty-tool{min-height:104px!important;border-radius:13px!important;gap:7px!important}
+.qty-tool .arkan-vector-icon{width:37px;height:37px;color:#d8e7f5}
+.qty-tool b{font-size:11px!important;line-height:1.3!important}
+.road-layer-toggle{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;min-height:62px!important}
+.road-layer-toggle .arkan-vector-icon{width:30px;height:30px;color:#d9a4b5}
+.road-layer-toggle .layer-arrow{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%)}
+.road-layer h4{position:relative}
+.card-head h3{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:4px!important;text-align:center!important;font-size:12px!important;line-height:1.3!important}
+.card-head h3 .arkan-vector-icon{width:28px;height:28px;color:#d5a2b3}
+.road-section-toggle{width:34px!important;height:34px!important}
+.arkan-home-icon svg{width:70%;height:70%}
+.arkan-map-tool-icon{position:relative!important}
+.arkan-map-tool-icon:after{content:attr(title);position:absolute;top:calc(100% + 2px);right:50%;transform:translateX(50%);font-size:9px;line-height:1.1;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+@media(max-width:600px){
+ #mainNav button[data-page],#sewerNav button[data-page]{min-width:68px!important;min-height:62px!important;padding:6px!important;font-size:9px!important}
+ .qty-tool{min-height:88px!important}
+ .qty-tool .arkan-vector-icon{width:32px;height:32px}
+ .card-head h3{font-size:11px!important}
+}
+</style>
+<script id="arkan-all-module-icons-v2-script">
+(()=>{
+ const paths={
+  home:'<path d="m3 11 9-8 9 8v10h-6v-6H9v6H3z"/>',
+  infra:'<path d="M3 8h6l3 4h9M3 16h6l3-4h9"/><circle cx="12" cy="12" r="2"/><path d="M3 5v6m0 2v6m18-11v3m0 2v3"/>',
+  roads:'<path d="M8 3 4 21M16 3l4 18M12 4v3m0 3v3m0 3v3"/>',
+  qty:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2M8 18h2m4 0h2"/>',
+  map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
+  survey:'<path d="M3 20 12 3l9 17zM7 14h10M12 3v17"/>',
+  excavation:'<path d="M3 18h18M5 18l3-7h8l3 7M9 11l2-5h5l2 5"/>',
+  report:'<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5"/>',
+  save:'<path d="M5 4h12l3 3v13H4V4zM8 4v6h8V4M8 20v-6h8v6"/>',
+  open:'<path d="M3 7h7l2 3h9v10H3zM3 7V4h8l2 3"/>',
+  print:'<path d="M6 8V3h12v5M5 18H3V9h18v9h-2M6 14h12v7H6z"/>',
+  export:'<path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/>',
+  pipe:'<path d="M3 8h18v8H3zM7 8v8m10-8v8"/>',
+  layer:'<path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',
+  measure:'<path d="m3 16 13-13 5 5L8 21zM7 13l3 3m1-7 3 3m1-7 3 3"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M19 13.5a7 7 0 0 0 0-3l2-1.5-2-3.5-2.4 1a8 8 0 0 0-2.6-1.5L13.5 2h-4L9 5a8 8 0 0 0-2.6 1.5L4 5.5 2 9l2 1.5a7 7 0 0 0 0 3L2 15l2 3.5 2.4-1A8 8 0 0 0 9 19l.5 3h4l.5-3a8 8 0 0 0 2.6-1.5l2.4 1L21 15z"/>',
+  pin:'<path d="M12 22s7-6 7-13a7 7 0 1 0-14 0c0 7 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/>',
+  calc:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/>'
+ };
+ function icon(k){return '<svg class="arkan-vector-icon" viewBox="0 0 24 24" aria-hidden="true">'+(paths[k]||paths.settings)+'</svg>'}
+ function choose(t,id){
+  const q=(t+' '+id).toLowerCase();
+  if(/home|الرئيسية/.test(q))return'home';
+  if(/infrastructure|sewer|pipe|manhole|شبك|صرف|بواري|منهول|بنية/.test(q))return'infra';
+  if(/road|طرق|طريق|طبقات|اسفلت/.test(q))return'roads';
+  if(/quant|volume|area|length|calc|حساب|كميات|مساح|حجوم|اطوال|أطوال/.test(q))return'qty';
+  if(/map|satellite|خرائط|خريطة|قمر/.test(q))return'map';
+  if(/survey|utm|coordinate|إحداث|مساحي/.test(q))return'survey';
+  if(/excavat|حف|تراب/.test(q))return'excavation';
+  if(/report|result|تقرير|نتائج|جداول/.test(q))return'report';
+  if(/save|حفظ/.test(q))return'save';
+  if(/open|فتح|import|استيراد/.test(q))return'open';
+  if(/print|pdf|طباعة/.test(q))return'print';
+  if(/export|تصدير|csv|excel/.test(q))return'export';
+  if(/layer|طبقة/.test(q))return'layer';
+  if(/measure|قياس|طول|زاوية/.test(q))return'measure';
+  if(/pin|point|نقطة|موقع/.test(q))return'pin';
+  if(/calc|حساب/.test(q))return'calc';
+  return'settings';
+ }
+ // Main and sewer section selectors become matching icon tiles without changing their data-page behavior.
+ document.querySelectorAll('#mainNav button[data-page],#sewerNav button[data-page]').forEach(b=>{
+  if(b.querySelector('.arkan-vector-icon'))return;
+  const label=b.textContent.trim();b.innerHTML=icon(choose(label,b.dataset.page))+'<span>'+label+'</span>';
+ });
+ // Quantity tool selectors use crisp vector icons rather than emoji.
+ document.querySelectorAll('.qty-tool').forEach(b=>{
+  const span=b.querySelector('span'),label=b.querySelector('b')?.textContent||b.textContent;
+  if(span){span.innerHTML=icon(choose(label,b.dataset.qty));}
+ });
+ // Road layer toggles and all card section headings receive a matching icon above their compact label.
+ document.querySelectorAll('.road-layer-toggle').forEach(b=>{
+  if(!b.querySelector('.arkan-vector-icon'))b.insertAdjacentHTML('afterbegin',icon('layer'));
+ });
+ document.querySelectorAll('.card-head h3,.sewer-all-sections .page-head h2').forEach(h=>{
+  if(h.querySelector('.arkan-vector-icon'))return;
+  const label=h.textContent.trim();if(label)h.insertAdjacentHTML('afterbegin',icon(choose(label,h.closest('.card')?.id||'')));
+ });
+ // Top-level project actions also use consistent vector marks while retaining their click handlers.
+ document.querySelectorAll('.top-actions button').forEach(b=>{
+  if(b.querySelector('.arkan-vector-icon'))return;
+  const label=b.textContent.trim();b.insertAdjacentHTML('afterbegin',icon(choose(label,b.id)));
+ });
+})();
+</script>
+
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
