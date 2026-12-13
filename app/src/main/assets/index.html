@@ -2771,14 +2771,12 @@ if (maptilersdk && maptilersdk.config) {
     const left=el('arkanTimeLeftDate'),right=el('arkanTimeRightDate'),msg=el('arkanTimeStatus');
     const center=map?map.getCenter():{lng:46.2,lat:31.0},zoom=map?map.getZoom():15,tile=waybackTileXY(center.lng,center.lat,zoom);
     const key=tile.z+'/'+tile.x+'/'+tile.y;if(key===waybackLookupKey)return;waybackLookupKey=key;
-    // NASA date catalog loads independently; an Esri Wayback failure must not hide 2010+ dates.
-    loadNasaDailyArchive(key);
     const cacheKey='arkan_wayback_local_history_'+key;
     let cachedUsed=false;
     try{
      const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');
-     if(Array.isArray(cached)&&cached.length){
-      waybackItems=cached.map(i=>({...i,meta:undefined}));
+     if(Array.isArray(cached)&&cached.some(i=>i.sourceType!=='NASA_MODIS')){
+      waybackItems=cached.filter(i=>i.sourceType!=='NASA_MODIS').map(i=>({...i,meta:undefined}));
       waybackRefreshDateUI();cachedUsed=true;
       const cachedNewest=waybackNewestPrimary();
       if(map&&cachedNewest&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==cachedNewest.releaseNum)){
