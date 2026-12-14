@@ -2848,29 +2848,37 @@ if (maptilersdk && maptilersdk.config) {
   const dateSelect=el('arkanCompareYear');
   if(!dateSelect)return;
   const previousDate=dateSelect.value;
-  const byCaptureDate=new Map();
-  waybackItems.filter(item=>item.sourceType!=='NASA_MODIS'&&item.meta?.captureDateLabel).forEach(item=>{
-   const date=String(item.meta.captureDateLabel).slice(0,10);
-   // Show only actual Esri capture dates from 2014 through 2026.
+  const byDate=new Map();
+  // Keep the proven 259 archive-catalog behaviour: the dropdown is populated
+  // from the official Wayback release catalog immediately. When Esri metadata
+  // is available, prefer the real source capture date; otherwise clearly mark
+  // the catalog release date instead of leaving the dropdown empty.
+  waybackItems.filter(item=>item.sourceType!=='NASA_MODIS').forEach(item=>{
+   const hasCapture=!!item.meta?.captureDateLabel;
+   const date=String(hasCapture?item.meta.captureDateLabel:item.releaseDateLabel||'').slice(0,10);
    if(!/^20(1[4-9]|2[0-6])-\d{2}-\d{2}$/.test(date))return;
-   const old=byCaptureDate.get(date);
-   if(!old||Number(item.releaseNum)>Number(old.releaseNum))byCaptureDate.set(date,item);
+   const old=byDate.get(date);
+   if(!old||Number(item.releaseNum)>Number(old.item.releaseNum)||
+      (hasCapture&&!old.hasCapture))byDate.set(date,{item,hasCapture});
   });
-  // Newest actual capture date first, descending to the oldest available in 2014.
-  const dates=[...byCaptureDate.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
-  dateSelect.innerHTML=dates.map(([date,item])=>{
+  // Newest available date first, back to the oldest Wayback release in 2014.
+  const dates=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+  dateSelect.innerHTML=dates.map(([date,entry])=>{
    const parts=date.split('-');
-   return '<option value="'+item.releaseNum+'">'+parts[2]+'/'+parts[1]+'/'+parts[0]+'</option>';
+   const label=parts[2]+'/'+parts[1]+'/'+parts[0];
+   return '<option value="'+entry.item.releaseNum+'">'+label+(entry.hasCapture?'':' · تاريخ الأرشيف')+'</option>';
   }).join('');
   dateSelect.disabled=!dates.length;
   if(dates.length){
-   const previousExists=dates.some(([,item])=>String(item.releaseNum)===previousDate);
-   dateSelect.value=previousExists?previousDate:String(dates[0][1].releaseNum);
+   const previousExists=dates.some(([,entry])=>String(entry.item.releaseNum)===previousDate);
+   dateSelect.value=previousExists?previousDate:String(dates[0][1].item.releaseNum);
   }
   const hint=el('arkanYearCompareHint');
   if(hint){
-   if(!dates.length)hint.textContent='جارٍ تحميل تواريخ التصوير الفعلية من Esri، أو لا توجد تواريخ موثقة لهذا الموقع حتى الآن.';
-   else hint.textContent='عدد التواريخ المتاحة: '+dates.length+'؛ تبدأ القائمة بأحدث صورة وتنتهي بأقدم صورة متاحة في 2014. الصورة الحديثة المرجعية تبقى ثابتة.';
+   const captureCount=dates.filter(([,entry])=>entry.hasCapture).length;
+   if(!dates.length)hint.textContent='جارٍ تحميل تواريخ أرشيف Esri Wayback؛ تحقق من الاتصال بالإنترنت.';
+   else if(captureCount===dates.length)hint.textContent='عدد تواريخ التصوير الفعلية: '+captureCount+'؛ من الأحدث إلى الأقدم حتى 2014. الصورة الحديثة تبقى ثابتة.';
+   else hint.textContent='عدد التواريخ: '+dates.length+'؛ تواريخ التصوير الفعلية المتوفرة: '+captureCount+'. التواريخ المعلّمة «تاريخ الأرشيف» هي تاريخ إصدار Esri وليست تاريخ التقاط الصورة. الصورة الحديثة تبقى ثابتة.';
   }
  }
  function startYearCompare(){
