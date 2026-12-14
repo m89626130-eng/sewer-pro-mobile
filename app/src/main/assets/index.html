@@ -3388,7 +3388,7 @@ if (maptilersdk && maptilersdk.config) {
  function arkanLayoutCapture(){
   return !!(arkanLayoutSnapshot&&arkanLayoutSnapshot.startsWith('data:image/')&&arkanLayoutSnapshot.length>1000);
  }
- function arkanLayoutRequestCapture(){
+ async function arkanLayoutRequestCapture(){
   if(arkanLayoutCapturePending)return;
   if(!map||!map.getCanvas()){el('arkanLayoutStatus').textContent='الخريطة غير جاهزة بعد.';return;}
   arkanLayoutCapturePending=true;
