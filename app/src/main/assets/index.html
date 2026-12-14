@@ -3442,7 +3442,20 @@ if (maptilersdk && maptilersdk.config) {
   const headY=95,footH=95,sideW=Math.round(W*.21),mapX=pad,mapY=headY+20,mapW=W-sideW-pad*3,mapH=H-mapY-footH-pad;
   const img=new Image();
   img.onload=()=>{
-   ctx.drawImage(img,mapX,mapY,mapW,mapH);ctx.strokeStyle='#526273';ctx.lineWidth=2;ctx.strokeRect(mapX,mapY,mapW,mapH);
+   ctx.drawImage(img,mapX,mapY,mapW,mapH);
+   if(el('arkanLayoutGrid')?.checked){
+    try{
+     const b=map.getBounds(),niceStep=span=>{const raw=span/5,p=Math.pow(10,Math.floor(Math.log10(Math.max(raw,1e-8)))),v=raw/p;return (v>=5?5:v>=2?2:1)*p;};
+     const lonStep=niceStep(b.getEast()-b.getWest()),latStep=niceStep(b.getNorth()-b.getSouth());
+     const cssW=map.getCanvas().clientWidth||map.getCanvas().width,cssH=map.getCanvas().clientHeight||map.getCanvas().height;
+     const project=(lon,lat)=>{const p=map.project([lon,lat]);return {x:mapX+(p.x/cssW)*mapW,y:mapY+(p.y/cssH)*mapH};};
+     ctx.save();ctx.strokeStyle='rgba(255,255,255,.82)';ctx.lineWidth=Math.max(1,pxPerMm*.10);ctx.fillStyle='#14283b';ctx.font='bold '+Math.round(pxPerMm*2.2)+'px Arial';
+     for(let lon=Math.ceil(b.getWest()/lonStep)*lonStep;lon<=b.getEast()+lonStep*.001;lon+=lonStep){const p1=project(lon,b.getSouth()),p2=project(lon,b.getNorth());ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();ctx.fillText(lon.toFixed(4)+'°',p1.x+5,mapY+mapH-9);}
+     for(let lat=Math.ceil(b.getSouth()/latStep)*latStep;lat<=b.getNorth()+latStep*.001;lat+=latStep){const p1=project(b.getWest(),lat),p2=project(b.getEast(),lat);ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();ctx.fillText(lat.toFixed(4)+'°',mapX+7,p1.y-5);}
+     ctx.restore();
+    }catch(gridError){console.warn('Layout coordinate grid unavailable',gridError);}
+   }
+   ctx.strokeStyle='#526273';ctx.lineWidth=2;ctx.strokeRect(mapX,mapY,mapW,mapH);
    const sx=mapX+mapW+pad,sw=sideW;let y=mapY+35;
    if(el('arkanLayoutNorth').checked){ctx.textAlign='center';ctx.fillStyle='#17212b';ctx.font='bold 65px Arial';ctx.fillText('↑',sx+sw/2,y+45);ctx.font='bold 19px Arial';ctx.fillText('N — NORTH',sx+sw/2,y+72);y+=115;}
    if(el('arkanLayoutLegend').checked){
