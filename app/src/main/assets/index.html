@@ -3597,7 +3597,28 @@ if (maptilersdk && maptilersdk.config) {
   // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
- map.on('error',event=>{const detail=event&&event.error&&event.error.message?event.error.message:'تعذر تحميل بيانات الخريطة';status('خطأ تحميل الخريطة: '+detail,true);console.error('ARKAN map error',event);});
+ let arkanMapImageFallbackActive=false;
+ map.on('error',event=>{
+  const err=event&&event.error,detail=err&&err.message?err.message:'تعذر تحميل بيانات الخريطة';
+  const sourceId=String(event&&event.sourceId||'');
+  const imageFailure=/could not load image|failed to load image|image.*decode|unsupported image/i.test(detail);
+  const archiveStyle=currentMapStyle==='WAYBACK'||currentMapStyle==='NASA_MODIS'||sourceId==='wayback'||sourceId==='nasa_modis';
+  console.error('ARKAN map error details',{message:detail,sourceId,sourceType:event&&event.sourceType,url:err&&err.url,status:err&&err.status,tile:event&&event.tile,event});
+  // Wayback/NASA tiles can return a non-image response for an unavailable tile.
+  // Keep the historical catalog intact, but switch the visible base map to the
+  // stable Esri World Imagery raster source instead of leaving a broken map.
+  if(imageFailure&&archiveStyle&&!arkanMapImageFallbackActive){
+   arkanMapImageFallbackActive=true;
+   currentMapStyle='ESRI_IMAGERY';
+   try{map.setStyle(styles.ESRI_IMAGERY);status('تعذر تحميل بلاطة من الأرشيف لهذا الموقع؛ تم عرض الصورة الجوية الأساسية بدلاً منها.',false);}
+   catch(fallbackError){console.error('ARKAN imagery fallback failed',fallbackError);status('تعذر تحميل بلاطة الصورة الجوية. تحقق من اتصال الإنترنت.',true);}
+   setTimeout(()=>{arkanMapImageFallbackActive=false;},2500);
+   return;
+  }
+  // Do not surface recoverable tile/image errors as a fatal map failure.
+  if(imageFailure&&sourceId){status('جارٍ إعادة تحميل صورة الخريطة…',false);return;}
+  status('خطأ تحميل الخريطة: '+detail,true);
+ });
  document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
   const name=btn.dataset.mapStyle;currentMapStyle=name;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
   map.setStyle(styles[name]);
