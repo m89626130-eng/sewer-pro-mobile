@@ -12,6 +12,9 @@ import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.util.Base64;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -554,6 +557,35 @@ public class MainActivity extends Activity {
                     }
                 });
             }, "ARKAN-OSM-download").start();
+        }
+
+        @JavascriptInterface public void captureMapPreview(String callbackId, float x, float y, float width, float height) {
+            runOnUiThread(() -> {
+                try {
+                    if (webView == null || width < 10 || height < 10) throw new IllegalStateException("Map preview area is unavailable");
+                    float scale = webView.getScale();
+                    int left = Math.max(0, Math.round(x * scale));
+                    int top = Math.max(0, Math.round(y * scale));
+                    int right = Math.min(webView.getWidth(), Math.round((x + width) * scale));
+                    int bottom = Math.min(webView.getHeight(), Math.round((y + height) * scale));
+                    if (right <= left || bottom <= top) throw new IllegalStateException("Invalid map preview bounds");
+                    Bitmap whole = Bitmap.createBitmap(webView.getWidth(), webView.getHeight(), Bitmap.Config.ARGB_8888);
+                    webView.draw(new Canvas(whole));
+                    Bitmap crop = Bitmap.createBitmap(whole, left, top, right - left, bottom - top);
+                    whole.recycle();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    crop.compress(Bitmap.CompressFormat.JPEG, 94, out);
+                    crop.recycle();
+                    String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                    String script = "window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
+                            + JSONObject.quote(callbackId) + "," + JSONObject.quote(dataUrl) + ")";
+                    webView.evaluateJavascript(script, null);
+                } catch (Exception e) {
+                    Log.e("ARKAN_LAYOUT", "Native map preview capture failed", e);
+                    if (webView != null) webView.evaluateJavascript("window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
+                            + JSONObject.quote(callbackId) + ", '')", null);
+                }
+            });
         }
 
         @JavascriptInterface public void saveFile(String fileName, String mimeType, String base64) {
