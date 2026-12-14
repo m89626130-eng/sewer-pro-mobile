@@ -2501,7 +2501,7 @@ if (maptilersdk && maptilersdk.config) {
  const mapStyles=maptilersdk.MapStyle||{};
  const styles={
   STREETS:mapStyles.STREETS||'streets-v2',
-  SATELLITE:mapStyles.SATELLITE||'satellite',
+  SATELLITE:{version:8,sources:{base:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Tiles © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxzoom:19}},layers:[{id:'base-raster',type:'raster',source:'base'}]},
   HYBRID:mapStyles.HYBRID||'hybrid',
   TOPO:mapStyles.TOPO||'topo-v2',
    ESRI_IMAGERY:{version:8,sources:{esri:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',minzoom:0,maxzoom:23}},layers:[{id:'esri-imagery',type:'raster',source:'esri',paint:{'raster-fade-duration':0}}]},
