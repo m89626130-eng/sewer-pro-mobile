@@ -3385,6 +3385,8 @@ if (maptilersdk && maptilersdk.config) {
  // Print & Export Layout: capture the actual WebGL map canvas (satellite tiles included).
  let arkanLayoutSnapshot='';
  let arkanLayoutCapturePending=false;
+ function arkanLayoutSetActionsEnabled(enabled){['arkanLayoutPrint','arkanLayoutPNG','arkanLayoutJPG','arkanLayoutShare'].forEach(id=>{const b=el(id);if(b){b.disabled=!enabled;b.setAttribute('aria-disabled',String(!enabled));b.style.opacity=enabled?'1':'.45';b.style.pointerEvents=enabled?'':'none';}});}
+ function arkanLayoutFreezeMap(freeze){if(!map)return;['dragPan','touchZoomRotate','doubleClickZoom'].forEach(k=>{try{const h=map[k];if(h&&typeof h[freeze?'disable':'enable']==='function')h[freeze?'disable':'enable']();}catch(e){}});}
  function arkanLayoutCapture(){
   return !!(arkanLayoutSnapshot&&arkanLayoutSnapshot.startsWith('data:image/')&&arkanLayoutSnapshot.length>1000);
  }
@@ -3393,13 +3395,15 @@ if (maptilersdk && maptilersdk.config) {
   if(!map||!map.getCanvas()){el('arkanLayoutStatus').textContent='الخريطة غير جاهزة بعد.';return;}
   arkanLayoutCapturePending=true;
   arkanLayoutSnapshot='';
+  arkanLayoutSetActionsEnabled(false);
   arkanLayoutRefresh();
   const status=el('arkanLayoutStatus');
   if(status)status.textContent='جارٍ تجهيز صورة الخريطة الجوية لقسم التخطيط...';
   const fail=(message)=>{
    arkanLayoutSnapshot='';
    arkanLayoutRefresh();
-   const n=el('arkanLayoutStatus');if(n)n.textContent=message;
+   const n=el('arkanLayoutStatus');if(n)n.textContent=message+' يمكنك إعادة المحاولة من زر «معاينة وتحديث».';
+   arkanLayoutSetActionsEnabled(false);
    arkanLayoutCapturePending=false;
   };
   const finish=(data)=>{
@@ -3418,7 +3422,8 @@ if (maptilersdk && maptilersdk.config) {
      arkanLayoutRefresh();
      const preview=el('arkanLayoutPreviewHost')?.querySelector('.arkan-layout-map img');
      if(!preview||!preview.complete||preview.naturalWidth<64)throw new Error('لم تظهر الصورة داخل ورقة التخطيط');
-     const n=el('arkanLayoutStatus');if(n)n.textContent='ظهرت صورة الخريطة الجوية داخل ورقة التخطيط بنجاح ('+img.naturalWidth+' × '+img.naturalHeight+' بكسل).';
+     const n=el('arkanLayoutStatus');if(n)n.textContent='اكتمل تحميل طبقات الخريطة والتقاطها بنجاح ('+img.naturalWidth+' × '+img.naturalHeight+' بكسل). يمكنك الآن الحفظ أو التصدير.';
+     arkanLayoutSetActionsEnabled(true);
      arkanLayoutCapturePending=false;
     }catch(e){fail('لم يتم اعتماد الصورة: '+(e.message||'تعذر التحقق من صورة الخريطة')+'.');}
    };
@@ -3494,7 +3499,7 @@ if (maptilersdk && maptilersdk.config) {
   const sheet=host.querySelector('.arkan-layout-sheet');if(sheet){sheet.style.transformOrigin='top left';const max=Math.max(0,host.clientWidth-20),factor=Math.min(1,max/(sheet.offsetWidth||1));sheet.style.transform='scale('+factor+')';host.style.height=(sheet.offsetHeight*factor+20)+'px';}
   el('arkanLayoutStatus').textContent='تم تحديث المعاينة. العناصر: '+mapExportFeatures().features.length+' عنصر؛ صورة الخريطة: '+(arkanLayoutSnapshot?'جاهزة':'بانتظار التصوير')+'.';
  }
- function arkanLayoutOpen(){const panel=el('arkanPrintLayoutPanel');panel.hidden=false;arkanLayoutSnapshot='';arkanLayoutRefresh();panel.scrollIntoView({behavior:'smooth',block:'start'});const status=el('arkanLayoutStatus');if(status)status.textContent='تم فتح قسم التخطيط؛ جارٍ التقاط صورة الخريطة الجوية تلقائياً...';setTimeout(()=>{try{map.resize();map.triggerRepaint();}catch(e){}arkanLayoutRequestCapture();},900);}
+ function arkanLayoutOpen(){const panel=el('arkanPrintLayoutPanel');panel.hidden=false;arkanLayoutFreezeMap(true);arkanLayoutSnapshot='';arkanLayoutSetActionsEnabled(false);arkanLayoutRefresh();panel.scrollIntoView({behavior:'smooth',block:'start'});const status=el('arkanLayoutStatus');if(status)status.textContent='تم تثبيت الخريطة داخل قسم التخطيط. جارٍ انتظار اكتمال تحميل الطبقات ثم التقاط الصورة تلقائياً...';setTimeout(()=>{try{map.resize();map.triggerRepaint();}catch(e){}arkanLayoutRequestCapture();},900);}
  function arkanLayoutPrint(){
   const root=document.createElement('div');root.id='arkanPrintLayoutPrintRoot';root.innerHTML=arkanLayoutBuild();document.body.appendChild(root);
   const sheet=root.querySelector('.arkan-layout-sheet'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
@@ -3507,7 +3512,7 @@ if (maptilersdk && maptilersdk.config) {
  }
  function arkanLayoutImage(format,action){
   arkanLayoutCapture();
-  if(!arkanLayoutSnapshot){el('arkanLayoutStatus').textContent='تعذر التقاط الخريطة؛ قد يمنع مصدر الخريطة تصويرها.';return;}
+  if(!arkanLayoutSnapshot){el('arkanLayoutStatus').textContent=arkanLayoutCapturePending?'يرجى الانتظار حتى يكتمل تحميل جميع الطبقات والتقاط صورة الخريطة؛ سيتم تفعيل التصدير تلقائياً.':'لم تكتمل صورة الخريطة بعد. اضغط «معاينة وتحديث» لإعادة الالتقاط.';return;}
   const paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
   const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},dims=sizes[paper],mm=orientation==='landscape'?dims:[dims[1],dims[0]];
   const pxPerMm=300/25.4,canvas=document.createElement('canvas');canvas.width=Math.round(mm[0]*pxPerMm);canvas.height=Math.round(mm[1]*pxPerMm);
@@ -3555,7 +3560,7 @@ if (maptilersdk && maptilersdk.config) {
   img.src=arkanLayoutSnapshot;
  }
  el('arkanOpenPrintLayout')?.addEventListener('click',arkanLayoutOpen);
- el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
+ el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;arkanLayoutFreezeMap(false);});
  el('arkanLayoutPreview')?.addEventListener('click',arkanLayoutRequestCapture);
  el('arkanLayoutPrint')?.addEventListener('click',arkanLayoutPrint);
  el('arkanLayoutPNG')?.addEventListener('click',()=>arkanLayoutImage('png'));el('arkanLayoutJPG')?.addEventListener('click',()=>arkanLayoutImage('jpg'));el('arkanLayoutShare')?.addEventListener('click',()=>arkanLayoutImage('png','share'));
