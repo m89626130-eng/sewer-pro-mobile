@@ -25,6 +25,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.core.content.FileProvider;
 import android.widget.Toast;
 import android.speech.RecognizerIntent;
 import org.json.JSONObject;
@@ -568,6 +569,31 @@ public class MainActivity extends Activity {
                     startActivityForResult(intent, REQUEST_SAVE_FILE);
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "تعذر تجهيز الملف للحفظ", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void shareFile(String fileName, String mimeType, String base64) {
+            runOnUiThread(() -> {
+                try {
+                    byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                    java.io.File dir = new java.io.File(getCacheDir(), "shared_exports");
+                    if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create export folder");
+                    String safeName = (fileName == null || fileName.trim().isEmpty()) ? "ARKAN_SURVEY_Layout.png" : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                    java.io.File outFile = new java.io.File(dir, safeName);
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(outFile)) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    Uri contentUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", outFile);
+                    Intent share = new Intent(Intent.ACTION_SEND);
+                    share.setType((mimeType == null || mimeType.isEmpty()) ? "application/octet-stream" : mimeType);
+                    share.putExtra(Intent.EXTRA_STREAM, contentUri);
+                    share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(share, "مشاركة لوحة ARKAN SURVEY"));
+                } catch (Exception e) {
+                    Log.e("ARKAN_EXPORT", "Share failed", e);
+                    Toast.makeText(MainActivity.this, "تعذرت مشاركة الملف", Toast.LENGTH_LONG).show();
                 }
             });
         }
