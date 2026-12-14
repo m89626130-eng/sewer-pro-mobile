@@ -3446,13 +3446,38 @@ if (maptilersdk && maptilersdk.config) {
       const data=finalCanvas.toDataURL('image/jpeg',0.94);
       if(!data||!data.startsWith('data:image/jpeg;base64,')||data.length<1000)
        throw new Error('لم تُنتج الخريطة صورة صالحة');
-      // The WebView JavaScript parser on some Android builds rejects await in this
-      // capture callback. Keep this path fully synchronous and let the preview IMG
-      // decode the generated JPEG naturally.
-      const verified={width:finalCanvas.width,height:finalCanvas.height};
-      arkanLayoutSnapshot=data;
-      arkanLayoutRefresh();
-      setStatus('ظهرت صورة الخريطة وتم التحقق من تفاصيلها فعلياً: '+verified.width+' × '+verified.height+' بكسل.');
+      // Do not trust canvas dimensions or JPEG length: WebGL can return a valid,
+      // correctly-sized image whose pixels are completely blank. Decode and inspect
+      // the actual captured pixels before showing a success message.
+      const verifyImage=new Image();
+      verifyImage.onload=()=>{
+       try{
+        const check=document.createElement('canvas');
+        check.width=verifyImage.naturalWidth;check.height=verifyImage.naturalHeight;
+        const checkCtx=check.getContext('2d',{willReadFrequently:true});
+        if(!checkCtx||check.width<64||check.height<64)throw new Error('الصورة المفكوكة غير صالحة');
+        checkCtx.drawImage(verifyImage,0,0);
+        const pixels=checkCtx.getImageData(0,0,check.width,check.height).data;
+        const colors=new Set();let min=255,max=0,total=0,samples=0;
+        for(let gy=1;gy<=12;gy++)for(let gx=1;gx<=12;gx++){
+         const x=Math.min(check.width-1,Math.floor(gx*check.width/13));
+         const y=Math.min(check.height-1,Math.floor(gy*check.height/13));
+         const i=(y*check.width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+         colors.add(((r>>4)<<8)|((g>>4)<<4)|(b>>4));
+         const lum=Math.round((r*299+g*587+b*114)/1000);
+         min=Math.min(min,lum);max=Math.max(max,lum);total+=lum;samples++;
+        }
+        const spread=max-min;
+        if(colors.size<8||spread<18)throw new Error('محتوى الصورة فارغ أو بلون واحد؛ لم يتم اعتمادها');
+        arkanLayoutSnapshot=data;
+        arkanLayoutRefresh();
+        setStatus('تم التقاط صورة الخريطة وفحص البكسلات فعلياً: '+check.width+' × '+check.height+' بكسل، '+colors.size+' درجات لونية مختلفة.');
+       }catch(verifyError){
+        finishFailure('لم تظهر صورة الخريطة داخل الالتقاط؛ تم رفض الصورة الفارغة أو غير الصالحة. '+(verifyError&&verifyError.message?verifyError.message:''));
+       }
+      };
+      verifyImage.onerror=()=>finishFailure('تعذر فك صورة الخريطة للتحقق منها؛ لم يتم اعتماد معاينة فارغة.');
+      verifyImage.src=data;
      }catch(err){
       finishFailure('اكتمل انتظار الطبقات لكن تعذر إنشاء صورة المعاينة: '+(err&&err.message?err.message:'خطأ غير معروف')+'.');
      }finally{restore();arkanLayoutCapturePending=false;}
