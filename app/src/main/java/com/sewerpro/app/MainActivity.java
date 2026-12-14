@@ -15,6 +15,10 @@ import android.util.Base64;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.PixelCopy;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -563,29 +567,72 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try {
                     if (webView == null || width < 10 || height < 10) throw new IllegalStateException("Map preview area is unavailable");
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                        captureMapPreviewLegacy(callbackId, x, y, width, height);
+                        return;
+                    }
                     float scale = webView.getScale();
-                    int left = Math.max(0, Math.round(x * scale));
-                    int top = Math.max(0, Math.round(y * scale));
-                    int right = Math.min(webView.getWidth(), Math.round((x + width) * scale));
-                    int bottom = Math.min(webView.getHeight(), Math.round((y + height) * scale));
-                    if (right <= left || bottom <= top) throw new IllegalStateException("Invalid map preview bounds");
-                    Bitmap whole = Bitmap.createBitmap(webView.getWidth(), webView.getHeight(), Bitmap.Config.ARGB_8888);
-                    webView.draw(new Canvas(whole));
-                    Bitmap crop = Bitmap.createBitmap(whole, left, top, right - left, bottom - top);
-                    whole.recycle();
-                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                    crop.compress(Bitmap.CompressFormat.JPEG, 94, out);
-                    crop.recycle();
-                    String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
-                    String script = "window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
-                            + JSONObject.quote(callbackId) + "," + JSONObject.quote(dataUrl) + ")";
-                    webView.evaluateJavascript(script, null);
+                    int[] location = new int[2];
+                    webView.getLocationInWindow(location);
+                    int left = Math.max(0, Math.round(location[0] + x * scale));
+                    int top = Math.max(0, Math.round(location[1] + y * scale));
+                    int right = Math.min(webView.getWidth() + location[0], Math.round(location[0] + (x + width) * scale));
+                    int bottom = Math.min(webView.getHeight() + location[1], Math.round(location[1] + (y + height) * scale));
+                    Rect source = new Rect(left, top, right, bottom);
+                    if (source.width() < 64 || source.height() < 64) throw new IllegalStateException("Invalid map preview bounds");
+                    Bitmap bitmap = Bitmap.createBitmap(source.width(), source.height(), Bitmap.Config.ARGB_8888);
+                    PixelCopy.request(getWindow(), source, bitmap, result -> {
+                        try {
+                            if (result != PixelCopy.SUCCESS) {
+                                bitmap.recycle();
+                                Log.e("ARKAN_LAYOUT", "PixelCopy failed with code " + result);
+                                captureMapPreviewLegacy(callbackId, x, y, width, height);
+                                return;
+                            }
+                            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 94, out);
+                            bitmap.recycle();
+                            String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                            String script = "window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
+                                    + JSONObject.quote(callbackId) + "," + JSONObject.quote(dataUrl) + ")";
+                            if (webView != null) webView.evaluateJavascript(script, null);
+                        } catch (Exception e) {
+                            Log.e("ARKAN_LAYOUT", "PixelCopy encode failed", e);
+                            captureMapPreviewLegacy(callbackId, x, y, width, height);
+                        }
+                    }, new Handler(Looper.getMainLooper()));
                 } catch (Exception e) {
                     Log.e("ARKAN_LAYOUT", "Native map preview capture failed", e);
-                    if (webView != null) webView.evaluateJavascript("window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
-                            + JSONObject.quote(callbackId) + ", '')", null);
+                    captureMapPreviewLegacy(callbackId, x, y, width, height);
                 }
             });
+        }
+
+        private void captureMapPreviewLegacy(String callbackId, float x, float y, float width, float height) {
+            try {
+                if (webView == null) throw new IllegalStateException("WebView unavailable");
+                float scale = webView.getScale();
+                int left = Math.max(0, Math.round(x * scale));
+                int top = Math.max(0, Math.round(y * scale));
+                int right = Math.min(webView.getWidth(), Math.round((x + width) * scale));
+                int bottom = Math.min(webView.getHeight(), Math.round((y + height) * scale));
+                if (right <= left || bottom <= top) throw new IllegalStateException("Invalid legacy preview bounds");
+                Bitmap whole = Bitmap.createBitmap(webView.getWidth(), webView.getHeight(), Bitmap.Config.ARGB_8888);
+                webView.draw(new Canvas(whole));
+                Bitmap crop = Bitmap.createBitmap(whole, left, top, right - left, bottom - top);
+                whole.recycle();
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                crop.compress(Bitmap.CompressFormat.JPEG, 94, out);
+                crop.recycle();
+                String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+                String script = "window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
+                        + JSONObject.quote(callbackId) + "," + JSONObject.quote(dataUrl) + ")";
+                if (webView != null) webView.evaluateJavascript(script, null);
+            } catch (Exception e) {
+                Log.e("ARKAN_LAYOUT", "Legacy map preview capture failed", e);
+                if (webView != null) webView.evaluateJavascript("window.arkanLayoutNativeCapture && window.arkanLayoutNativeCapture("
+                        + JSONObject.quote(callbackId) + ", '')", null);
+            }
         }
 
         @JavascriptInterface public void saveFile(String fileName, String mimeType, String base64) {
