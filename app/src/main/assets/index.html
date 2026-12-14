@@ -3441,12 +3441,45 @@ if (maptilersdk && maptilersdk.config) {
       // The map is now idle: every visible raster base tile and vector source
       // has completed loading. Freeze camera/input for this synchronous frame.
       const finalCanvas=map.getCanvas();
+      if(!finalCanvas||finalCanvas.width<64||finalCanvas.height<64)
+       throw new Error('أبعاد لوحة الخريطة غير صالحة');
       const data=finalCanvas.toDataURL('image/jpeg',0.94);
       if(!data||!data.startsWith('data:image/jpeg;base64,')||data.length<1000)
        throw new Error('لم تُنتج الخريطة صورة صالحة');
+      // A valid JPEG data URL can still contain a cleared/transparent WebGL frame.
+      // Decode it and inspect real pixels before declaring the preview ready.
+      const verified=await new Promise((resolve,reject)=>{
+       const probe=new Image();
+       probe.onload=()=>{
+        try{
+         if(probe.naturalWidth<64||probe.naturalHeight<64)throw new Error('أبعاد الصورة الناتجة غير صالحة');
+         const test=document.createElement('canvas');
+         test.width=32;test.height=32;
+         const ctx=test.getContext('2d',{willReadFrequently:true});
+         ctx.drawImage(probe,0,0,32,32);
+         const pixels=ctx.getImageData(0,0,32,32).data;
+         let min=255,max=0,opaque=0;
+         for(let k=0;k<pixels.length;k+=4){
+          const lum=Math.round((pixels[k]+pixels[k+1]+pixels[k+2])/3);
+          min=Math.min(min,lum);max=Math.max(max,lum);
+          if(pixels[k+3]>220)opaque++;
+         }
+         if(opaque<900||max-min<8)throw new Error('الصورة الملتقطة فارغة أو لا تحتوي تفاصيل الخريطة');
+         resolve({width:probe.naturalWidth,height:probe.naturalHeight});
+        }catch(e){reject(e);}
+       };
+       probe.onerror=()=>reject(new Error('تعذر فك ترميز صورة المعاينة'));
+       probe.src=data;
+      });
       arkanLayoutSnapshot=data;
       arkanLayoutRefresh();
-      setStatus('اكتمل تحميل الصورة الجوية والطبقات الأساسية والمتجهة، وتم تثبيت الخريطة والتقاط المعاينة بدقة '+finalCanvas.width+' × '+finalCanvas.height+' بكسل.');
+      const previewImage=el('arkanLayoutPreviewHost')?.querySelector('.arkan-layout-map img');
+      if(!previewImage||previewImage.complete===false||previewImage.naturalWidth<64){
+       arkanLayoutSnapshot='';
+       arkanLayoutRefresh();
+       throw new Error('تم التقاط البيانات لكن صورة الخريطة لم تظهر داخل ورقة المعاينة');
+      }
+      setStatus('ظهرت صورة الخريطة وتم التحقق من تفاصيلها فعلياً: '+verified.width+' × '+verified.height+' بكسل.');
      }catch(err){
       finishFailure('اكتمل انتظار الطبقات لكن تعذر إنشاء صورة المعاينة: '+(err&&err.message?err.message:'خطأ غير معروف')+'.');
      }finally{restore();arkanLayoutCapturePending=false;}
