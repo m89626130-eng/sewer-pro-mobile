@@ -978,6 +978,7 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <div class="arkan-map-actions">
     <button type="button" id="mapLayerExportToggle" class="arkan-red-map-btn">🗂️ الطبقات والتصدير</button>
+    <button type="button" id="arkanOpenPrintLayout" class="arkan-red-map-btn">📐 التخطيط</button>
     
     <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
    </div>
@@ -1028,14 +1029,14 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-primary" id="mapExportGeoJSON">تصدير GeoJSON</button>
      <button type="button" class="btn btn-primary" id="mapExportKML">تصدير KML</button>
      <button type="button" class="btn btn-green" id="mapQuickPDF">تقرير PDF سريع</button>
-     <button type="button" class="btn btn-primary" id="arkanOpenPrintLayout">🖨️ Print &amp; Export Layout</button>
+
     </div>
     <div id="mapExportStatus" class="help" style="margin-top:8px"></div>
    </section>
    <section id="arkanPrintLayoutPanel" hidden style="margin:12px 0;padding:14px;border:1px solid #b68a36;border-radius:12px;background:#f4f1e9;color:#17283b">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:16px">إعداد لوحة الطباعة والتصدير</strong><button type="button" id="arkanClosePrintLayout">إغلاق</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:16px">📐 قسم التخطيط — لوحة جاهزة للطباعة والمشاركة</strong><button type="button" id="arkanClosePrintLayout">إغلاق</button></div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(130px,1fr));gap:9px;margin:12px 0">
-     <label>حجم الورقة<select id="arkanLayoutPaper" style="width:100%;padding:8px"><option value="A3" selected>A3</option><option value="A4">A4</option><option value="A2">A2</option><option value="A1">A1</option></select></label>
+     <label>حجم الورقة<select id="arkanLayoutPaper" style="width:100%;padding:8px"><option value="A4" selected>A4</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option></select></label>
      <label>اتجاه الورقة<select id="arkanLayoutOrientation" style="width:100%;padding:8px"><option value="landscape" selected>أفقي</option><option value="portrait">عمودي</option></select></label>
      <label style="grid-column:1/-1">عنوان المخطط<input id="arkanLayoutTitle" type="text" value="ARKAN SURVEY — مخطط الموقع" style="width:100%;padding:9px"></label>
     </div>
@@ -1044,6 +1045,7 @@ table td,table th{border-color:#4a4a4a!important}
      <label><input type="checkbox" id="arkanLayoutNorth" checked> سهم الشمال</label>
      <label><input type="checkbox" id="arkanLayoutScale" checked> مقياس الرسم</label>
      <label><input type="checkbox" id="arkanLayoutCoords" checked> إحداثيات المركز</label>
+      <label><input type="checkbox" id="arkanLayoutGrid" checked> شبكة الإحداثيات</label>
      <label><input type="checkbox" id="arkanLayoutDate" checked> التاريخ</label>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1051,8 +1053,9 @@ table td,table th{border-color:#4a4a4a!important}
      <button type="button" class="btn btn-green" id="arkanLayoutPrint">تصدير PDF / طباعة</button>
      <button type="button" class="btn btn-primary" id="arkanLayoutPNG">حفظ PNG</button>
      <button type="button" class="btn btn-primary" id="arkanLayoutJPG">حفظ JPG</button>
+      <button type="button" class="btn btn-primary" id="arkanLayoutShare">مشاركة PNG</button>
     </div>
-    <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُدرج صورة الخريطة الحالية والقياسات والطبقات الظاهرة. اختر الإعدادات ثم اعرض المعاينة.</div>
+    <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُنشأ لوحة A4 افتراضياً بدقة إخراج 300 DPI، مع الخريطة والطبقات والقياسات وعناصر التخطيط.</div>
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
    <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">
@@ -3398,7 +3401,7 @@ if (maptilersdk && maptilersdk.config) {
   const uv=utm(center.lat,center.lng,zone),scale=arkanLayoutScaleInfo();
   const fc=mapExportFeatures(),counts={point:0,line:0,polygon:0};
   fc.features.forEach(f=>{const t=f.geometry?.type||'';if(t==='Point')counts.point++;else if(t.includes('Line'))counts.line++;else if(t.includes('Polygon'))counts.polygon++;});
-  const show=id=>el(id).checked;
+  const show=id=>!!el(id)?.checked;
   const widthMm=({A4:297,A3:420,A2:594,A1:841})[paper],heightMm=({A4:210,A3:297,A2:420,A1:594})[paper];
   const w=orientation==='landscape'?widthMm:heightMm,h=orientation==='landscape'?heightMm:widthMm;
   const legend=show('arkanLayoutLegend')?'<div class="arkan-layout-legend"><b>مفتاح الخريطة / LEGEND</b><div>🛰️ صورة الأقمار الصناعية</div><div style="color:#e00016">━ الشوارع وخطوط العمل</div><div style="color:#667085">▧ المباني</div><div style="color:#26734d">▱ القطاعات / القطع المتاحة في البيانات</div><div>● النقاط المحفوظة: '+counts.point+'</div><div style="color:#e00016">━ القياسات: '+counts.line+'</div><div>▱ المساحات: '+counts.polygon+'</div></div>':'';
@@ -3425,12 +3428,12 @@ if (maptilersdk && maptilersdk.config) {
   window.addEventListener('afterprint',cleanup,{once:true});setTimeout(()=>{if(root.isConnected)cleanup();},120000);
   if(window.SewerNative&&typeof window.SewerNative.printPage==='function')window.SewerNative.printPage();else window.print();
  }
- function arkanLayoutImage(format){
+ function arkanLayoutImage(format,action){
   arkanLayoutCapture();
   if(!arkanLayoutSnapshot){el('arkanLayoutStatus').textContent='تعذر التقاط الخريطة؛ قد يمنع مصدر الخريطة تصويرها.';return;}
   const paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
   const sizes={A4:[297,210],A3:[420,297],A2:[594,420],A1:[841,594]},dims=sizes[paper],mm=orientation==='landscape'?dims:[dims[1],dims[0]];
-  const pxPerMm=4,canvas=document.createElement('canvas');canvas.width=Math.round(mm[0]*pxPerMm);canvas.height=Math.round(mm[1]*pxPerMm);
+  const pxPerMm=300/25.4,canvas=document.createElement('canvas');canvas.width=Math.round(mm[0]*pxPerMm);canvas.height=Math.round(mm[1]*pxPerMm);
   const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,pad=42;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#24384c';ctx.lineWidth=3;ctx.strokeRect(14,14,W-28,H-28);
   const title=el('arkanLayoutTitle').value.trim()||'ARKAN SURVEY — Map Layout';
@@ -3456,7 +3459,7 @@ if (maptilersdk && maptilersdk.config) {
    if(el('arkanLayoutCoords').checked){const c=map.getCenter(),z=Math.max(1,Math.min(60,parseInt(el('mapZone')?.value||'38',10))),u=utm(c.lat,c.lng,z);ctx.fillText('Zone '+z+' | E '+u.E.toFixed(2)+' m | N '+u.Q.toFixed(2)+' m',pad,footerY);footerY+=25;ctx.fillText('Lat '+c.lat.toFixed(7)+' | Lon '+c.lng.toFixed(7),pad,footerY);}
    if(el('arkanLayoutDate').checked){ctx.textAlign='right';ctx.fillText(new Date().toLocaleString(),W-pad,H-footH+30);}
    ctx.textAlign='right';ctx.fillText(paper+' · '+orientation.toUpperCase(),W-pad,H-30);
-   canvas.toBlob(blob=>{if(!blob){el('arkanLayoutStatus').textContent='فشل إنشاء ملف PNG.';return;}const mime=format==='jpg'?'image/jpeg':'image/png',ext=format==='jpg'?'jpg':'png',url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ARKAN_SURVEY_Layout_'+paper+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);el('arkanLayoutStatus').textContent='تم إنشاء صورة '+ext.toUpperCase()+' كاملة للوحة الطباعة.';},format==='jpg'?'image/jpeg':'image/png',0.94);
+   canvas.toBlob(blob=>{if(!blob){el('arkanLayoutStatus').textContent='فشل إنشاء ملف الصورة.';return;}const mime=format==='jpg'?'image/jpeg':'image/png',ext=format==='jpg'?'jpg':'png',name='ARKAN_SURVEY_Layout_'+paper+'_300dpi.'+ext;const reader=new FileReader();reader.onload=()=>{const data=String(reader.result||'').split(',')[1]||'';if(action==='share'&&window.SewerNative&&typeof window.SewerNative.shareFile==='function'){window.SewerNative.shareFile(name,mime,data);el('arkanLayoutStatus').textContent='تم تجهيز الصورة؛ اختر التطبيق الذي تريد المشاركة من خلاله.';}else if(window.SewerNative&&typeof window.SewerNative.saveFile==='function'){window.SewerNative.saveFile(name,mime,data);el('arkanLayoutStatus').textContent='تم تجهيز '+ext.toUpperCase()+' بدقة 300 DPI. اختر مكان الحفظ.';}else{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}};reader.readAsDataURL(blob);},format==='jpg'?'image/jpeg':'image/png',0.94);
   };
   img.onerror=()=>{el('arkanLayoutStatus').textContent='تعذر تحميل لقطة الخريطة لإنتاج الصورة.';};
   img.src=arkanLayoutSnapshot;
@@ -3465,8 +3468,8 @@ if (maptilersdk && maptilersdk.config) {
  el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
  el('arkanLayoutPreview')?.addEventListener('click',arkanLayoutRefresh);
  el('arkanLayoutPrint')?.addEventListener('click',arkanLayoutPrint);
- el('arkanLayoutPNG')?.addEventListener('click',()=>arkanLayoutImage('png'));el('arkanLayoutJPG')?.addEventListener('click',()=>arkanLayoutImage('jpg'));
- ['arkanLayoutPaper','arkanLayoutOrientation','arkanLayoutTitle','arkanLayoutLegend','arkanLayoutNorth','arkanLayoutScale','arkanLayoutCoords','arkanLayoutDate'].forEach(id=>el(id)?.addEventListener('change',()=>{if(!el('arkanPrintLayoutPanel').hidden)arkanLayoutRefresh();}));
+ el('arkanLayoutPNG')?.addEventListener('click',()=>arkanLayoutImage('png'));el('arkanLayoutJPG')?.addEventListener('click',()=>arkanLayoutImage('jpg'));el('arkanLayoutShare')?.addEventListener('click',()=>arkanLayoutImage('png','share'));
+ ['arkanLayoutPaper','arkanLayoutOrientation','arkanLayoutTitle','arkanLayoutLegend','arkanLayoutNorth','arkanLayoutScale','arkanLayoutCoords','arkanLayoutGrid','arkanLayoutDate'].forEach(id=>el(id)?.addEventListener('change',()=>{if(!el('arkanPrintLayoutPanel').hidden)arkanLayoutRefresh();}));
 
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
