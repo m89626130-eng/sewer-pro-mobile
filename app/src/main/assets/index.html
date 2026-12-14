@@ -3426,19 +3426,24 @@ if (maptilersdk && maptilersdk.config) {
   };
   const captureNative=()=>{
    const canvas=map.getCanvas(),rect=canvas.getBoundingClientRect();
+   // Preferred path: capture the actual MapLibre/MapTiler WebGL canvas.
+   // The map is initialized with preserveDrawingBuffer:true, so this avoids
+   // PixelCopy cropping/window-coordinate issues and captures satellite tiles.
+   try{
+    const data=canvas.toDataURL('image/jpeg',0.94);
+    if(data&&data.startsWith('data:image/')&&data.length>3000){finish(data);return;}
+   }catch(e){console.warn('Direct WebGL map capture unavailable; trying Android PixelCopy',e);}
+   // Fallback for a canvas blocked by browser/CORS security.
    if(window.SewerNative&&typeof window.SewerNative.captureMapPreview==='function'){
     const id='layout-'+Date.now()+'-'+Math.floor(Math.random()*100000);
     window.arkanLayoutNativeCapture=(callbackId,data)=>{
      if(callbackId!==id)return;
      window.arkanLayoutNativeCapture=null;
-     if(data)finish(data);else fail('تعذر تصوير مساحة الخريطة من شاشة التطبيق. أعد المحاولة بعد ظهور الصورة الجوية.');
+     if(data)finish(data);else fail('تعذر تصوير مساحة الخريطة من شاشة التطبيق. تعذر التقاط Canvas أيضاً؛ تحقق من صلاحية مصدر الصور.');
     };
     try{window.SewerNative.captureMapPreview(id,rect.left,rect.top,rect.width,rect.height);}
-    catch(e){window.arkanLayoutNativeCapture=null;fail('فشل التصوير المباشر للخريطة: '+(e.message||''));}
-   }else{
-    try{finish(canvas.toDataURL('image/jpeg',0.94));}
-    catch(e){fail('المتصفح منع التقاط الخريطة: '+(e.message||''));}
-   }
+    catch(e){window.arkanLayoutNativeCapture=null;fail('فشل التصوير الاحتياطي للخريطة: '+(e.message||''));}
+   }else fail('تعذر التقاط صورة الخريطة مباشرة، ولا تتوفر طريقة التصوير الاحتياطية.');
   };
   try{
    map.resize();map.triggerRepaint();
