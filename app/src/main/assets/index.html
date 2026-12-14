@@ -2890,6 +2890,9 @@ if (maptilersdk && maptilersdk.config) {
   el('arkanTimeRightDate').value=String(latest.releaseNum);
   toggleTimeCompare(true);
   applyTimeCompareDates();
+  // Hide the date chooser after starting so the imagery remains unobstructed.
+  // The clock button can reopen this popup whenever the user needs another date.
+  el('arkanYearComparePopup').hidden=true;
  }
  el('arkanYearCompareButton')?.addEventListener('click',()=>{refreshCompareYearOptions();el('arkanYearComparePopup').hidden=false;});
  el('arkanCloseYearCompare')?.addEventListener('click',()=>{if(!el('arkanTimeCompare').hidden)toggleTimeCompare(false);el('arkanYearComparePopup').hidden=true;});
