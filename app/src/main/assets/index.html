@@ -2663,7 +2663,9 @@ if (maptilersdk && maptilersdk.config) {
   }
   function waybackNewestPrimary(){
    const esri=waybackItems.filter(i=>i.sourceType!=='NASA_MODIS');
-   return esri[esri.length-1]||waybackItems[waybackItems.length-1]||null;
+   // Select by the actual date, not array position: catalog/cache arrays may be descending.
+   return esri.reduce((best,item)=>!best||waybackItemDate(item)>waybackItemDate(best)||
+    (waybackItemDate(item)===waybackItemDate(best)&&Number(item.releaseNum)>Number(best.releaseNum))?item:best,null)||null;
   }
   function waybackSortItems(){
    waybackItems.sort((a,b)=>waybackItemDate(a).localeCompare(waybackItemDate(b))||((a.sourceType==='NASA_MODIS'?1:0)-(b.sourceType==='NASA_MODIS'?1:0))||Number(a.releaseNum)-Number(b.releaseNum));
@@ -2778,11 +2780,7 @@ if (maptilersdk && maptilersdk.config) {
      // Lock the primary imagery release after its initial selection. A new
      // tile/zoom catalog may contain different dates, but must not make the
      // visible satellite image jump backwards or forwards during navigation.
-     if(map&&(!currentWaybackRelease||currentMapStyle!=='WAYBACK')){
-      currentMapStyle='WAYBACK';currentWaybackRelease=newest.releaseNum;
-      try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
-      map.setStyle(waybackStyle(newest));
-     }
+     // The main map must stay on current Esri imagery. Wayback releases are for historical comparison only.
      renderTimeTimeline();applyTimeCompareDates();
      msg.textContent='تم تحديث الصورة والتواريخ المحلية. جارٍ جلب تاريخ التصوير الفعلي...';
      waybackResolveMetadata(center,zoom,key);
@@ -2815,7 +2813,7 @@ if (maptilersdk && maptilersdk.config) {
   const leftItem=waybackItems.find(x=>x.releaseNum===Number(el('arkanTimeLeftDate').value));
   const latest=waybackNewestPrimary();
   if(leftItem&&timeCompareLeftMap)timeCompareLeftMap.setStyle(waybackStyle(leftItem));
-  if(latest&&timeCompareRightMap)timeCompareRightMap.setStyle(waybackStyle(latest));
+  if(timeCompareRightMap)timeCompareRightMap.setStyle(styles.ESRI_IMAGERY);
   const label=i=>waybackDateKind(i)+' '+waybackDisplayDate(i)+' (نشر '+(i?.releaseDateLabel||'—')+')';
   const leftSource=leftItem?.meta?.provider||leftItem?.meta?.source||'';
   el('arkanTimeStatus').textContent='التاريخ التاريخي: '+label(leftItem)+' '+leftSource+' | الصورة الحديثة ثابتة: '+label(latest);
@@ -2850,17 +2848,16 @@ if (maptilersdk && maptilersdk.config) {
   if(open){
    const center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
    if(!timeCompareLeftMap){
-    timeCompareLeftMap=new maptilersdk.Map({container:'arkanTimeLeftMap',style:styles.SATELLITE,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left',fadeDuration:180,maxTileCacheSize:96,maxTileCacheZoomLevels:3,refreshExpiredTiles:false,preserveDrawingBuffer:false,renderWorldCopies:false});
-    timeCompareRightMap=new maptilersdk.Map({container:'arkanTimeRightMap',style:styles.SATELLITE,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left'});
+    timeCompareLeftMap=new maptilersdk.Map({container:'arkanTimeLeftMap',style:styles.ESRI_IMAGERY,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left',fadeDuration:180,maxTileCacheSize:96,maxTileCacheZoomLevels:3,refreshExpiredTiles:false,preserveDrawingBuffer:false,renderWorldCopies:false});
+    timeCompareRightMap=new maptilersdk.Map({container:'arkanTimeRightMap',style:styles.ESRI_IMAGERY,center,zoom,bearing,pitch,interactive:false,attributionControl:false,logoPosition:'bottom-left'});
     timeCompareLeftMap.on('load',()=>{applyTimeCompareDates();updateTimeClip();});
     timeCompareRightMap.on('load',()=>{applyTimeCompareDates();updateTimeClip();});
    }else applyTimeCompareDates();
    map.on('move',syncTimeCompare);
    setTimeout(()=>{map.resize();timeCompareLeftMap?.resize();timeCompareRightMap?.resize();syncTimeCompare();updateTimeClip();},120);
   }else{
-   // Keep the newest Esri Wayback snapshot as the fixed current/2026 reference.
-   const latest=waybackNewestPrimary();
-   if(latest){try{localStorage.setItem('arkan_primary_wayback_release',String(latest.releaseNum));}catch(_){}currentMapStyle='WAYBACK';currentWaybackRelease=latest.releaseNum;map.setStyle(waybackStyle(latest));}
+   // Return to the current satellite imagery; archived years stay in the history panel.
+   currentMapStyle='ESRI_IMAGERY';map.setStyle(styles.ESRI_IMAGERY);
    map.off('move',syncTimeCompare);
    setTimeout(()=>{map.resize();},100);
   }
@@ -2937,7 +2934,7 @@ if (maptilersdk && maptilersdk.config) {
  // Catalog loading is deferred until the map has initialized.
 
  if(!maptilersdk || typeof maptilersdk.Map !== 'function'){ const box=el('arkanMap'); if(box)box.innerHTML='<div style="padding:18px;color:#fff;text-align:center;direction:rtl">تعذر تحميل مكتبة الخرائط. تحقق من اتصال الإنترنت ثم أعد فتح التطبيق.</div>'; status('تعذر تحميل مكتبة الخرائط؛ لم يتم تشغيل الخريطة.',true); return; }
- map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true,fadeDuration:180,maxTileCacheSize:128,maxTileCacheZoomLevels:3,refreshExpiredTiles:false});
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.ESRI_IMAGERY,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:true,geolocateControl:false,terrain:false,preserveDrawingBuffer:true,fadeDuration:180,maxTileCacheSize:128,maxTileCacheZoomLevels:3,refreshExpiredTiles:false});
  window.arkanSurveyMap=map;
  function updateMapCenterReadout(){
   if(!map)return;
@@ -2946,7 +2943,7 @@ if (maptilersdk && maptilersdk.config) {
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{const locateControl=el('mapLocateBtn');const navGroup=map.getContainer().querySelector('.maplibregl-ctrl-top-right .maplibregl-ctrl-group,.maptilersdk-ctrl-top-right .maptilersdk-ctrl-group');if(locateControl&&navGroup){locateControl.classList.add('maplibregl-ctrl-icon');locateControl.title='تحديد الموقع الحالي';locateControl.setAttribute('aria-label','تحديد الموقع الحالي');navGroup.appendChild(locateControl);}loadWaybackCatalog();renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();const saved=Number(localStorage.getItem('arkan_primary_wayback_release')||0);const primary=waybackItems.find(x=>x.releaseNum===saved)||waybackItems[waybackItems.length-1];if(primary){currentMapStyle='WAYBACK';map.setStyle(waybackStyle(primary));}status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('load',()=>{const locateControl=el('mapLocateBtn');const navGroup=map.getContainer().querySelector('.maplibregl-ctrl-top-right .maplibregl-ctrl-group,.maptilersdk-ctrl-top-right .maptilersdk-ctrl-group');if(locateControl&&navGroup){locateControl.classList.add('maplibregl-ctrl-icon');locateControl.title='تحديد الموقع الحالي';locateControl.setAttribute('aria-label','تحديد الموقع الحالي');navGroup.appendChild(locateControl);}loadWaybackCatalog();renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();currentMapStyle='ESRI_IMAGERY';status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
  map.on('moveend',arkanScheduleOsmLoad);
  map.on('moveend',()=>{
   clearTimeout(waybackLookupTimer);
