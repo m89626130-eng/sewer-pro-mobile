@@ -3408,7 +3408,13 @@ if (maptilersdk && maptilersdk.config) {
   const finish=(data)=>{
    // The layout sheet accepts raster data only. Normalize every successful capture
    // to a fresh JPEG so SVG/WebP/unsupported data URLs can never reach its <img>.
-   if(typeof data!=='string'||data.length<3000||!/^data:image\\/(?:png|jpeg|jpg|webp|svg\\+xml);base64,/i.test(data)){
+   const isRasterDataUrl=typeof data==='string'&&(
+    data.startsWith('data:image/jpeg;base64,')||
+    data.startsWith('data:image/jpg;base64,')||
+    data.startsWith('data:image/png;base64,')||
+    data.startsWith('data:image/webp;base64,')
+   );
+   if(!isRasterDataUrl||data.length<3000){
     fail('مصدر لقطة الخريطة ليس صورة نقطية صالحة (PNG/JPEG). أُوقف تحميل SVG أو البيانات غير المدعومة.');return;
    }
    const img=new Image();
