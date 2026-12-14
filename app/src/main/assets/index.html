@@ -3406,27 +3406,35 @@ if (maptilersdk && maptilersdk.config) {
    arkanLayoutCapturePending=false;
   };
   const finish=(data)=>{
-   if(!data||!data.startsWith('data:image/')||data.length<3000){fail('تعذر التقاط صورة الخريطة الفعلية. تأكد من ظهور الخريطة الجوية ثم أعد المحاولة.');return;}
+   // The layout sheet accepts raster data only. Normalize every successful capture
+   // to a fresh JPEG so SVG/WebP/unsupported data URLs can never reach its <img>.
+   if(typeof data!=='string'||data.length<3000||!/^data:image\\/(?:png|jpeg|jpg|webp|svg\\+xml);base64,/i.test(data)){
+    fail('مصدر لقطة الخريطة ليس صورة نقطية صالحة (PNG/JPEG). أُوقف تحميل SVG أو البيانات غير المدعومة.');return;
+   }
    const img=new Image();
    img.onload=()=>{
     try{
      if(img.naturalWidth<64||img.naturalHeight<64)throw new Error('أبعاد صورة الخريطة غير كافية');
-     const test=document.createElement('canvas');test.width=32;test.height=32;
-     const c=test.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,32,32);
-     const p=c.getImageData(0,0,32,32).data;let min=255,max=0,unique=new Set();
+     const raster=document.createElement('canvas');raster.width=img.naturalWidth;raster.height=img.naturalHeight;
+     const rc=raster.getContext('2d',{willReadFrequently:true});if(!rc)throw new Error('تعذر إنشاء سطح تحويل الصورة');
+     rc.fillStyle='#fff';rc.fillRect(0,0,raster.width,raster.height);rc.drawImage(img,0,0);
+     const pctx=document.createElement('canvas');pctx.width=32;pctx.height=32;
+     const pc=pctx.getContext('2d',{willReadFrequently:true});pc.drawImage(raster,0,0,32,32);
+     const p=pc.getImageData(0,0,32,32).data;let min=255,max=0,unique=new Set();
      for(let i=0;i<p.length;i+=16){const r=p[i],g=p[i+1],b=p[i+2];min=Math.min(min,(r+g+b)/3);max=Math.max(max,(r+g+b)/3);unique.add((r>>4)+','+(g>>4)+','+(b>>4));}
-     // Accept low-contrast satellite scenes; reject only blank or nearly solid captures.
      if(unique.size<3||max-min<5)throw new Error('الصورة شبه فارغة؛ لم تكتمل طبقات الخريطة بعد');
-     arkanLayoutSnapshot=data;
+     const jpeg=raster.toDataURL('image/jpeg',0.94);
+     if(!jpeg.startsWith('data:image/jpeg;base64,')||jpeg.length<3000)throw new Error('فشل تحويل لقطة الخريطة إلى JPEG');
+     arkanLayoutSnapshot=jpeg;
      arkanLayoutRefresh();
      const preview=el('arkanLayoutPreviewHost')?.querySelector('.arkan-layout-map img');
      if(!preview||!preview.complete||preview.naturalWidth<64)throw new Error('لم تظهر الصورة داخل ورقة التخطيط');
-     const n=el('arkanLayoutStatus');if(n)n.textContent='اكتمل تحميل طبقات الخريطة والتقاطها بنجاح ('+img.naturalWidth+' × '+img.naturalHeight+' بكسل). يمكنك الآن الحفظ أو التصدير.';
+     const n=el('arkanLayoutStatus');if(n)n.textContent='اكتمل تحويل لقطة الخريطة إلى JPEG وعرضها داخل التخطيط ('+img.naturalWidth+' × '+img.naturalHeight+' بكسل).';
      arkanLayoutSetActionsEnabled(true);
      arkanLayoutCapturePending=false;
     }catch(e){fail('لم يتم اعتماد الصورة: '+(e.message||'تعذر التحقق من صورة الخريطة')+'.');}
    };
-   img.onerror=()=>fail('تعذر عرض صورة الخريطة داخل ورقة التخطيط.');
+   img.onerror=()=>fail('تعذر فك ترميز لقطة الخريطة. تم رفض الملف قبل إدخاله إلى ورقة التخطيط.');
    img.src=data;
   };
   const captureNative=()=>{
