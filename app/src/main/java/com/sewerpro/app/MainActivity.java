@@ -15,7 +15,7 @@ import android.util.Base64;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
-import android.graphics.PixelCopy;
+import android.view.PixelCopy;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
