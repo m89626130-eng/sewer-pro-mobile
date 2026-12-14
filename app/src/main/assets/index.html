@@ -685,7 +685,7 @@ table td,table th{border-color:#4a4a4a!important}
 #arkanLayoutPreviewHost .arkan-layout-head h2{margin:0;font-size:17pt;color:#132b43}
 #arkanLayoutPreviewHost .arkan-layout-main{display:grid;grid-template-columns:minmax(0,1fr) 42mm;gap:4mm;min-height:0}
 #arkanLayoutPreviewHost .arkan-layout-map{position:relative;min-height:120mm;border:1px solid #526273;overflow:hidden;background:#e5e7eb}
-#arkanLayoutPreviewHost .arkan-layout-map img{width:100%;height:100%;object-fit:contain;display:block}
+#arkanLayoutPreviewHost .arkan-layout-map img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none;touch-action:none}
 #arkanLayoutPreviewHost .arkan-layout-side{border:1px solid #9aa5b1;padding:3mm;font-size:9pt;display:flex;flex-direction:column;gap:5mm}
 #arkanLayoutPreviewHost .arkan-layout-north{font-size:24pt;text-align:center;font-weight:900;line-height:1.1}
 #arkanLayoutPreviewHost .arkan-layout-north small{display:block;font-size:8pt}
@@ -3386,7 +3386,6 @@ if (maptilersdk && maptilersdk.config) {
  let arkanLayoutSnapshot='';
  let arkanLayoutCapturePending=false;
  function arkanLayoutSetActionsEnabled(enabled){['arkanLayoutPrint','arkanLayoutPNG','arkanLayoutJPG','arkanLayoutShare'].forEach(id=>{const b=el(id);if(b){b.disabled=!enabled;b.setAttribute('aria-disabled',String(!enabled));b.style.opacity=enabled?'1':'.45';b.style.pointerEvents=enabled?'':'none';}});}
- function arkanLayoutFreezeMap(freeze){if(!map)return;['dragPan','touchZoomRotate','doubleClickZoom'].forEach(k=>{try{const h=map[k];if(h&&typeof h[freeze?'disable':'enable']==='function')h[freeze?'disable':'enable']();}catch(e){}});}
  function arkanLayoutCapture(){
   return !!(arkanLayoutSnapshot&&arkanLayoutSnapshot.startsWith('data:image/')&&arkanLayoutSnapshot.length>1000);
  }
@@ -3499,7 +3498,7 @@ if (maptilersdk && maptilersdk.config) {
   const sheet=host.querySelector('.arkan-layout-sheet');if(sheet){sheet.style.transformOrigin='top left';const max=Math.max(0,host.clientWidth-20),factor=Math.min(1,max/(sheet.offsetWidth||1));sheet.style.transform='scale('+factor+')';host.style.height=(sheet.offsetHeight*factor+20)+'px';}
   el('arkanLayoutStatus').textContent='تم تحديث المعاينة. العناصر: '+mapExportFeatures().features.length+' عنصر؛ صورة الخريطة: '+(arkanLayoutSnapshot?'جاهزة':'بانتظار التصوير')+'.';
  }
- function arkanLayoutOpen(){const panel=el('arkanPrintLayoutPanel');panel.hidden=false;arkanLayoutFreezeMap(true);arkanLayoutSnapshot='';arkanLayoutSetActionsEnabled(false);arkanLayoutRefresh();panel.scrollIntoView({behavior:'smooth',block:'start'});const status=el('arkanLayoutStatus');if(status)status.textContent='تم تثبيت الخريطة داخل قسم التخطيط. جارٍ انتظار اكتمال تحميل الطبقات ثم التقاط الصورة تلقائياً...';setTimeout(()=>{try{map.resize();map.triggerRepaint();}catch(e){}arkanLayoutRequestCapture();},900);}
+ function arkanLayoutOpen(){const panel=el('arkanPrintLayoutPanel');panel.hidden=false;arkanLayoutSnapshot='';arkanLayoutSetActionsEnabled(false);arkanLayoutRefresh();panel.scrollIntoView({behavior:'smooth',block:'start'});const status=el('arkanLayoutStatus');if(status)status.textContent='الخريطة الجوية الرئيسية تبقى قابلة للتحريك والتكبير. سيتم تثبيت الصورة الملتقطة داخل ورقة التخطيط ومنع سحبها أو تحريكها.';setTimeout(()=>{try{map.resize();map.triggerRepaint();}catch(e){}arkanLayoutRequestCapture();},900);}
  function arkanLayoutPrint(){
   const root=document.createElement('div');root.id='arkanPrintLayoutPrintRoot';root.innerHTML=arkanLayoutBuild();document.body.appendChild(root);
   const sheet=root.querySelector('.arkan-layout-sheet'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
@@ -3560,7 +3559,7 @@ if (maptilersdk && maptilersdk.config) {
   img.src=arkanLayoutSnapshot;
  }
  el('arkanOpenPrintLayout')?.addEventListener('click',arkanLayoutOpen);
- el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;arkanLayoutFreezeMap(false);});
+ el('arkanClosePrintLayout')?.addEventListener('click',()=>{el('arkanPrintLayoutPanel').hidden=true;});
  el('arkanLayoutPreview')?.addEventListener('click',arkanLayoutRequestCapture);
  el('arkanLayoutPrint')?.addEventListener('click',arkanLayoutPrint);
  el('arkanLayoutPNG')?.addEventListener('click',()=>arkanLayoutImage('png'));el('arkanLayoutJPG')?.addEventListener('click',()=>arkanLayoutImage('jpg'));el('arkanLayoutShare')?.addEventListener('click',()=>arkanLayoutImage('png','share'));
