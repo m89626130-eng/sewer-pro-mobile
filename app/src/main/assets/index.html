@@ -698,6 +698,17 @@ table td,table th{border-color:#4a4a4a!important}
  #arkanPrintLayoutPrintRoot{display:block!important;position:fixed!important;inset:0!important;background:#fff!important;z-index:2147483000!important}
  #arkanPrintLayoutPrintRoot .arkan-layout-sheet{box-shadow:none!important;margin:0!important;width:100%!important;height:100%!important}
 }
+
+/* Map action icons: exact artwork and labels cropped from the supplied reference */
+.arkan-map-image-actions{position:relative!important;display:block!important;width:100%!important;max-width:780px;margin:10px auto!important;padding:0!important;line-height:0!important;overflow:hidden}
+.arkan-map-image-actions .arkan-map-actions-art{display:block;width:100%;height:auto;object-fit:contain}
+.arkan-map-image-actions>button{position:absolute!important;top:0!important;bottom:0!important;width:25%!important;height:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;opacity:1!important;cursor:pointer!important}
+.arkan-map-image-actions>button:nth-of-type(1){right:75%!important}
+.arkan-map-image-actions>button:nth-of-type(2){right:50%!important}
+.arkan-map-image-actions>button:nth-of-type(3){right:25%!important}
+.arkan-map-image-actions>button:nth-of-type(4){right:0!important}
+.arkan-map-image-actions>button:focus-visible{outline:2px solid #e8b35b!important;outline-offset:-5px!important;border-radius:12px!important}
+@media(max-width:520px){.arkan-map-image-actions{max-width:100%;}.arkan-map-image-actions>button{min-height:0!important}}
 </style></head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
 <nav class="nav no-print main-nav" id="mainNav">
@@ -983,11 +994,12 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <div id="mapSurveyToolStatus" class="arkan-map-tool-status">أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.</div>
    </div>
-   <div class="arkan-map-actions">
-    <button type="button" id="mapLayerExportToggle" class="arkan-red-map-btn">🗂️ الطبقات والتصدير</button>
-    <button type="button" id="arkanOpenPrintLayout" class="arkan-red-map-btn">📐 التخطيط</button>
-    
-    <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
+   <div class="arkan-map-actions arkan-map-image-actions" role="group" aria-label="أدوات الخرائط">
+    <img class="arkan-map-actions-art" alt="" src="data:image/jpeg;base64,ROW_IMAGE_BASE64_REPLACE">
+    <button type="button" id="mapOverlayImageToggle" aria-label="إدراج صورة" title="إدراج صورة"></button>
+    <button type="button" id="mapLayerExportToggle" aria-label="الطبقات والتصدير" title="الطبقات والتصدير"></button>
+    <button type="button" id="arkanOpenPrintLayout" aria-label="التخطيط" title="التخطيط"></button>
+    <button type="button" id="mapDefaultBtn" aria-label="العودة إلى خريطة العراق" title="العودة إلى خريطة العراق"></button>
    </div>
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
     <strong style="display:block;margin-bottom:10px">استخراج الخريطة — Export Map</strong>
@@ -3820,6 +3832,7 @@ if (maptilersdk && maptilersdk.config) {
  }
 
  el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').textContent=p.hidden?'＋':'－';});
+ el('mapOverlayImageToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');if(p&&p.hidden)el('arkanOverlayToggle')?.click();else if(p)el('arkanOverlayToggle')?.click();});
  function overlayShowMode(mode){
   const choice=el('arkanOverlayModeChoice'),manual=el('arkanOverlayManualHelp'),coords=el('arkanOverlayCoordModePanel');
   if(choice)choice.hidden=true;if(manual)manual.hidden=mode!=='manual';if(coords)coords.hidden=mode!=='coords';
