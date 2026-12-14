@@ -3412,7 +3412,8 @@ if (maptilersdk && maptilersdk.config) {
      const c=test.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,32,32);
      const p=c.getImageData(0,0,32,32).data;let min=255,max=0,unique=new Set();
      for(let i=0;i<p.length;i+=16){const r=p[i],g=p[i+1],b=p[i+2];min=Math.min(min,(r+g+b)/3);max=Math.max(max,(r+g+b)/3);unique.add((r>>4)+','+(g>>4)+','+(b>>4));}
-     if(unique.size<14||max-min<22)throw new Error('الصورة الملتقطة لا تحتوي تفاصيل خريطة واضحة');
+     // Accept low-contrast satellite scenes; reject only blank or nearly solid captures.
+     if(unique.size<3||max-min<5)throw new Error('الصورة شبه فارغة؛ لم تكتمل طبقات الخريطة بعد');
      arkanLayoutSnapshot=data;
      arkanLayoutRefresh();
      const preview=el('arkanLayoutPreviewHost')?.querySelector('.arkan-layout-map img');
