@@ -3930,6 +3930,27 @@ if (maptilersdk && maptilersdk.config) {
 .qty-tools .qty-tool[data-qty="volume"]{background-position:100% 100%!important;grid-column:3!important;grid-row:2!important}
 @media(max-width:600px){.qty-tools{gap:6px!important;margin:8px 0 12px!important}.qty-tools .qty-tool{aspect-ratio:1.30/1!important}}
 
+
+/* MAP action artwork visibility: show the complete icon strip and baked-in labels */
+#map .arkan-map-image-actions{
+ display:block!important;position:relative!important;z-index:40!important;
+ width:100%!important;max-width:100%!important;height:auto!important;
+ min-height:0!important;max-height:none!important;overflow:visible!important;
+ margin:12px auto!important;padding:0!important;visibility:visible!important;opacity:1!important;
+}
+#map .arkan-map-image-actions .arkan-map-actions-art{
+ display:block!important;position:relative!important;z-index:1!important;
+ width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+ object-fit:contain!important;object-position:center!important;
+ visibility:visible!important;opacity:1!important;
+}
+#map .arkan-map-image-actions>button{
+ position:absolute!important;z-index:2!important;top:0!important;bottom:0!important;
+ height:100%!important;min-height:0!important;opacity:1!important;
+}
+#map .arkan-map-image-actions,
+#map .arkan-map-image-actions .arkan-map-actions-art{clip-path:none!important;transform:none!important}
+
 </style>
 <script id="arkan-all-module-icons-v2-script">
 (()=>{
