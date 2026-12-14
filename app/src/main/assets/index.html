@@ -1095,70 +1095,7 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُنشأ لوحة A4 افتراضياً بدقة إخراج 300 DPI، مع الخريطة والطبقات والقياسات وعناصر التخطيط.</div>
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
-   <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">
-    <div class="arkan-time-heading"><strong>🗺️ إدراج صورة</strong>
-      <button type="button" id="arkanOverlayToggle" title="فتح/إغلاق أدوات الصورة">＋</button>
-    </div>
-    <div id="arkanOverlayControls" hidden style="padding:12px">
-      <input type="file" id="arkanOverlayFile" accept="image/jpeg,image/png,image/webp,image/svg+xml,.svg" hidden>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <button type="button" id="arkanOverlayChoose">＋ إضافة الصورة</button>
-        <button type="button" id="arkanOverlayRemove">－ إزالة الصورة</button>
-      </div>
-      <div id="arkanOverlayModeChoice" hidden style="padding:11px;border:1px solid #b68a36;border-radius:10px;margin:10px 0;background:#20252d">
-       <strong style="display:block;margin-bottom:9px">اختر طريقة تثبيت الصورة</strong>
-       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button type="button" id="arkanOverlayModeManual" class="btn btn-primary">إدخال يدوي</button>
-        <button type="button" id="arkanOverlayModeCoords" class="btn btn-primary">تثبيت بالإحداثيات</button>
-       </div>
-       <small style="display:block;margin-top:8px">يدوي: ضع الصورة فوق الخريطة ثم حرّكها وكبّرها وصغّرها ودوّرها. بالإحداثيات: طابق نقطتين أو ثلاث نقاط مع إحداثيات UTM.</small>
-      </div>
-      <div id="arkanOverlayManualHelp" hidden style="padding:10px;border:1px solid #596777;border-radius:9px;margin:9px 0">
-       <b>التحكم اليدوي بالصورة</b>
-       <div style="font-size:12px;margin-top:5px">حرّك الصورة مباشرةً باللمس والسحب بإصبع واحد، واستخدم إصبعين للتكبير والتصغير والدوران. يمكنك أيضاً سحب مقبض ↻ للتدوير. الشفافية من الشريط الظاهر فوق الخريطة.</div>
-       <button type="button" id="arkanOverlayManualReposition" style="margin-top:8px">إعادة وضع الصورة بمنتصف الشاشة</button>
-      </div>
-      <label style="display:block;margin:8px 0">الشفافية: <b id="arkanOverlayOpacityValue">60%</b>
-        <input id="arkanOverlayOpacity" type="range" min="0" max="100" value="60" style="width:100%">
-      </label>
-      <label style="display:block;margin:8px 0">UTM Zone
-        <input id="arkanOverlayZone" type="number" min="1" max="60" value="38" style="width:70px">
-      </label>
-      <div id="arkanOverlayCoordModePanel" hidden style="border-top:1px solid #555;padding-top:10px;margin-top:10px">
-        <strong>تحديد نقاط المطابقة على الصورة نفسها</strong>
-        <div style="font-size:12px;opacity:.85;margin:5px 0">انقر على ركن الصورة لتحديد النقطة 1 ثم أدخل E وN. كرر للنقطة 2. النقطة 3 اختيارية. بعد إدخال الإحداثيات اضغط اعتماد المطابقة.</div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
-          <button type="button" id="arkanOverlayZoomOut">−</button>
-          <label style="flex:1;min-width:140px">تكبير الصورة <b id="arkanOverlayZoomValue">100%</b><input id="arkanOverlayZoom" type="range" min="1" max="8" step="0.25" value="1" style="width:100%"></label>
-          <button type="button" id="arkanOverlayZoomIn">＋</button>
-          <button type="button" id="arkanOverlayZoomReset">ملاءمة</button>
-        </div>
-        <div id="arkanOverlayImageWrap" style="position:relative;height:360px;overflow:auto;background:#222;text-align:left;touch-action:pan-x pan-y">
-          <div id="arkanOverlayImageStage" style="position:relative;display:inline-block;min-width:100%;min-height:100%;text-align:left">
-            <canvas id="arkanOverlayPickCanvas" style="display:block;max-width:none;height:auto;cursor:crosshair"></canvas>
-          </div>
-          <div id="arkanOverlayNoImage" style="padding:28px 8px;color:#bbb;text-align:center">أضف صورة حتى تظهر هنا وتحدد أركانها بالنقر.</div>
-        </div>
-        <div id="arkanOverlayCoordEntry" style="display:none;border:1px solid #8b9bad;border-radius:9px;padding:10px;margin-top:9px">
-          <b id="arkanOverlayCoordTitle">إحداثيات النقطة</b>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
-            <label>E<input id="arkanOverlayCoordE" type="number" step="0.001" inputmode="decimal" style="width:100%;padding:10px"></label>
-            <label>N<input id="arkanOverlayCoordN" type="number" step="0.001" inputmode="decimal" style="width:100%;padding:10px"></label>
-          </div>
-          <button type="button" id="arkanOverlayCoordSave" style="width:100%;margin-top:9px">حفظ إحداثيات النقطة</button>
-        </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
-          <button type="button" id="arkanOverlayPoint1">تحديد النقطة 1 *</button>
-          <button type="button" id="arkanOverlayPoint2">تحديد النقطة 2 *</button>
-          <button type="button" id="arkanOverlayPoint3">تحديد النقطة 3 (اختياري)</button>
-        </div>
-        <div id="arkanOverlayPointsStatus" style="font-size:12px;margin-top:8px">النقاط: 1 غير محددة — 2 غير محددة — 3 اختيارية</div>
-        <button type="button" id="arkanOverlayApplyCoords" style="width:100%;margin-top:10px">اعتماد المطابقة</button>
-        <button type="button" id="arkanOverlayBackToModes" style="width:100%;margin-top:7px">رجوع لاختيار طريقة التثبيت</button>
-      </div>
-      <small id="arkanOverlayStatus" style="display:block;margin-top:9px">النقطتان 1 و2 إلزاميتان، والثالثة اختيارية.</small>
-    </div>
-   </section>
+   
    <section class="arkan-time-panel" >
     <div class="arkan-time-heading" hidden></div>
     <div id="arkanTimeControls" hidden>
