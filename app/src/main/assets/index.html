@@ -3394,109 +3394,68 @@ if (maptilersdk && maptilersdk.config) {
   arkanLayoutCapturePending=true;
   arkanLayoutSnapshot='';
   arkanLayoutRefresh();
-  el('arkanLayoutStatus').textContent='جارٍ تحميل الصورة الجوية وجميع الطبقات الأساسية والمتجهة؛ لن تُنشأ المعاينة قبل اكتمالها...';
-  const setStatus=(msg)=>{const n=el('arkanLayoutStatus');if(n)n.textContent=msg;};
-  const sourceLayersReady=()=>{
-   try{
-    if(!map||!map.getCanvas()||!map.isStyleLoaded()||!map.areTilesLoaded())return false;
-    const style=map.getStyle();
-    const sources=style&&style.sources?Object.keys(style.sources):[];
-    for(const id of sources){if(!map.isSourceLoaded(id))return false;}
-    return true;
-   }catch(e){return false;}
-  };
-  const lockMap=()=>{
-   const names=['dragPan','dragRotate','scrollZoom','boxZoom','keyboard','doubleClickZoom','touchZoomRotate','touchPitch'];
-   const changed=[];
-   try{
-    map.stop();
-    names.forEach(name=>{const h=map[name];if(h&&typeof h.isEnabled==='function'&&h.isEnabled()){h.disable();changed.push(name);}});
-   }catch(e){}
-   return ()=>{changed.forEach(name=>{try{map[name].enable();}catch(e){}});};
-  };
-  const finishFailure=(message)=>{
+  const status=el('arkanLayoutStatus');
+  if(status)status.textContent='جارٍ تجهيز صورة الخريطة الجوية لقسم التخطيط...';
+  const fail=(message)=>{
    arkanLayoutSnapshot='';
    arkanLayoutRefresh();
-   setStatus(message);
+   const n=el('arkanLayoutStatus');if(n)n.textContent=message;
    arkanLayoutCapturePending=false;
   };
+  const finish=(data)=>{
+   if(!data||!data.startsWith('data:image/')||data.length<3000){fail('تعذر التقاط صورة الخريطة الفعلية. تأكد من ظهور الخريطة الجوية ثم أعد المحاولة.');return;}
+   const img=new Image();
+   img.onload=()=>{
+    try{
+     if(img.naturalWidth<64||img.naturalHeight<64)throw new Error('أبعاد صورة الخريطة غير كافية');
+     const test=document.createElement('canvas');test.width=32;test.height=32;
+     const c=test.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,32,32);
+     const p=c.getImageData(0,0,32,32).data;let min=255,max=0,unique=new Set();
+     for(let i=0;i<p.length;i+=16){const r=p[i],g=p[i+1],b=p[i+2];min=Math.min(min,(r+g+b)/3);max=Math.max(max,(r+g+b)/3);unique.add((r>>4)+','+(g>>4)+','+(b>>4));}
+     if(unique.size<14||max-min<22)throw new Error('الصورة الملتقطة لا تحتوي تفاصيل خريطة واضحة');
+     arkanLayoutSnapshot=data;
+     arkanLayoutRefresh();
+     const preview=el('arkanLayoutPreviewHost')?.querySelector('.arkan-layout-map img');
+     if(!preview||!preview.complete||preview.naturalWidth<64)throw new Error('لم تظهر الصورة داخل ورقة التخطيط');
+     const n=el('arkanLayoutStatus');if(n)n.textContent='ظهرت صورة الخريطة الجوية داخل ورقة التخطيط بنجاح ('+img.naturalWidth+' × '+img.naturalHeight+' بكسل).';
+     arkanLayoutCapturePending=false;
+    }catch(e){fail('لم يتم اعتماد الصورة: '+(e.message||'تعذر التحقق من صورة الخريطة')+'.');}
+   };
+   img.onerror=()=>fail('تعذر عرض صورة الخريطة داخل ورقة التخطيط.');
+   img.src=data;
+  };
+  const captureNative=()=>{
+   const canvas=map.getCanvas(),rect=canvas.getBoundingClientRect();
+   if(window.SewerNative&&typeof window.SewerNative.captureMapPreview==='function'){
+    const id='layout-'+Date.now()+'-'+Math.floor(Math.random()*100000);
+    window.arkanLayoutNativeCapture=(callbackId,data)=>{
+     if(callbackId!==id)return;
+     window.arkanLayoutNativeCapture=null;
+     if(data)finish(data);else fail('تعذر تصوير مساحة الخريطة من شاشة التطبيق. أعد المحاولة بعد ظهور الصورة الجوية.');
+    };
+    try{window.SewerNative.captureMapPreview(id,rect.left,rect.top,rect.width,rect.height);}
+    catch(e){window.arkanLayoutNativeCapture=null;fail('فشل التصوير المباشر للخريطة: '+(e.message||''));}
+   }else{
+    try{finish(canvas.toDataURL('image/jpeg',0.94));}
+    catch(e){fail('المتصفح منع التقاط الخريطة: '+(e.message||''));}
+   }
+  };
   try{
-   map.resize();
-   map.triggerRepaint();
-   const began=Date.now();
-   let idleSeen=false,stableFrames=0,lastCanvas='';
-   const onIdle=()=>{idleSeen=true;};
-   map.on('idle',onIdle);
+   map.resize();map.triggerRepaint();
+   const began=Date.now();let idle=false,stable=0,last='';
+   const onIdle=()=>{idle=true;};map.on('idle',onIdle);
    const poll=()=>{
     if(!arkanLayoutCapturePending){map.off('idle',onIdle);return;}
-    const canvas=map.getCanvas();
-    const dimensions=canvas?canvas.width+'x'+canvas.height:'';
-    const ready=idleSeen&&sourceLayersReady()&&dimensions===lastCanvas;
-    stableFrames=ready?stableFrames+1:0;
-    lastCanvas=dimensions;
-    if(stableFrames>=3){
-     map.off('idle',onIdle);
-     const restore=lockMap();
-     try{
-      // The map is now idle: every visible raster base tile and vector source
-      // has completed loading. Freeze camera/input for this synchronous frame.
-      const finalCanvas=map.getCanvas();
-      if(!finalCanvas||finalCanvas.width<64||finalCanvas.height<64)
-       throw new Error('أبعاد لوحة الخريطة غير صالحة');
-      const data=finalCanvas.toDataURL('image/jpeg',0.94);
-      if(!data||!data.startsWith('data:image/jpeg;base64,')||data.length<1000)
-       throw new Error('لم تُنتج الخريطة صورة صالحة');
-      // Do not trust canvas dimensions or JPEG length: WebGL can return a valid,
-      // correctly-sized image whose pixels are completely blank. Decode and inspect
-      // the actual captured pixels before showing a success message.
-      const verifyImage=new Image();
-      verifyImage.onload=()=>{
-       try{
-        const check=document.createElement('canvas');
-        check.width=verifyImage.naturalWidth;check.height=verifyImage.naturalHeight;
-        const checkCtx=check.getContext('2d',{willReadFrequently:true});
-        if(!checkCtx||check.width<64||check.height<64)throw new Error('الصورة المفكوكة غير صالحة');
-        checkCtx.drawImage(verifyImage,0,0);
-        const pixels=checkCtx.getImageData(0,0,check.width,check.height).data;
-        const colors=new Set();let min=255,max=0,total=0,samples=0;
-        for(let gy=1;gy<=12;gy++)for(let gx=1;gx<=12;gx++){
-         const x=Math.min(check.width-1,Math.floor(gx*check.width/13));
-         const y=Math.min(check.height-1,Math.floor(gy*check.height/13));
-         const i=(y*check.width+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];
-         colors.add(((r>>4)<<8)|((g>>4)<<4)|(b>>4));
-         const lum=Math.round((r*299+g*587+b*114)/1000);
-         min=Math.min(min,lum);max=Math.max(max,lum);total+=lum;samples++;
-        }
-        const spread=max-min;
-        if(colors.size<8||spread<18)throw new Error('محتوى الصورة فارغ أو بلون واحد؛ لم يتم اعتمادها');
-        arkanLayoutSnapshot=data;
-        arkanLayoutRefresh();
-        setStatus('تم التقاط صورة الخريطة وفحص البكسلات فعلياً: '+check.width+' × '+check.height+' بكسل، '+colors.size+' درجات لونية مختلفة.');
-       }catch(verifyError){
-        finishFailure('لم تظهر صورة الخريطة داخل الالتقاط؛ تم رفض الصورة الفارغة أو غير الصالحة. '+(verifyError&&verifyError.message?verifyError.message:''));
-       }
-      };
-      verifyImage.onerror=()=>finishFailure('تعذر فك صورة الخريطة للتحقق منها؛ لم يتم اعتماد معاينة فارغة.');
-      verifyImage.src=data;
-     }catch(err){
-      finishFailure('اكتمل انتظار الطبقات لكن تعذر إنشاء صورة المعاينة: '+(err&&err.message?err.message:'خطأ غير معروف')+'.');
-     }finally{restore();arkanLayoutCapturePending=false;}
-     return;
-    }
-    if(Date.now()-began>45000){
-     map.off('idle',onIdle);
-     finishFailure('لم تكتمل جميع طبقات الخريطة خلال 45 ثانية؛ لم يتم إنشاء صورة رمادية أو ناقصة. تحقق من اتصال الإنترنت وظهور الصورة الجوية ثم أعد المحاولة.');
-     return;
-    }
+    const c=map.getCanvas(),dims=c.width+'x'+c.height;
+    let ready=false;
+    try{ready=idle&&map.isStyleLoaded()&&map.areTilesLoaded()&&Object.keys(map.getStyle().sources||{}).every(id=>map.isSourceLoaded(id));}catch(e){}
+    stable=ready&&dims===last?stable+1:0;last=dims;
+    if(stable>=2){map.off('idle',onIdle);requestAnimationFrame(()=>requestAnimationFrame(captureNative));return;}
+    if(Date.now()-began>45000){map.off('idle',onIdle);fail('لم تكتمل طبقات الخريطة الجوية خلال 45 ثانية؛ لم نضع صورة فارغة في التخطيط.');return;}
     setTimeout(poll,250);
    };
-   // Require a fresh idle event after resizing, then several consecutive
-   // checks of all sources/tiles before locking and capturing.
    setTimeout(poll,250);
-  }catch(err){
-   arkanLayoutCapturePending=false;
-   setStatus('تعذر تجهيز الخريطة للمعاينة: '+(err&&err.message?err.message:'خطأ غير معروف'));
-  }
+  }catch(e){fail('تعذر تجهيز صورة التخطيط: '+(e.message||'خطأ غير معروف'));}
  }
  function arkanLayoutScaleInfo(){
   const c=map.getCenter(),z=map.getZoom(),px=map.getCanvas().width||800;
