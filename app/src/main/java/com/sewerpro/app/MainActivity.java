@@ -152,6 +152,94 @@ public class MainActivity extends Activity {
      * opaque "Failed to fetch (0)" error. Fetch ArcGIS tiles natively and
      * return the image with permissive CORS headers to the embedded map.
      */
+    // Persistent on-disk cache for high-resolution Esri and Wayback raster tiles.
+    // Tiles are immutable for a given URL, so cached originals retain full resolution.
+    private java.io.File tileCacheFile(String address) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(address.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder key = new StringBuilder();
+            for (byte b : hash) key.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+            java.io.File dir = new java.io.File(getCacheDir(), "arkan_highres_tiles_v1");
+            if (!dir.exists()) dir.mkdirs();
+            return new java.io.File(dir, key.toString() + ".tile");
+        } catch (Exception e) {
+            Log.w("ARKAN_TILE_CACHE", "Cannot create tile cache key", e);
+            return null;
+        }
+    }
+
+    private String detectRasterMime(byte[] body) {
+        if (body == null) return null;
+        if (body.length >= 8 && body[0] == (byte)0x89 && body[1] == 0x50
+                && body[2] == 0x4e && body[3] == 0x47
+                && body[4] == 0x0d && body[5] == 0x0a
+                && body[6] == 0x1a && body[7] == 0x0a) return "image/png";
+        if (body.length >= 3 && body[0] == (byte)0xff
+                && body[1] == (byte)0xd8 && body[2] == (byte)0xff) return "image/jpeg";
+        // SVG/XML/HTML/JSON error payloads are deliberately rejected as map tiles.
+        return null;
+    }
+
+    private byte[] readCachedTile(String address) {
+        java.io.File file = tileCacheFile(address);
+        if (file == null || !file.isFile() || file.length() <= 0 || file.length() > 8L * 1024L * 1024L) return null;
+        try (InputStream in = new java.io.FileInputStream(file);
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            byte[] chunk = new byte[8192]; int n;
+            while ((n = in.read(chunk)) != -1) out.write(chunk, 0, n);
+            byte[] bytes = out.toByteArray();
+            if (detectRasterMime(bytes) == null) { file.delete(); return null; }
+            file.setLastModified(System.currentTimeMillis());
+            return bytes;
+        } catch (Exception e) {
+            Log.w("ARKAN_TILE_CACHE", "Cached tile read failed", e);
+            return null;
+        }
+    }
+
+    private void writeCachedTile(String address, byte[] body) {
+        if (detectRasterMime(body) == null) return;
+        java.io.File file = tileCacheFile(address);
+        if (file == null) return;
+        java.io.File temp = new java.io.File(file.getParentFile(), file.getName() + "." + Thread.currentThread().getId() + ".tmp");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(temp)) {
+            out.write(body); out.flush();
+            if (!temp.renameTo(file)) {
+                try (java.io.FileInputStream in = new java.io.FileInputStream(temp);
+                     java.io.FileOutputStream copy = new java.io.FileOutputStream(file)) {
+                    byte[] chunk = new byte[8192]; int n;
+                    while ((n = in.read(chunk)) != -1) copy.write(chunk, 0, n);
+                }
+                temp.delete();
+            }
+            trimTileCache(file.getParentFile());
+        } catch (Exception e) {
+            temp.delete();
+            Log.w("ARKAN_TILE_CACHE", "Cached tile write failed", e);
+        }
+    }
+
+    private void trimTileCache(java.io.File dir) {
+        try {
+            java.io.File[] files = dir.listFiles();
+            if (files == null) return;
+            long total = 0;
+            for (java.io.File f : files) if (f.isFile() && f.getName().endsWith(".tile")) total += f.length();
+            // Keep up to 256 MB of original-resolution tiles; evict least recently used first.
+            if (total <= 256L * 1024L * 1024L) return;
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (java.io.File f : files) {
+                if (!f.isFile() || !f.getName().endsWith(".tile")) continue;
+                if (total <= 220L * 1024L * 1024L) break;
+                long size = f.length();
+                if (f.delete()) total -= size;
+            }
+        } catch (Exception e) {
+            Log.w("ARKAN_TILE_CACHE", "Tile cache cleanup failed", e);
+        }
+    }
+
     private android.webkit.WebResourceResponse interceptArcGisTile(String address) {
         if (address == null) return null;
         final Uri uri;
@@ -165,6 +253,19 @@ public class MainActivity extends Activity {
                 || "wayback.maptiles.arcgis.com".equalsIgnoreCase(host);
         // Only proxy actual raster tile requests, not every ArcGIS REST endpoint.
         if (!allowedHost || path == null || !path.contains("/MapServer/tile/")) return null;
+
+        // Serve a previously downloaded full-resolution PNG/JPEG tile immediately.
+        byte[] cachedTile = readCachedTile(address);
+        if (cachedTile != null) {
+            String cachedMime = detectRasterMime(cachedTile);
+            java.util.Map<String, String> cachedHeaders = new java.util.HashMap<>();
+            cachedHeaders.put("Access-Control-Allow-Origin", "*");
+            cachedHeaders.put("Cache-Control", "public, max-age=2592000");
+            cachedHeaders.put("Content-Type", cachedMime);
+            Log.i("ARKAN_TILE_CACHE", "HIT " + cachedMime + " " + cachedTile.length + " bytes");
+            return new android.webkit.WebResourceResponse(cachedMime, null, 200, "OK",
+                    cachedHeaders, new java.io.ByteArrayInputStream(cachedTile));
+        }
 
         HttpURLConnection connection = null;
         try {
@@ -199,28 +300,18 @@ public class MainActivity extends Activity {
 
             byte[] body = buffer.toByteArray();
             if (code >= 200 && code < 300) {
-                String mime = connection.getContentType();
-                if (mime != null) mime = mime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
-                // Encoding is a character set, not a binary-transfer marker.
-                // "binary" can prevent WebView from decoding raster image tiles.
-                if (mime == null || !mime.startsWith("image/")) {
-                    if (body.length >= 8 && body[0] == (byte)0x89
-                            && body[1] == 0x50 && body[2] == 0x4e && body[3] == 0x47) {
-                        mime = "image/png";
-                    } else if (body.length >= 3 && body[0] == (byte)0xff
-                            && body[1] == (byte)0xd8 && body[2] == (byte)0xff) {
-                        mime = "image/jpeg";
-                    } else {
-                        Log.e("ARKAN_TILE", "ArcGIS returned non-image tile: bytes="
-                                + body.length + ", type=" + connection.getContentType()
-                                + ", url=" + address);
-                        return new android.webkit.WebResourceResponse("text/plain", "UTF-8",
-                                502, "Invalid tile image", headers,
-                                new java.io.ByteArrayInputStream(body));
-                    }
+                String mime = detectRasterMime(body);
+                if (mime == null) {
+                    Log.e("ARKAN_TILE", "ArcGIS returned unsupported/non-raster tile: bytes="
+                            + body.length + ", type=" + connection.getContentType()
+                            + ", url=" + address);
+                    return new android.webkit.WebResourceResponse("text/plain", "UTF-8",
+                            502, "Unsupported tile format; PNG/JPEG required", headers,
+                            new java.io.ByteArrayInputStream(body));
                 }
+                writeCachedTile(address, body);
+                headers.put("Cache-Control", "public, max-age=2592000");
                 Log.i("ARKAN_TILE", "Tile OK: " + mime + ", " + body.length + " bytes");
-                headers.put("Content-Type", mime);
                 return new android.webkit.WebResourceResponse(mime, null, 200, "OK",
                         headers, new java.io.ByteArrayInputStream(body));
             }
@@ -260,18 +351,12 @@ public class MainActivity extends Activity {
                         while ((n = in.read(chunk)) != -1) out.write(chunk, 0, n);
                         fallbackBody = out.toByteArray();
                     }
-                    String fallbackMime = fallback.getContentType();
-                    if (fallbackMime != null) fallbackMime = fallbackMime.split(";")[0].trim().toLowerCase(java.util.Locale.ROOT);
-                    if (fallbackMime == null || !fallbackMime.startsWith("image/")) {
-                        if (fallbackBody.length >= 8 && fallbackBody[0] == (byte)0x89
-                                && fallbackBody[1] == 0x50 && fallbackBody[2] == 0x4e && fallbackBody[3] == 0x47) fallbackMime = "image/png";
-                        else if (fallbackBody.length >= 3 && fallbackBody[0] == (byte)0xff
-                                && fallbackBody[1] == (byte)0xd8 && fallbackBody[2] == (byte)0xff) fallbackMime = "image/jpeg";
-                    }
-                    if (fallbackMime != null && fallbackMime.startsWith("image/")) {
+                    String fallbackMime = detectRasterMime(fallbackBody);
+                    if (fallbackMime != null) {
+                        writeCachedTile(address, fallbackBody);
                         java.util.Map<String, String> h = new java.util.HashMap<>();
                         h.put("Access-Control-Allow-Origin", "*");
-                        h.put("Cache-Control", "public, max-age=86400");
+                        h.put("Cache-Control", "public, max-age=2592000");
                         h.put("Content-Type", fallbackMime);
                         Log.i("ARKAN_TILE", "Fallback tile OK: " + fallbackMime + ", " + fallbackBody.length + " bytes");
                         return new android.webkit.WebResourceResponse(fallbackMime, null, 200, "OK", h,
