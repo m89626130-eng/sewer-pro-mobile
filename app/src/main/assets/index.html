@@ -2757,10 +2757,9 @@ if (maptilersdk && maptilersdk.config) {
      if(Array.isArray(cached)&&cached.some(i=>i.sourceType!=='NASA_MODIS')){
       waybackItems=cached.filter(i=>i.sourceType!=='NASA_MODIS').map(i=>({...i,meta:undefined}));
       waybackRefreshDateUI();cachedUsed=true;
-      const cachedNewest=waybackNewestPrimary();
-      if(map&&cachedNewest&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==cachedNewest.releaseNum)){
-       currentMapStyle='WAYBACK';currentWaybackRelease=cachedNewest.releaseNum;map.setStyle(waybackStyle(cachedNewest));
-      }
+      // Cached dates may refresh the catalog, but must never replace the
+      // currently displayed primary snapshot while the user zooms or pans.
+      // The first successful network catalog chooses the newest snapshot once.
      }
     }catch(e){console.warn('Wayback local cache',e);}
     try{
@@ -2776,9 +2775,13 @@ if (maptilersdk && maptilersdk.config) {
      left.value=String(waybackItems[0].releaseNum);
      right.innerHTML=waybackItems.map(i=>'<option value="'+i.releaseNum+'">'+waybackOptionLabel(i)+'</option>').join('');
      right.value=String(newest.releaseNum);right.disabled=false;el('arkanTimeTarget').value='left';el('arkanTimeTarget').disabled=false;
-     try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
-     if(map&&(currentMapStyle!=='WAYBACK'||currentWaybackRelease!==newest.releaseNum)){
-      currentMapStyle='WAYBACK';currentWaybackRelease=newest.releaseNum;map.setStyle(waybackStyle(newest));
+     // Lock the primary imagery release after its initial selection. A new
+     // tile/zoom catalog may contain different dates, but must not make the
+     // visible satellite image jump backwards or forwards during navigation.
+     if(map&&(!currentWaybackRelease||currentMapStyle!=='WAYBACK')){
+      currentMapStyle='WAYBACK';currentWaybackRelease=newest.releaseNum;
+      try{localStorage.setItem('arkan_primary_wayback_release',String(newest.releaseNum));}catch(_){}
+      map.setStyle(waybackStyle(newest));
      }
      renderTimeTimeline();applyTimeCompareDates();
      msg.textContent='تم تحديث الصورة والتواريخ المحلية. جارٍ جلب تاريخ التصوير الفعلي...';
