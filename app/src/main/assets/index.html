@@ -2570,14 +2570,22 @@ if (maptilersdk && maptilersdk.config) {
  }
  
  function waybackStyle(item){
+  // Keep the standard satellite imagery underneath the selected archive.
+  // Missing historical tiles reveal the base imagery only in those locations.
+  const sources={archive_base:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Tiles © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxzoom:23}};
+  const layers=[{id:'archive-base-imagery',type:'raster',source:'archive_base',paint:{'raster-fade-duration':0}}];
   if(item?.sourceType==='NASA_MODIS'){
    const date=item.captureDateLabel;
    const tile='https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/'+date+'/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg';
-   return {version:8,sources:{nasa_modis:{type:'raster',tiles:[tile],tileSize:256,attribution:'NASA GIBS · MODIS Terra Surface Reflectance · 500 m',maxzoom:9}},layers:[{id:'nasa-modis-imagery',type:'raster',source:'nasa_modis',paint:{'raster-fade-duration':180}}]};
+   sources.nasa_modis={type:'raster',tiles:[tile],tileSize:256,attribution:'NASA GIBS · MODIS Terra Surface Reflectance · 500 m',maxzoom:9};
+   layers.push({id:'nasa-modis-imagery',type:'raster',source:'nasa_modis',paint:{'raster-fade-duration':180}});
+  }else{
+   const release=Number(item.releaseNum||item.release);
+   const tile='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/'+release+'/{z}/{y}/{x}';
+   sources.wayback={type:'raster',tiles:[tile],tileSize:256,attribution:'Esri World Imagery Wayback',maxzoom:20};
+   layers.push({id:'wayback-imagery',type:'raster',source:'wayback',paint:{'raster-fade-duration':0}});
   }
-  const release=Number(item.releaseNum||item.release);
-  const tile='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/'+release+'/{z}/{y}/{x}';
-  return {version:8,sources:{wayback:{type:'raster',tiles:[tile],tileSize:256,attribution:'Esri World Imagery Wayback',maxzoom:20}},layers:[{id:'wayback-imagery',type:'raster',source:'wayback',paint:{'raster-fade-duration':0}}]};
+  return {version:8,sources,layers};
  }
  function waybackTileXY(lon,lat,zoom){
    const z=Math.max(0,Math.min(23,Math.round(zoom))),n=Math.pow(2,z);
@@ -3597,29 +3605,27 @@ if (maptilersdk && maptilersdk.config) {
   // The fixed red center pin replaces click-to-place markers; center coordinates update while panning.
 
  window.arkanMapResize=()=>{if(map){map.resize();setTimeout(()=>map.resize(),250);}};
- let arkanMapImageFallbackActive=false;
- map.on('error',event=>{
-  const err=event&&event.error,detail=err&&err.message?err.message:'تعذر تحميل بيانات الخريطة';
-  const sourceId=String(event&&event.sourceId||'');
-  const imageFailure=/could not load image|failed to load image|image.*decode|unsupported image/i.test(detail);
-  const archiveStyle=currentMapStyle==='WAYBACK'||currentMapStyle==='NASA_MODIS'||sourceId==='wayback'||sourceId==='nasa_modis';
-  console.error('ARKAN map error details',{message:detail,sourceId,sourceType:event&&event.sourceType,url:err&&err.url,status:err&&err.status,tile:event&&event.tile,event});
-  // Wayback/NASA tiles can return a non-image response for an unavailable tile.
-  // Keep the historical catalog intact, but switch the visible base map to the
-  // stable Esri World Imagery raster source instead of leaving a broken map.
-  if(imageFailure&&archiveStyle&&!arkanMapImageFallbackActive){
-   arkanMapImageFallbackActive=true;
-   currentMapStyle='ESRI_IMAGERY';
-   try{map.setStyle(styles.ESRI_IMAGERY);status('تعذر تحميل بلاطة من الأرشيف لهذا الموقع؛ تم عرض الصورة الجوية الأساسية بدلاً منها.',false);}
-   catch(fallbackError){console.error('ARKAN imagery fallback failed',fallbackError);status('تعذر تحميل بلاطة الصورة الجوية. تحقق من اتصال الإنترنت.',true);}
-   setTimeout(()=>{arkanMapImageFallbackActive=false;},2500);
-   return;
-  }
-  // Do not surface recoverable tile/image errors as a fatal map failure.
-  if(imageFailure&&sourceId){status('جارٍ إعادة تحميل صورة الخريطة…',false);return;}
-  status('خطأ تحميل الخريطة: '+detail,true);
- });
- document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
+ let arkanArchiveTileNoticeAt=0;
+  map.on('error',event=>{
+   const err=event&&event.error,detail=err&&err.message?err.message:'تعذر تحميل بيانات الخريطة';
+   const sourceId=String(event&&event.sourceId||'');
+   const imageFailure=/could not load image|failed to load image|image.*decode|unsupported image/i.test(detail);
+   const archiveSource=sourceId==='wayback'||sourceId==='nasa_modis';
+   console.error('ARKAN map error details',{message:detail,sourceId,sourceType:event&&event.sourceType,url:err&&err.url,status:err&&err.status,tile:event&&event.tile,event});
+   // Keep the archive style active. The Esri base layer underneath fills only
+   // the areas where an individual historical archive tile cannot be loaded.
+   if(imageFailure&&archiveSource){
+    const now=Date.now();
+    if(now-arkanArchiveTileNoticeAt>5000){
+     arkanArchiveTileNoticeAt=now;
+     status('بعض بلاطات الأرشيف غير متاحة لهذا الموقع أو مستوى التكبير؛ تبقى الصورة التاريخية ظاهرة وتظهر الصورة الأساسية في موضع البلاطة المفقودة.',false);
+    }
+    return;
+   }
+   if(imageFailure&&sourceId){status('جارٍ تحميل بقية صور الخريطة…',false);return;}
+   status('خطأ تحميل الخريطة: '+detail,true);
+  });
+  document.querySelectorAll('[data-map-style]').forEach(btn=>btn.addEventListener('click',()=>{
   const name=btn.dataset.mapStyle;currentMapStyle=name;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
   map.setStyle(styles[name]);
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
