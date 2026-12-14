@@ -3493,7 +3493,7 @@ if (maptilersdk && maptilersdk.config) {
   const sheet=host.querySelector('.arkan-layout-sheet');if(sheet){sheet.style.transformOrigin='top left';const max=Math.max(0,host.clientWidth-20),factor=Math.min(1,max/(sheet.offsetWidth||1));sheet.style.transform='scale('+factor+')';host.style.height=(sheet.offsetHeight*factor+20)+'px';}
   el('arkanLayoutStatus').textContent='تم تحديث المعاينة. العناصر: '+mapExportFeatures().features.length+' عنصر؛ صورة الخريطة: '+(arkanLayoutSnapshot?'جاهزة':'بانتظار التصوير')+'.';
  }
- function arkanLayoutOpen(){el('arkanPrintLayoutPanel').hidden=false;arkanLayoutRefresh();el('arkanPrintLayoutPanel').scrollIntoView({behavior:'smooth',block:'start'});arkanLayoutRequestCapture();}
+ function arkanLayoutOpen(){const panel=el('arkanPrintLayoutPanel');panel.hidden=false;arkanLayoutSnapshot='';arkanLayoutRefresh();panel.scrollIntoView({behavior:'smooth',block:'start'});const status=el('arkanLayoutStatus');if(status)status.textContent='تم فتح قسم التخطيط؛ جارٍ التقاط صورة الخريطة الجوية تلقائياً...';setTimeout(()=>{try{map.resize();map.triggerRepaint();}catch(e){}arkanLayoutRequestCapture();},900);}
  function arkanLayoutPrint(){
   const root=document.createElement('div');root.id='arkanPrintLayoutPrintRoot';root.innerHTML=arkanLayoutBuild();document.body.appendChild(root);
   const sheet=root.querySelector('.arkan-layout-sheet'),paper=el('arkanLayoutPaper').value,orientation=el('arkanLayoutOrientation').value;
