@@ -718,8 +718,16 @@ table td,table th{border-color:#4a4a4a!important}
  #arkanPrintLayoutPrintRoot{display:block!important;position:fixed!important;inset:0!important;background:#fff!important;z-index:2147483000!important}
  #arkanPrintLayoutPrintRoot .arkan-layout-sheet{box-shadow:none!important;margin:0!important;width:100%!important;height:100%!important}
 }
-</style></head><body>
-<header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button><button class="btn btn-light" id="saveBtn">حفظ المشروع</button><button class="btn btn-light" id="loadBtn">فتح مشروع</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button><button class="btn btn-light" onclick="printDocument()">طباعة / PDF</button><input type="file" id="fileInput" accept=".json,application/json" hidden></div></header>
+</style><style>
+.home-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0 20px}
+.home-menu-card{min-height:155px;background:#262a32;border:1px solid #505762;border-radius:18px;box-shadow:0 7px 20px rgba(0,0,0,.2);padding:17px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.home-menu-card h3{margin:0;color:#f3f4f6;font-size:16px;line-height:1.5}
+.home-menu-icon{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:#7b1838;color:#fff;font-size:29px}
+.home-menu-card .btn{width:100%;max-width:180px;background:#c8102e;color:#fff}
+@media(max-width:380px){.home-menu-grid{gap:9px}.home-menu-card{min-height:142px;padding:12px 8px}.home-menu-card h3{font-size:14px}.home-menu-icon{width:48px;height:48px;font-size:25px}}
+</style>
+</head><body>
+<header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
  <button class="active" data-page="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>القائمة الرئيسية</span></button>
  <button data-page="infrastructure" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M8 10h2m4 0h2"/></svg><span>أعمال بنية تحتية</span></button>
@@ -737,13 +745,14 @@ table td,table th{border-color:#4a4a4a!important}
 </nav>
 <main class="container">
 <section class="page active" id="home">
- <div class="page-head"><div><h2>مركز الأعمال الهندسية</h2><p>اختر مجال العمل لفتح أدواته وحساباته. يبدأ البرنامج بأعمال البنية التحتية وشبكات الصرف الصحي.</p></div><span class="tag">ARKAN SURVEY</span></div>
- <div class="grid">
-  <article class="card third"><div class="card-head"><h3>أعمال البنية التحتية</h3><span class="tag">القسم الحالي</span></div><div class="card-body"><p class="help">يضم شبكات الصرف الصحي، ويمكن إضافة شبكات وخدمات بنية تحتية أخرى ضمن هذا القسم.</p><button class="btn btn-primary" data-open-page="infrastructure">فتح أعمال البنية التحتية</button></div></article>
-  <article class="card third"><div class="card-head"><h3>أعمال الطرق</h3><span class="tag">مرحلة لاحقة</span></div><div class="card-body"><p class="help">سيُخصص هذا القسم لمناسيب الطرق وطبقاتها وأعمال القطع والردم والتبليط بعد تحديد أدواته.</p><button class="btn btn-ghost" data-open-page="roads">عرض القسم</button></div></article>
-  <article class="card third"><div class="card-head"><h3>حساب الكميات</h3><span class="tag">مرحلة لاحقة</span></div><div class="card-body"><p class="help">سيُخصص لحساب الحفر والردم والأنابيب والخرسانة والمواد والكميات الإجمالية للمشاريع.</p><button class="btn btn-ghost" data-open-page="quantities">عرض القسم</button></div></article>
+ <div class="page-head"><div><h2>مركز الأعمال الهندسية</h2><p>اختر القسم المطلوب من القائمة.</p></div><span class="tag">ARKAN SURVEY</span></div>
+ <div class="home-menu-grid">
+  <article class="home-menu-card"><div class="home-menu-icon">🏗️</div><h3>أعمال البنية التحتية</h3><button class="btn btn-primary" data-open-page="infrastructure">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">🛣️</div><h3>أعمال الطرق</h3><button class="btn btn-primary" data-open-page="roads">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">📐</div><h3>حساب الكميات</h3><button class="btn btn-primary" data-open-page="quantities">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">📍</div><h3>تحويل الإحداثيات</h3><button class="btn btn-primary" data-open-page="utm">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">🗺️</div><h3>الخرائط</h3><button class="btn btn-primary" data-open-page="map">فتح القسم</button></article>
  </div>
- <div class="note-box">تُحفظ أدوات كل مجال في قسم مستقل. حالياً أدوات الحساب المساحي وتسلسل مناسيب الأنبوب وقاعدة المنهول والطبقات والحفر موجودة داخل شبكات الصرف الصحي.</div>
 </section>
 
 <section class="page" id="infrastructure">
