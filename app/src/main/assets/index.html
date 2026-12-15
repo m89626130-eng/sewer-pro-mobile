@@ -1214,7 +1214,46 @@ function buildUnifiedSewerScreen(){
   const wrap=document.createElement('div');
   wrap.className='grid';
   wrap.appendChild(pipeCard);
-  addModule('pipe','الأنابيب والمناهيل','إدخال المناهيل بالتسلسل وحساب أطوال البواري والكبسات والقراءات والأعماق.','pipe',wrap);
+  const pipeModule=addModule('pipe','شبكة الصرف الصحي','إدخال المناهيل بالتسلسل وحساب أطوال البواري والكبسات والقراءات والأعماق.','pipe',wrap);
+  // Share and PDF actions belong directly to the Sewer Network section.
+  const pipeHead=pipeModule?.querySelector('.page-head');
+  if(pipeHead&&!pipeModule.querySelector('.sewer-pipe-export-actions')){
+   const bar=document.createElement('div');
+   bar.className='sewer-pipe-export-actions no-print';
+   const share=document.createElement('button');
+   share.type='button';share.className='btn btn-green';
+   share.innerHTML='<span aria-hidden="true">📤</span><span>مشاركة بيانات القسم</span>';
+   const pdf=document.createElement('button');
+   pdf.type='button';pdf.className='btn btn-primary';
+   pdf.innerHTML='<span aria-hidden="true">📄</span><span>حفظ PDF</span>';
+   const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
+   bar.append(share,pdf,status);
+   pipeHead.insertAdjacentElement('afterend',bar);
+   const sectionData=()=>{
+    const root=pipeModule.querySelector('#pipeRunCard')||pipeModule;
+    const values=[...root.querySelectorAll('input,select,textarea')].map(x=>{
+     const label=x.closest('label')?.innerText||x.getAttribute('aria-label')||x.placeholder||x.name||x.id||'حقل';
+     return label.trim()+': '+(x.value||'—');
+    });
+    return 'ARKAN SURVEY\\nشبكة الصرف الصحي\\nتاريخ التصدير: '+new Date().toLocaleString()+'\\n\\n'+(root.innerText||'')+'\\n\\nالمدخلات:\\n'+values.join('\\n');
+   };
+   share.addEventListener('click',()=>{
+    const data=sectionData(),bytes=new TextEncoder().encode(data);let binary='';
+    for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+    try{
+     if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile('Sewer_Network_Data.txt','text/plain',btoa(binary));
+     else if(navigator.share)navigator.share({title:'بيانات شبكة الصرف الصحي',text:data}).catch(()=>{});
+     else{const url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Sewer_Network_Data.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+     status.textContent='تم تجهيز بيانات شبكة الصرف الصحي للمشاركة.';
+    }catch(e){status.textContent='تعذرت المشاركة: '+(e.message||e);}
+   });
+   pdf.addEventListener('click',()=>{
+    document.body.classList.add('sewer-pipe-print');
+    status.textContent='اختر حفظ كملف PDF من نافذة الطباعة.';
+    if(window.SewerNative&&typeof SewerNative.printPage==='function')SewerNative.printPage();else window.print();
+    setTimeout(()=>document.body.classList.remove('sewer-pipe-print'),1500);
+   });
+  }
  }
  // Results/report and excavation modules removed from the Sewer Networks section as requested.
  host.dataset.built='1';
@@ -2446,6 +2485,17 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
    -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
   }
  }
+
+/* Print only the Sewer Network section when its PDF button is used. */
+.sewer-pipe-export-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.sewer-pipe-export-actions .btn{display:inline-flex;align-items:center;gap:7px;min-height:40px}
+@media print{
+ body.sewer-pipe-print *{visibility:hidden!important}
+ body.sewer-pipe-print #sewer-section-pipe,
+ body.sewer-pipe-print #sewer-section-pipe *{visibility:visible!important}
+ body.sewer-pipe-print #sewer-section-pipe{display:block!important;position:absolute!important;inset:0 auto auto 0!important;width:100%!important}
+ body.sewer-pipe-print #sewer-section-pipe .no-print{display:none!important}
+}
 </style>
 
 <script>
