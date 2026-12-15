@@ -1375,7 +1375,7 @@ const legacyLoadBtn=$('loadBtn');
 const legacyFileInput=$('fileInput');
 if(legacyLoadBtn&&legacyFileInput)legacyLoadBtn.addEventListener('click',()=>legacyFileInput.click());
 if(legacyFileInput)legacyFileInput.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{loadData(JSON.parse(await f.text()));alert('تم فتح المشروع بنجاح.');}catch(err){alert('تعذر فتح الملف: '+err.message);}e.target.value='';});
-$('csvBtn').addEventListener('click',csv);$('csvBtn2').addEventListener('click',csv);
+const csvBtnLegacy=$('csvBtn');if(csvBtnLegacy)csvBtnLegacy.addEventListener('click',csv);const csvBtnReport=$('csvBtn2');if(csvBtnReport)csvBtnReport.addEventListener('click',csv);
 setInterval(()=>{try{localStorage.setItem('sewerProDraftV109',JSON.stringify(saveData()));}catch(e){}},4000);
 try{const d=localStorage.getItem('sewerProDraftV109');if(d)loadData(JSON.parse(d));}catch(e){}
 buildUnifiedSewerScreen();
