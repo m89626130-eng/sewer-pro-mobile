@@ -2375,6 +2375,34 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 .main-nav button.active svg{color:#f0c36b}
 .main-nav button span{display:block}
 @media(max-width:700px){.main-nav{top:73px;padding:8px 10px;gap:6px}.main-nav button{flex:0 0 104px;min-width:104px;min-height:64px;font-size:11px}}
+
+/* Per-section Share and PDF actions */
+.section-export-actions{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px;justify-content:flex-start}
+.section-export-actions .btn{min-height:40px;padding:9px 15px}
+.section-export-status{font-size:12px;color:#cbd5e1;align-self:center}
+@media print{
+ body.arkan-section-print .topbar,
+ body.arkan-section-print .nav,
+ body.arkan-section-print .secondary-nav,
+ body.arkan-section-print .no-print,
+ body.arkan-section-print button,
+ body.arkan-section-print .footer{display:none!important}
+ body.arkan-section-print .container{max-width:none!important;margin:0!important;padding:0!important}
+ body.arkan-section-print .page{display:none!important}
+ body.arkan-section-print[data-print-target="roads"] #roads.page,
+ body.arkan-section-print[data-print-target="quantities"] #quantities.page,
+ body.arkan-section-print[data-print-target="utm"] #utm.page,
+ body.arkan-section-print[data-print-target="map"] #map.page{display:block!important}
+ body.arkan-section-print[data-print-target="infrastructure"] #dashboard.page,
+ body.arkan-section-print[data-print-target="infrastructure"] #survey.page,
+ body.arkan-section-print[data-print-target="infrastructure"] #layerHeights.page,
+ body.arkan-section-print[data-print-target="infrastructure"] #report.page{display:block!important;break-after:page}
+ body.arkan-section-print .card,
+ body.arkan-section-print .metric{box-shadow:none!important;break-inside:avoid}
+ body.arkan-section-print .page-head{break-after:avoid}
+ body.arkan-section-print #report .report-meta{display:none!important}
+ body.arkan-section-print #report .report-meta-print{display:grid!important}
+}
 </style>
 
 <script>
@@ -3231,6 +3259,72 @@ maptilersdk.config.session = false;
  map.on('load',overlayGestureSetup);
 
  renderSaved();
+})();
+
+/* Section-specific sharing and PDF export */
+(function(){
+ const sections=[
+  {id:'infrastructure',title:'أعمال البنية التحتية',targets:['dashboard','survey','layerHeights','report']},
+  {id:'roads',title:'أعمال الطرق',targets:['roads']},
+  {id:'quantities',title:'حساب الكميات',targets:['quantities']},
+  {id:'utm',title:'تحويل الإحداثيات',targets:['utm']},
+  {id:'map',title:'الخرائط',targets:['map']}
+ ];
+ const byId=id=>document.getElementById(id);
+ function pageText(id){
+  const node=byId(id);if(!node)return '';
+  const clone=node.cloneNode(true);
+  clone.querySelectorAll('button,.no-print,script,style').forEach(n=>n.remove());
+  const fields=[...node.querySelectorAll('input,select,textarea')].map(el=>{
+   if(el.type==='button'||el.type==='submit'||el.type==='file')return '';
+   const label=el.id?node.querySelector('label[for="'+CSS.escape(el.id)+'"]'):null;
+   const near=el.closest('.field,.roads-field,.field-group');
+   const labelText=label?.innerText||near?.querySelector('label')?.innerText||el.getAttribute('aria-label')||el.placeholder||el.id||'قيمة';
+   const value=el.type==='checkbox'||el.type==='radio'?(el.checked?'نعم':'لا'):(el.value||'—');
+   return labelText.trim()+': '+value;
+  }).filter(Boolean);
+  return (clone.innerText||'').trim()+(fields.length?'\n\nالمدخلات:\n'+fields.join('\n'):'');
+ }
+ function sectionReport(cfg){
+  const parts=cfg.targets.map(id=>pageText(id)).filter(Boolean);
+  return 'ARKAN SURVEY\n'+cfg.title+'\nتاريخ التصدير: '+new Date().toLocaleString()+'\n\n'+parts.join('\n\n━━━━━━━━━━━━━━━━━━━━\n\n');
+ }
+ function toBase64Utf8(str){
+  const bytes=new TextEncoder().encode(str);let binary='';
+  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary);
+ }
+ function fallbackDownload(name,text){
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ }
+ function setStatus(box,msg){if(box)box.textContent=msg;}
+ sections.forEach(cfg=>{
+  const page=byId(cfg.id);if(!page)return;
+  const head=page.querySelector('.page-head');
+  if(!head||page.querySelector('.section-export-actions'))return;
+  const bar=document.createElement('div');bar.className='section-export-actions no-print';
+  const share=document.createElement('button');share.type='button';share.className='btn btn-green';share.textContent='مشاركة بيانات القسم';
+  const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='حفظ PDF';
+  const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
+  bar.append(share,pdf,status);head.insertAdjacentElement('afterend',bar);
+  share.addEventListener('click',()=>{
+   const report=sectionReport(cfg),filename='ARKAN_'+cfg.id+'_report.txt';
+   try{
+    if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile(filename,'text/plain',toBase64Utf8(report));
+    else if(navigator.share)navigator.share({title:cfg.title,text:report}).catch(()=>{});
+    else fallbackDownload(filename,report);
+    setStatus(status,'تم تجهيز بيانات القسم للمشاركة.');
+   }catch(e){setStatus(status,'تعذرت المشاركة: '+(e.message||e));}
+  });
+  pdf.addEventListener('click',()=>{
+   document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');
+   setStatus(status,'اختر حفظ كملف PDF من نافذة الطباعة.');
+   if(window.SewerNative&&typeof SewerNative.printPage==='function')SewerNative.printPage();
+   else window.print();
+   setTimeout(()=>{document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;},1500);
+  });
+ });
 })();
 </script>
 
