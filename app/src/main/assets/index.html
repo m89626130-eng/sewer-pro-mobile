@@ -1001,6 +1001,7 @@ table td,table th{border-color:#4a4a4a!important}
       </select>
      </label>
      <button type="button" class="btn btn-primary" id="arkanExtractAuto">استخراج تلقائي</button>
+     <button type="button" class="btn" id="arkanStopExtract" disabled>إيقاف</button>
     </div>
     <div id="arkanExtractManualTools" hidden style="padding:10px;border:1px solid #666;border-radius:9px;margin:8px 0">
      <div style="font-size:13px;margin-bottom:8px">اختر نوع العنصر ثم اضغط نقاطه على الخريطة. أنهِ الرسم بزر الإنهاء.</div>
@@ -2558,9 +2559,8 @@ maptilersdk.config.session = false;
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();arkanScheduleOsmLoad();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
- map.on('moveend',arkanScheduleOsmLoad);
- map.on('style.load',()=>{arkanEnsureOsmLayers();arkanScheduleOsmLoad();});
+ map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+  map.on('style.load',()=>{arkanEnsureOsmLayers();});
  setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
  map.on('style.load',()=>{if(gpsGuidanceStart&&gpsGuidanceTarget){ensureGpsGuidanceLayer();updateGpsGuidance();}});
@@ -2777,9 +2777,10 @@ maptilersdk.config.session = false;
   if(key===arkanOsmLastKey&&!force&&arkanOsmData.roads.features.length+arkanOsmData.buildings.features.length+arkanOsmData.sectors.features.length>0)return true;
   arkanOsmBusy=true;
   arkanOsmLoadPromise=(async()=>{
+  arkanExtractStopRequested=false;
   const query='[out:json][timeout:25];(way[highway]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[building]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[landuse]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[leisure]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[boundary=parcel]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+');way[place=plot]('+sw.lat+','+sw.lng+','+ne.lat+','+ne.lng+'););out geom;';
   try{
-   let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(!response||!response.ok)throw new Error('Overpass unavailable');
+   let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(arkanExtractStopRequested){const st=el('arkanExtractStatus');if(st)st.textContent='تم إيقاف الاستخراج.';return false;}if(!response||!response.ok)throw new Error('Overpass unavailable');
    if(!response.ok)throw new Error('OSM '+response.status);
    const json=await response.json(),roads=[],buildings=[],sectors=[];
    (json.elements||[]).forEach(w=>{
@@ -2813,7 +2814,7 @@ maptilersdk.config.session = false;
 
  // Export Map: automatic map-data extraction and manual digitizing.
  const ARKAN_EXTRACT_KEY='arkan_export_map_features_v1';
- let arkanExtractMode=null,arkanExtractPoints=[];
+ let arkanExtractMode=null,arkanExtractPoints=[],arkanExtractStopRequested=false;
  function arkanExtractItems(){try{return JSON.parse(localStorage.getItem(ARKAN_EXTRACT_KEY)||'[]');}catch(_){return [];}}
  function arkanPersistExtractItems(items){localStorage.setItem(ARKAN_EXTRACT_KEY,JSON.stringify(items));}
  function arkanExtractFC(){return {type:'FeatureCollection',features:arkanExtractItems()};}
@@ -2877,7 +2878,8 @@ maptilersdk.config.session = false;
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
  el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
- el('arkanExtractAuto')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}});
+ el('arkanExtractAuto')?.addEventListener('click',async()=>{arkanExtractStopRequested=false;const stop=el('arkanStopExtract');if(stop)stop.disabled=false;const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}finally{if(stop)stop.disabled=true;}});
+ el('arkanStopExtract')?.addEventListener('click',()=>{arkanExtractStopRequested=true;const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ إيقاف الاستخراج...';const b=el('arkanStopExtract');if(b)b.disabled=true;});
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
  el('arkanFinishExtract')?.addEventListener('click',arkanFinishExtract);
@@ -2887,7 +2889,7 @@ maptilersdk.config.session = false;
  el('arkanClearExtract')?.addEventListener('click',()=>{arkanPersistExtractItems([]);arkanRefreshExtract();el('arkanExtractStatus').textContent='تم مسح العناصر المحددة يدوياً.';});
  map.on('style.load',()=>setTimeout(arkanRefreshExtract,100));
 
- el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';if(map.getZoom()>=13)arkanLoadOsmOverlays();}}});
+ el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';/* لا يبدأ أي استخراج تلقائي عند فتح لوحة الطبقات؛ يبدأ من زر الاستخراج فقط. */}}});
  function mapExportFeatures(){
   const features=[];
   (JSON.parse(localStorage.getItem('arkan_map_points')||'[]')||[]).forEach((p,i)=>{
