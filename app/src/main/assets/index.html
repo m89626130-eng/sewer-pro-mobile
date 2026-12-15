@@ -455,6 +455,17 @@ table td,table th{border-color:#4a4a4a!important}
 .arkan-history-year-badge{max-width:180px!important;min-width:0!important;white-space:normal!important;line-height:1.25!important;text-align:center!important;font-size:10px!important;padding:3px 6px!important}
 @media(max-width:600px){.arkan-history-date-list{height:156px!important;max-height:156px!important;min-height:156px!important}.arkan-history-date-row{height:48px!important;min-height:48px!important;margin:2px 0!important;font-size:15px!important}}
 
+
+/* Notes notebook: ruled paper editor */
+.ruled-note-paper{display:block;width:100%;min-height:320px;resize:vertical;padding:13px 14px 13px 14px;border:1px solid #66758a;border-radius:10px;background-color:#fdfcf5!important;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 30px,#b7c9d8 31px,#b7c9d8 32px)!important;color:#182b40!important;font:16px/32px "Segoe UI",Tahoma,Arial,sans-serif!important;direction:rtl;text-align:right;white-space:pre-wrap;outline:none}
+.ruled-note-paper::placeholder{color:#718096;opacity:.85}
+.saved-notes-list{display:flex;flex-direction:column;gap:8px}
+.saved-note-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #50545d;border-radius:9px;background:#20252d}
+.saved-note-item .note-open{flex:1;text-align:right;background:transparent;color:#edf1f7;padding:4px}
+.saved-note-item small{display:block;color:#aeb9c7;font-size:11px;margin-top:4px}
+.saved-note-item .note-delete{background:#48252b;color:#ffd5da;padding:7px 10px}
+#notes .field input{width:100%}
+@media print{#notes .ruled-note-paper{background:#fff!important;color:#111!important}}
 </style>
 
 <style id="arkan-compact-all-fields-v1">
@@ -735,6 +746,7 @@ table td,table th{border-color:#4a4a4a!important}
  <button data-page="quantities" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h3v3H8zm5 0h3m-3 4h3m-8 3h8"/></svg><span>حساب الكميات</span></button>
  <button class="utm-nav-btn" data-page="utm" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/><path d="M3 18h4m10 0h4"/></svg><span>تحويل الإحداثيات</span></button>
  <button data-page="map" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg><span>الخرائط</span></button>
+ <button data-page="notes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7"/></svg><span>الملاحظات</span></button>
 </nav>
 <nav class="nav no-print secondary-nav" id="sewerNav">
  <span class="nav-caption">شبكات الصرف الصحي:</span>
@@ -752,7 +764,19 @@ table td,table th{border-color:#4a4a4a!important}
   <article class="home-menu-card"><div class="home-menu-icon">📐</div><h3>حساب الكميات</h3><button class="btn btn-primary" data-open-page="quantities">فتح القسم</button></article>
   <article class="home-menu-card"><div class="home-menu-icon">📍</div><h3>تحويل الإحداثيات</h3><button class="btn btn-primary" data-open-page="utm">فتح القسم</button></article>
   <article class="home-menu-card"><div class="home-menu-icon">🗺️</div><h3>الخرائط</h3><button class="btn btn-primary" data-open-page="map">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">📝</div><h3>الملاحظات</h3><button class="btn btn-primary" data-open-page="notes">فتح الملاحظات</button></article>
  </div>
+</section>
+
+<section class="page" id="notes">
+ <div class="page-head"><div><h2>الملاحظات</h2><p>اكتب ملاحظاتك واحفظها على هذا الجهاز للرجوع إليها لاحقاً.</p></div><span class="tag">دفتر الملاحظات</span></div>
+ <article class="card full notes-card"><div class="card-head"><h3>📝 ورقة الملاحظات</h3><span class="tag">حفظ تلقائي عند الضغط على حفظ</span></div><div class="card-body">
+  <div class="field"><label for="noteTitle">عنوان الملاحظة</label><input id="noteTitle" type="text" maxlength="100" placeholder="اكتب عنواناً للملاحظة (اختياري)"></div>
+  <div class="field" style="margin-top:12px"><label for="noteBody">نص الملاحظة</label><textarea id="noteBody" class="ruled-note-paper" rows="14" placeholder="اكتب ملاحظاتك هنا..."></textarea></div>
+  <div class="inline no-print" style="margin-top:12px"><button class="btn btn-green" id="noteSaveBtn" type="button">💾 حفظ الملاحظة</button><button class="btn btn-ghost" id="noteNewBtn" type="button">＋ ملاحظة جديدة</button></div>
+  <div class="status" id="noteStatus" aria-live="polite">الملاحظات تُحفظ داخل التطبيق على هذا الجهاز.</div>
+ </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>الملاحظات المحفوظة</h3><span class="tag" id="notesCount">0 ملاحظة</span></div><div class="card-body"><div id="savedNotesList" class="saved-notes-list"><p class="help">لا توجد ملاحظات محفوظة بعد.</p></div></div></article>
 </section>
 
 <section class="page" id="infrastructure">
@@ -3259,6 +3283,43 @@ maptilersdk.config.session = false;
  map.on('load',overlayGestureSetup);
 
  renderSaved();
+})();
+
+/* Local notebook: notes stay separate from project calculations and are stored on this device. */
+(function(){
+ const KEY='arkan_survey_saved_notes_v1';
+ const $=id=>document.getElementById(id);
+ const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}};
+ const write=items=>localStorage.setItem(KEY,JSON.stringify(items));
+ let editingId=null;
+ function render(){
+  const items=read(),list=$('savedNotesList'),count=$('notesCount');
+  if(count)count.textContent=items.length+' ملاحظة';
+  if(!list)return;
+  list.innerHTML='';
+  if(!items.length){list.innerHTML='<p class="help">لا توجد ملاحظات محفوظة بعد.</p>';return;}
+  items.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(item=>{
+   const row=document.createElement('div');row.className='saved-note-item';
+   const open=document.createElement('button');open.type='button';open.className='note-open';
+   const title=document.createElement('strong');title.textContent=item.title||'ملاحظة بدون عنوان';
+   const preview=document.createElement('small');preview.textContent=(item.body||'').replace(/\\s+/g,' ').slice(0,100);
+   open.append(title,preview);open.addEventListener('click',()=>{editingId=item.id;$('noteTitle').value=item.title||'';$('noteBody').value=item.body||'';$('noteStatus').textContent='تم فتح الملاحظة للتعديل.';window.scrollTo({top:0,behavior:'smooth'});});
+   const del=document.createElement('button');del.type='button';del.className='note-delete';del.textContent='حذف';del.addEventListener('click',()=>{if(!confirm('هل تريد حذف هذه الملاحظة؟'))return;write(read().filter(x=>x.id!==item.id));if(editingId===item.id)newNote();render();});
+   row.append(open,del);list.append(row);
+  });
+ }
+ function newNote(){editingId=null;$('noteTitle').value='';$('noteBody').value='';$('noteStatus').textContent='اكتب ملاحظة جديدة ثم اضغط حفظ.';}
+ $('noteSaveBtn')?.addEventListener('click',()=>{
+  const body=$('noteBody').value.trim(),title=$('noteTitle').value.trim();
+  if(!body){$('noteStatus').textContent='اكتب نص الملاحظة أولاً.';return;}
+  const items=read(),now=Date.now();
+  if(editingId){const i=items.findIndex(x=>x.id===editingId);if(i>=0)items[i]={...items[i],title,body,updatedAt:now};else items.push({id:String(now),title,body,createdAt:now,updatedAt:now});}
+  else items.push({id:String(now)+'_'+Math.random().toString(36).slice(2,7),title,body,createdAt:now,updatedAt:now});
+  try{write(items);render();$('noteStatus').textContent='تم حفظ الملاحظة على هذا الجهاز.';editingId=items[items.length-1]?.id||editingId;}
+  catch(e){$('noteStatus').textContent='تعذر الحفظ؛ مساحة التخزين قد تكون ممتلئة.';}
+ });
+ $('noteNewBtn')?.addEventListener('click',newNote);
+ render();
 })();
 
 /* Section-specific sharing and PDF export */
