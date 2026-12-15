@@ -1433,7 +1433,7 @@ function roadCurrentResults(){
 }
 function roadSaveCurrent(){
  if(!roadStations.length)return;const key=roadStations[roadIndex].key,r=roadCurrentResults();
- roadValues[key]={};roadIds.forEach(n=>roadValues[key][n]=r.levels[n]);roadValues[key]._input=r.raw;roadValues[key]._mode=r.mode;
+ roadValues[key]={};roadIds.forEach(n=>roadValues[key][n]=r.levels[n]);roadValues[key]._input=r.raw;roadValues[key]._mode=r.mode;roadValues[key]._H=r.H;
 }
 function roadLoadCurrent(){
  if(!roadStations.length)return;const d=roadValues[roadStations[roadIndex].key]||{},input=$('roadAsphaltInput');
@@ -1446,12 +1446,18 @@ function roadRender(){
  if($('roadAsphaltInputLabel'))$('roadAsphaltInputLabel').textContent=r.mode==='reading'?'قراءة المسطرة (م)':'المنسوب (م)';
  if($('roadAsphaltInput'))$('roadAsphaltInput').placeholder=r.mode==='reading'?'أدخل قراءة المسطرة':'أدخل المنسوب';
  roadIds.forEach(n=>{if($('road'+n+'Other'))$('road'+n+'Other').textContent=roadFmt(r.levels[n]);if($('road'+n+'Reading'))$('road'+n+'Reading').textContent=roadFmt(r.readings[n]);});
- if(roadStations.length){const k=roadStations[roadIndex].key;roadValues[k]=roadValues[k]||{};roadIds.forEach(n=>roadValues[k][n]=r.levels[n]);roadValues[k]._input=r.raw;roadValues[k]._mode=r.mode;}
+ if(roadStations.length){const k=roadStations[roadIndex].key;roadValues[k]=roadValues[k]||{};roadIds.forEach(n=>roadValues[k][n]=r.levels[n]);roadValues[k]._input=r.raw;roadValues[k]._mode=r.mode;roadValues[k]._H=r.H;}
  roadRenderStations();roadRenderQty();roadPersist();
 }
 function roadRenderStations(){
  if($('roadStationCount'))$('roadStationCount').textContent=roadStations.length?'عدد المحطات: '+roadStations.length+' — المحطة '+(roadIndex+1)+' من '+roadStations.length:'لم يتم إنشاء المحطات بعد.';
- if($('roadStationsBody'))$('roadStationsBody').innerHTML=roadStations.map(st=>{const d=roadValues[st.key]||{};return '<tr><td>'+st.label+'</td>'+roadIds.map(n=>'<td class="num">'+(d[n]===null||d[n]===undefined?'—':roadFmt(d[n]))+'</td>').join('')+'</tr>';}).join('');
+ if($('roadStationsBody'))$('roadStationsBody').innerHTML=roadStations.map(st=>{
+  const d=roadValues[st.key]||{},H=Number.isFinite(d._H)?d._H:roadHI();
+  return '<tr><td>'+st.label+'</td>'+roadIds.map(n=>{
+   const level=d[n],reading=H!==null&&H!==undefined&&level!==null&&level!==undefined&&Number.isFinite(Number(level))?H-Number(level):null;
+   return '<td class="num road-station-values"><div class="road-station-reading"><span>قراءة المسطرة</span><strong>'+(reading===null?'—':roadFmt(reading))+'</strong></div><div class="road-station-level"><span>المنسوب</span><strong>'+(level===null||level===undefined?'—':roadFmt(Number(level)))+'</strong></div></td>';
+  }).join('')+'</tr>';
+ }).join('');
 }
 function roadRenderQty(){
  const len=roadVal('roadLength')||0,w=roadVal('roadWidth')||0,area=len*w;if(!$('roadQtyBody'))return;
@@ -1908,6 +1914,15 @@ html body section#layerHeights #layerExcavationReading {
 /* Road input mode: match the yellow-arrow selector used in sewer tools */
 #roads #roadInputMode{-webkit-appearance:none!important;-moz-appearance:none!important;appearance:none!important;padding-inline-end:42px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='16' viewBox='0 0 22 16'%3E%3Cpath d='M2 3h18L11 14z' fill='%23FFD400' stroke='%23E6B800' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:left 12px center!important;background-size:22px 16px!important}
 html[dir="ltr"] #roads #roadInputMode{background-position:right 12px center!important}
+</style>
+<style id="road-station-two-values">
+html body #roads #roadStationsBody td.road-station-values{white-space:normal!important;min-width:112px;padding:6px 5px!important;text-align:center!important}
+#roads .road-station-values>div{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2;margin:2px 0}
+#roads .road-station-values span{font-size:10px!important;font-weight:600!important;color:#d5dbe3!important;-webkit-text-fill-color:#d5dbe3!important}
+#roads .road-station-values strong{font-size:13px!important;font-weight:800!important;direction:ltr!important;font-variant-numeric:tabular-nums}
+html body #roads #roadStationsBody .road-station-reading strong{color:#39d98a!important;-webkit-text-fill-color:#39d98a!important}
+html body #roads #roadStationsBody .road-station-level strong{color:#ff4055!important;-webkit-text-fill-color:#ff4055!important}
+@media(max-width:600px){#roads .road-station-values{min-width:96px!important;padding:5px 3px!important}#roads .road-station-values span{font-size:9px!important}#roads .road-station-values strong{font-size:12px!important}}
 </style>
 </body></html>`;
  const w=window.open('', '_blank');
