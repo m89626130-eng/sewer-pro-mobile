@@ -2463,15 +2463,21 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
  body.arkan-section-print #report .report-meta-print{display:grid!important}
 }
 
-/* Infrastructure Works report card: light lilac */
-html body #report .report-sheet,
-html body #report .report-sheet > .card-body{
+/* Infrastructure Works report card: light lilac.
+   The report sheet is moved into #sewer-section-report at runtime,
+   so target its live container rather than the original #report node. */
+html body #sewer-section-report .report-sheet,
+html body #sewer-section-report .report-sheet > .card-body{
+ background:#E6D6F5!important;
  background-color:#E6D6F5!important;
+ color:#21182b!important;
 }
 @media print{
- html body #report .report-sheet,
- html body #report .report-sheet > .card-body{
+ html body #sewer-section-report .report-sheet,
+ html body #sewer-section-report .report-sheet > .card-body{
+  background:#E6D6F5!important;
   background-color:#E6D6F5!important;
+  color:#21182b!important;
   -webkit-print-color-adjust:exact!important;
   print-color-adjust:exact!important;
  }
