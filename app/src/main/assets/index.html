@@ -791,7 +791,7 @@ table td,table th{border-color:#4a4a4a!important}
 <section class="page" id="roads">
  <div class="page-head"><div><h2>أعمال الطرق</h2><p>إدخال مساحي موحد لجميع طبقات الطريق، مع محطات متتابعة وحساب تلقائي للمناسيب والقراءات.</p></div><span class="tag">ROAD WORKS</span></div>
  <div class="roads-stack">
-  <article class="card full"><div class="card-head"><h3>المرجع المساحي</h3><span class="tag">BM + BS = HI</span></div><div class="card-body">
+  <article class="card full"><div class="card-head"><h3>محطة الجهاز BM / BS / HI</h3><span class="tag">BM + BS = HI</span></div><div class="card-body">
    <div class="roads-field"><label>BM — منسوب نقطة الربط (م)</label><input id="roadBM" type="number" step="0.001" placeholder="أدخل BM"></div>
    <div class="roads-field"><label>BS — قراءة الباك سايد (م)</label><input id="roadBS" type="number" step="0.001" placeholder="أدخل BS"></div>
    <div class="roads-output"><span>HI — منسوب الجهاز</span><strong id="roadHI">—</strong></div>
@@ -1891,6 +1891,19 @@ html body section#layerHeights #layerExcavationReading {
 
 
 
+
+<style id="road-instrument-station-sewer-theme">
+/* Match the road instrument-station card and its colors to the sewer-network station. */
+#roads .roads-stack>article:first-child{background:#6f1837!important;color:#fff!important;border:1px solid #8e3554!important;border-radius:10px!important}
+#roads .roads-stack>article:first-child .card-head,
+#roads .roads-stack>article:first-child .card-body{background:transparent!important;color:#fff!important}
+#roads .roads-stack>article:first-child .card-head h3,
+#roads .roads-stack>article:first-child .roads-field label,
+#roads .roads-stack>article:first-child .roads-output span{color:#fff!important}
+#roads .roads-stack>article:first-child .roads-field input{background:#292f38!important;color:#fff!important;border:1px solid #a94b68!important}
+#roads .roads-stack>article:first-child .roads-output{background:#292f38!important;color:#fff!important;border:1px solid #a94b68!important}
+#roads .roads-stack>article:first-child .roads-output strong{color:#fff!important}
+</style>
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
