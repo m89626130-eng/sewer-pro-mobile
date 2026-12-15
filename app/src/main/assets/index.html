@@ -3432,6 +3432,8 @@ maptilersdk.config.session = false;
  }
  function setStatus(box,msg){if(box)box.textContent=msg;}
  sections.forEach(cfg=>{
+  // Infrastructure has dedicated PDF/share actions inside the Sewer Networks report; do not add duplicate section-level buttons here.
+  if(cfg.id==='infrastructure')return;
   const page=byId(cfg.id);if(!page)return;
   const head=page.querySelector('.page-head');
   if(!head||page.querySelector('.section-export-actions'))return;
