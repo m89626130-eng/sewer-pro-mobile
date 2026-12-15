@@ -448,6 +448,13 @@ table td,table th{border-color:#4a4a4a!important}
  .arkan-history-date-row{height:54px!important;min-height:54px!important;font-size:16px!important}
  .arkan-history-actions button{min-height:34px!important;padding:6px 7px!important;font-size:11px!important}
 }
+
+/* Exact three visible date rows; scroll for the rest */
+.arkan-history-date-list{box-sizing:border-box!important;height:156px!important;max-height:156px!important;min-height:156px!important;overflow-y:auto!important}
+.arkan-history-date-row{box-sizing:border-box!important;height:48px!important;min-height:48px!important;margin:2px 0!important;padding:5px 13px!important;font-size:16px!important}
+.arkan-history-year-badge{max-width:180px!important;min-width:0!important;white-space:normal!important;line-height:1.25!important;text-align:center!important;font-size:10px!important;padding:3px 6px!important}
+@media(max-width:600px){.arkan-history-date-list{height:156px!important;max-height:156px!important;min-height:156px!important}.arkan-history-date-row{height:48px!important;min-height:48px!important;margin:2px 0!important;font-size:15px!important}}
+
 </style>
 
 <style id="arkan-compact-all-fields-v1">
@@ -2504,7 +2511,7 @@ maptilersdk.config.session = false;
   box.dataset.selectedRelease=selected;
   box.innerHTML=waybackItems.slice().reverse().map(item=>'<button type="button" class="arkan-history-date-row" role="radio" aria-checked="'+(String(item.releaseNum)===selected?'true':'false')+'" data-history-release="'+item.releaseNum+'"><span>'+item.releaseDateLabel+'</span><span class="arkan-history-radio" aria-hidden="true"></span></button>').join('');
  }
- function updateHistoryYearBadge(){const b=el('arkanHistoryYearBadge');if(b){const item=waybackItems.find(x=>String(x.releaseNum)===String(el('arkanHistoryDateList')?.dataset.selectedRelease));if(item)b.textContent=item.releaseDateLabel.slice(0,4);}}
+ function updateHistoryYearBadge(){const b=el('arkanHistoryYearBadge');if(b){const item=waybackItems.find(x=>String(x.releaseNum)===String(el('arkanHistoryDateList')?.dataset.selectedRelease));if(item){const d=new Date(item.releaseDateLabel+'T12:00:00Z');const weekday=new Intl.DateTimeFormat('ar-IQ',{weekday:'long',timeZone:'UTC'}).format(d);const date=new Intl.DateTimeFormat('ar-IQ',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(d);b.textContent=weekday+'، '+date;b.title=item.releaseDateLabel;}}}
  el('arkanHistoryLauncher')?.addEventListener('click',()=>{
   if(!waybackItems.length){status('تواريخ الأرشيف لم تكتمل بعد.',true);return;}
   const box=el('arkanHistoryDateList');
