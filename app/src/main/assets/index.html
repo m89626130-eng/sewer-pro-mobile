@@ -1216,59 +1216,7 @@ function buildUnifiedSewerScreen(){
   wrap.appendChild(pipeCard);
   addModule('pipe','الأنابيب والمناهيل','إدخال المناهيل بالتسلسل وحساب أطوال البواري والكبسات والقراءات والأعماق.','pipe',wrap);
  }
- const excavation=document.createElement('div');
- excavation.className='grid';
- excavation.innerHTML='<article class="card full"><div class="card-head"><h3>نتائج الحفر</h3><span class="tag">حساب تلقائي</span></div><div class="card-body"><div class="summary"><div class="metric"><span>عمق الحفر من الأسفلت إلى منسوب الأنبوب</span><strong id="excavationDepthDisplay">—</strong><small>متر</small></div><div class="metric"><span>قراءة المسطرة عند قاع الحفر</span><strong id="excavationReadingDisplay">—</strong><small>متر</small></div></div><p class="help">تُحسب النتائج من مرجع ظهر الأنبوب وسماكات القاعدة والسبيس والجلمود المدخلة في قسم ارتفاعات الطبقات.</p></div></article>';
- addModule('excavation','الحفر','عمق الحفر وقراءة المسطرة عند قاع الحفر، محسوبان من بيانات الشبكة نفسها.','excavation',excavation);
- // Bring the complete report form and results back into the sewer workflow.
- const reportPage=$('report');
- const reportHead=reportPage?.querySelector('.page-head');
- const reportSheet=reportPage?.querySelector('.report-sheet');
- const reportContent=document.createElement('div');
- reportContent.className='grid';
- if(reportSheet)reportContent.appendChild(reportSheet);
- const reportModule=addModule('report','النتائج والتقرير','بيانات المشروع والمهندس والمقاول، جدول النتائج، والطباعة والتصدير.','report',reportContent);
- if(reportHead)reportModule.insertBefore(reportHead,reportContent);
- // Keep PDF export and report sharing inside the sewer networks report section.
- const actionButtons=reportHead?.querySelector('.inline');
- if(actionButtons){
-  const actionBar=document.createElement('div');
-  actionBar.id='sewerReportActions';
-  actionBar.className='sewer-report-actions no-print';
-  const printBtn=actionButtons.querySelector('button[onclick*="printDocument"]');
-  const exportBtn=actionButtons.querySelector('#csvBtn');
-  if(printBtn){
-   printBtn.innerHTML='<span aria-hidden="true">📄</span><span>حفظ PDF</span>';
-   printBtn.classList.add('btn-primary');
-   actionBar.appendChild(printBtn);
-  }
-  const shareBtn=document.createElement('button');
-  shareBtn.type='button';shareBtn.id='shareInfrastructureReportBtn';
-  shareBtn.className='btn btn-green';
-  shareBtn.innerHTML='<span aria-hidden="true">📤</span><span>مشاركة التقرير</span>';
-  shareBtn.addEventListener('click',()=>{
-   const sheet=reportModule.querySelector('.report-sheet');
-   const fields=[['اسم المشروع','rProject'],['موقع المشروع','rLocation'],['تاريخ إعداد التقرير','rDate'],['المهندس المشرف','rEngineer'],['المقاول','rContractor']];
-   const meta=fields.map(([label,id])=>label+': '+(el(id)?.value||'—')).join('\\n');
-   const report='تقرير أعمال البنية التحتية\\n'+meta+'\\n\\n'+(sheet?.innerText||'').trim();
-   const bytes=new TextEncoder().encode(report);let binary='';
-   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-   try{
-    if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile('Infrastructure_Report.txt','text/plain',btoa(binary));
-    else if(navigator.share)navigator.share({title:'تقرير أعمال البنية التحتية',text:report}).catch(()=>{});
-    else{
-     const url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));
-     const a=document.createElement('a');a.href=url;a.download='Infrastructure_Report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-    }
-   }catch(e){alert('تعذرت مشاركة التقرير: '+(e.message||e));}
-  });
-  actionBar.appendChild(shareBtn);
-  if(exportBtn){exportBtn.innerHTML='<span aria-hidden="true">📊</span><span>تصدير CSV</span>';exportBtn.classList.add('btn-ghost');actionBar.appendChild(exportBtn);}
-  const aiFab=document.getElementById('arkanAiFab');
-  if(aiFab)actionBar.appendChild(aiFab);
-  reportHead.insertAdjacentElement('afterend',actionBar);
-  actionButtons.remove();
- }
+ // Results/report and excavation modules removed from the Sewer Networks section as requested.
  host.dataset.built='1';
 }
 
@@ -2479,25 +2427,25 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
  body.arkan-section-print #report .report-meta-print{display:grid!important}
 }
 
-/* Infrastructure Works report card: light lilac.
-   The report sheet is moved into #sewer-section-report at runtime,
-   so target its live container rather than the original #report node. */
-html body #sewer-section-report .report-sheet,
-html body #sewer-section-report .report-sheet > .card-body{
- background:#E6D6F5!important;
- background-color:#E6D6F5!important;
- color:#21182b!important;
-}
-@media print{
- html body #sewer-section-report .report-sheet,
- html body #sewer-section-report .report-sheet > .card-body{
-  background:#E6D6F5!important;
-  background-color:#E6D6F5!important;
-  color:#21182b!important;
-  -webkit-print-color-adjust:exact!important;
-  print-color-adjust:exact!important;
+/* Keep the report sheet white; apply light lilac only to its data cells. */
+ html body #report .report-sheet,
+ html body #report .report-sheet > .card-body{
+  background:#fff!important;background-color:#fff!important;color:#111!important;
  }
-}
+ html body #report .report-table tbody td{
+  background:#E6D6F5!important;background-color:#E6D6F5!important;color:#21182b!important;border-color:#c8b8d8!important;
+ }
+ html body #report .report-table thead th{
+  background:#e7e7e7!important;background-color:#e7e7e7!important;color:#111!important;
+ }
+ @media print{
+  html body #report .report-sheet,
+  html body #report .report-sheet > .card-body{background:#fff!important;background-color:#fff!important;color:#111!important}
+  html body #report .report-table tbody td{
+   background:#E6D6F5!important;background-color:#E6D6F5!important;color:#21182b!important;
+   -webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;
+  }
+ }
 </style>
 
 <script>
