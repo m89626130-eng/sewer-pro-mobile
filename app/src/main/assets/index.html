@@ -564,6 +564,22 @@ table td,table th{border-color:#4a4a4a!important}
 .arkan-time-slider-row input{flex:1;accent-color:#e21d3b}
 #arkanTimeStatus{display:block;color:#d2d6dc;line-height:1.5}
 #arkanMap{position:relative}
+#arkanTimePanel{display:none!important}
+.arkan-history-launch{position:absolute;top:12px;left:12px;z-index:35;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid #a78bfa;border-radius:11px;background:#211735eF;color:#c4b5fd;padding:7px 9px;min-width:54px;box-shadow:0 3px 12px #0007}
+.arkan-history-launch svg{width:27px;height:27px;stroke:#a78bfa;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.arkan-history-launch .history-caption{font-size:10px;font-weight:800;color:#ddd6fe}
+.arkan-history-year-badge{font-size:11px;font-weight:900;color:#fff;background:#7c3aed;border-radius:6px;padding:2px 7px;min-width:38px;text-align:center}
+.arkan-history-dialog{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;background:#08051299}
+.arkan-history-dialog[hidden]{display:none}
+.arkan-history-card{width:min(340px,100%);padding:17px;border:1px solid #a78bfa;border-radius:15px;background:#171126;color:#fff;box-shadow:0 10px 35px #000b;direction:rtl}
+.arkan-history-card h3{margin:0 0 14px;color:#ddd6fe;font-size:17px}
+.arkan-history-card label{display:block;margin-bottom:7px;color:#e9ddff;font-size:13px}
+.arkan-history-card select{width:100%;padding:11px;border:1px solid #a78bfa;border-radius:9px;background:#241a38;color:#fff;font-size:15px}
+.arkan-history-actions{display:flex;gap:8px;margin-top:14px}
+.arkan-history-actions button{flex:1;padding:10px;border:1px solid #a78bfa;border-radius:9px;background:#7c3aed;color:#fff;font-weight:800}
+.arkan-history-actions button.secondary{background:#302642;color:#ddd6fe}
+.arkan-history-launch:focus-visible,.arkan-history-actions button:focus-visible{outline:2px solid #ddd6fe;outline-offset:2px}
+
 .arkan-time-compare{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
 .arkan-time-left-clip,.arkan-time-right-clip{position:absolute;inset:0}
 .arkan-time-left-clip{clip-path:inset(0 50% 0 0)}
@@ -890,6 +906,18 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <div class="arkan-map-stage">
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
+   <button type="button" id="arkanHistoryLauncher" class="arkan-history-launch" aria-label="مقارنة الصور التاريخية" title="مقارنة الصور التاريخية">
+    <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="13" cy="15" r="8.5"/><path d="M13 10v5l3.5 2M5.4 8.2A10.7 10.7 0 0 1 23 7.5M22.8 3.8v4.1h-4.1"/></svg>
+    <span class="history-caption">المقارنة</span><span id="arkanHistoryYearBadge" class="arkan-history-year-badge">—</span>
+   </button>
+   <div id="arkanHistoryYearDialog" class="arkan-history-dialog" hidden>
+    <div class="arkan-history-card" role="dialog" aria-modal="true" aria-labelledby="arkanHistoryDialogTitle">
+     <h3 id="arkanHistoryDialogTitle">اختر سنة المقارنة</h3>
+     <label for="arkanHistoryYearSelect">السنة المتاحة في أرشيف الصور</label>
+     <select id="arkanHistoryYearSelect"><option value="">جارٍ تحميل السنوات...</option></select>
+     <div class="arkan-history-actions"><button type="button" id="arkanHistoryCompareNow">إجراء المقارنة</button><button type="button" id="arkanHistoryDialogClose" class="secondary">إغلاق</button></div>
+    </div>
+   </div>
    <div id="arkanFixedCenterPin" class="arkan-fixed-center-pin" aria-label="مركز الخريطة"><span></span></div>
    <div id="arkanCenterCoordinates" class="arkan-center-coordinates" dir="ltr">Lat: — &nbsp; Lon: —</div>
    <div id="arkanTimeCompare" class="arkan-time-compare" hidden>
@@ -2375,6 +2403,13 @@ maptilersdk.config.session = false;
    if(!waybackItems.length)throw new Error('No releases since 2014-02-20');
    const newest=waybackItems[waybackItems.length-1],previous=waybackItems.length>1?waybackItems[waybackItems.length-2]:newest;
    left.value=String(previous.releaseNum);right.value=String(newest.releaseNum);
+   const yearSelect=el('arkanHistoryYearSelect');
+   if(yearSelect){
+    const years=[...new Set(waybackItems.map(item=>item.releaseDateLabel.slice(0,4)))].sort((a,b)=>Number(b)-Number(a));
+    yearSelect.innerHTML=years.map(year=>'<option value="'+year+'">'+year+'</option>').join('');
+    yearSelect.value=years[0]||'';
+    updateHistoryYearBadge();
+   }
    renderTimeTimeline();applyTimeCompareDates();
    msg.textContent='تم تحميل '+waybackItems.length+' تاريخاً من أرشيف Esri Wayback ابتداءً من 20-02-2014. اختر تاريخاً مستقلاً لكل جهة.';
   }catch(e){msg.textContent='تعذر تحميل تواريخ أرشيف الصور. تحقق من الإنترنت ثم أعد فتح المقارنة.';console.error('Wayback catalog',e);}
@@ -2430,6 +2465,31 @@ maptilersdk.config.session = false;
    setTimeout(()=>{map.resize();},100);
   }
  }
+ function updateHistoryYearBadge(){
+  const badge=el('arkanHistoryYearBadge'),select=el('arkanHistoryYearSelect');
+  if(badge&&select&&select.value)badge.textContent=select.value;
+ }
+ el('arkanHistoryLauncher')?.addEventListener('click',()=>{
+  const dialog=el('arkanHistoryYearDialog');
+  if(!waybackItems.length){status('تواريخ الأرشيف لم تكتمل بعد. حاول بعد لحظات.',true);return;}
+  dialog.hidden=false;
+ });
+ el('arkanHistoryDialogClose')?.addEventListener('click',()=>{el('arkanHistoryYearDialog').hidden=true;});
+ el('arkanHistoryYearDialog')?.addEventListener('click',event=>{if(event.target===el('arkanHistoryYearDialog'))el('arkanHistoryYearDialog').hidden=true;});
+ el('arkanHistoryYearSelect')?.addEventListener('change',updateHistoryYearBadge);
+ el('arkanHistoryCompareNow')?.addEventListener('click',()=>{
+  const year=el('arkanHistoryYearSelect').value;
+  const matches=waybackItems.filter(item=>item.releaseDateLabel.startsWith(year));
+  if(!matches.length){status('لا توجد صورة متاحة لهذه السنة.',true);return;}
+  const chosen=matches[matches.length-1];
+  const newest=waybackItems[waybackItems.length-1];
+  el('arkanTimeLeftDate').value=String(chosen.releaseNum);
+  el('arkanTimeRightDate').value=String(newest.releaseNum);
+  updateHistoryYearBadge();
+  el('arkanHistoryYearDialog').hidden=true;
+  toggleTimeCompare(true);
+  applyTimeCompareDates();
+ });
  el('arkanTimeToggle')?.addEventListener('click',()=>toggleTimeCompare(el('arkanTimeCompare').hidden));
  el('arkanTimeSlider')?.addEventListener('input',updateTimeClip);
  el('arkanTimeLeftDate')?.addEventListener('change',applyTimeCompareDates);
