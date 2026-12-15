@@ -2462,6 +2462,20 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
  body.arkan-section-print #report .report-meta{display:none!important}
  body.arkan-section-print #report .report-meta-print{display:grid!important}
 }
+
+/* Infrastructure Works report card: light lilac */
+html body #report .report-sheet,
+html body #report .report-sheet > .card-body{
+ background-color:#E6D6F5!important;
+}
+@media print{
+ html body #report .report-sheet,
+ html body #report .report-sheet > .card-body{
+  background-color:#E6D6F5!important;
+  -webkit-print-color-adjust:exact!important;
+  print-color-adjust:exact!important;
+ }
+}
 </style>
 
 <script>
