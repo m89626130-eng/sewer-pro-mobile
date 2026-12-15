@@ -1455,7 +1455,7 @@ function roadRenderStations(){
   const d=roadValues[st.key]||{},H=Number.isFinite(d._H)?d._H:roadHI();
   return '<tr><td>'+st.label+'</td>'+roadIds.map(n=>{
    const level=d[n],reading=H!==null&&H!==undefined&&level!==null&&level!==undefined&&Number.isFinite(Number(level))?H-Number(level):null;
-   return '<td class="num road-station-values"><div class="road-station-reading"><strong>'+(reading===null?'—':roadFmt(reading))+'</strong></div><div class="road-station-level"><strong>'+(level===null||level===undefined?'—':roadFmt(Number(level)))+'</strong></div></td>';
+   return '<td class="num road-station-values"><div class="road-station-reading"><strong style="color:#39d98a!important;-webkit-text-fill-color:#39d98a!important">' +(reading===null?'—':roadFmt(reading))+'</strong></div><div class="road-station-level"><strong style="color:#ff4055!important;-webkit-text-fill-color:#ff4055!important">' +(level===null||level===undefined?'—':roadFmt(Number(level)))+'</strong></div></td>';
   }).join('')+'</tr>';
  }).join('');
 }
@@ -1916,13 +1916,13 @@ html body section#layerHeights #layerExcavationReading {
 html[dir="ltr"] #roads #roadInputMode{background-position:right 12px center!important}
 </style>
 <style id="road-station-two-values">
-html body #roads #roadStationsBody td.road-station-values{white-space:normal!important;min-width:112px;padding:6px 5px!important;text-align:center!important}
+html body #roads #roadStationsBody td.road-station-values{white-space:normal!important;min-width:82px!important;width:82px!important;padding:3px 2px!important;text-align:center!important}
 #roads .road-station-values>div{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2;margin:2px 0}
 #roads .road-station-values span{font-size:10px!important;font-weight:600!important;color:#d5dbe3!important;-webkit-text-fill-color:#d5dbe3!important}
-#roads .road-station-values strong{font-size:13px!important;font-weight:800!important;direction:ltr!important;font-variant-numeric:tabular-nums}
+#roads .road-station-values strong{font-size:11px!important;font-weight:800!important;direction:ltr!important;font-variant-numeric:tabular-nums}
 html body #roads #roadStationsBody .road-station-reading strong{color:#39d98a!important;-webkit-text-fill-color:#39d98a!important}
 html body #roads #roadStationsBody .road-station-level strong{color:#ff4055!important;-webkit-text-fill-color:#ff4055!important}
-@media(max-width:600px){#roads .road-station-values{min-width:96px!important;padding:5px 3px!important}#roads .road-station-values span{font-size:9px!important}#roads .road-station-values strong{font-size:12px!important}}
+@media(max-width:600px){#roads .road-station-values{min-width:72px!important;width:72px!important;padding:2px 1px!important}#roads .road-station-values span{font-size:8px!important}#roads .road-station-values strong{font-size:10px!important}}
 </style>
 </body></html>`;
  const w=window.open('', '_blank');
