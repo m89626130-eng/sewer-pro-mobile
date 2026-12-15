@@ -962,7 +962,7 @@ table td,table th{border-color:#4a4a4a!important}
 </section>
 
 <section class="page" id="report">
- <div class="page-head no-print"><div><h2>النتائج والتقرير</h2><p>تقرير الأقطار والمناسيب، ومنسوب الأسفلت فقط.</p></div><div class="inline"><button class="btn btn-primary" onclick="printDocument()">طباعة / PDF</button><button class="btn btn-green" id="csvBtn2">تصدير CSV</button></div></div>
+ <div class="page-head no-print"><div><h2>النتائج والتقرير</h2><p>تقرير الأقطار والمناسيب، ومنسوب الأسفلت فقط.</p></div><div class="inline"><button class="btn btn-primary" onclick="printDocument()">طباعة / PDF</button><button class="btn btn-green" id="csvBtn">تصدير CSV</button></div></div>
  <article class="card full report-sheet"><div class="card-body">
   <div class="report-brand"><div class="arkan-mark">ARKAN</div><div><h2>تقرير أعمال البنية التحتية</h2><p>ARKAN SURVEY</p></div></div>
   <div class="report-meta no-print"><div class="field"><label>اسم المشروع</label><input id="rProject" placeholder="أدخل اسم المشروع"></div><div class="field"><label>موقع المشروع</label><input id="rLocation" placeholder="أدخل موقع المشروع"></div><div class="field"><label>تاريخ إعداد التقرير</label><input id="rDate" type="date"></div><div class="field"><label>المهندس المشرف</label><input id="rEngineer" placeholder="اسم المهندس المشرف"></div><div class="field"><label>المقاول</label><input id="rContractor" placeholder="اسم المقاول"></div></div>
@@ -1205,7 +1205,7 @@ function buildUnifiedSewerScreen(){
   actionBar.id='sewerReportActions';
   actionBar.className='sewer-report-actions no-print';
   const printBtn=actionButtons.querySelector('button[onclick*="printDocument"]');
-  const exportBtn=actionButtons.querySelector('#csvBtn2');
+  const exportBtn=actionButtons.querySelector('#csvBtn');
   let aiFab=document.getElementById('arkanAiFab');
   if(!aiFab){
    aiFab=document.createElement('button');
@@ -1375,7 +1375,7 @@ const legacyLoadBtn=$('loadBtn');
 const legacyFileInput=$('fileInput');
 if(legacyLoadBtn&&legacyFileInput)legacyLoadBtn.addEventListener('click',()=>legacyFileInput.click());
 if(legacyFileInput)legacyFileInput.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{loadData(JSON.parse(await f.text()));alert('تم فتح المشروع بنجاح.');}catch(err){alert('تعذر فتح الملف: '+err.message);}e.target.value='';});
-const csvBtnLegacy=$('csvBtn');if(csvBtnLegacy)csvBtnLegacy.addEventListener('click',csv);const csvBtnReport=$('csvBtn2');if(csvBtnReport)csvBtnReport.addEventListener('click',csv);
+const csvBtn=$('csvBtn');if(csvBtn)csvBtn.addEventListener('click',csv);
 setInterval(()=>{try{localStorage.setItem('sewerProDraftV109',JSON.stringify(saveData()));}catch(e){}},4000);
 try{const d=localStorage.getItem('sewerProDraftV109');if(d)loadData(JSON.parse(d));}catch(e){}
 buildUnifiedSewerScreen();
@@ -2149,7 +2149,7 @@ table td,table th{border-color:#4a4a4a!important}
 #sewerReportActions>button span[aria-hidden="true"],#sewerReportActions>#arkanAiFab span[aria-hidden="true"]{font-size:20px!important;line-height:1!important}
 #sewerReportActions>button:first-child{order:1!important}
 #sewerReportActions>#arkanAiFab{order:2!important;background:#29323d!important;color:#e7edf5!important;border:1px solid #667487!important}
-#sewerReportActions>#csvBtn2{order:3!important}
+#sewerReportActions>#csvBtn{order:3!important}
 @media(max-width:480px){#sewerReportActions{gap:8px!important;padding:5px 3px!important}#sewerReportActions>button,#sewerReportActions>#arkanAiFab{min-width:0!important;flex:1 1 30%!important;height:52px!important;min-height:52px!important;max-height:52px!important;padding:8px 7px!important;font-size:12px!important;gap:5px!important}#sewerReportActions>button span[aria-hidden="true"],#sewerReportActions>#arkanAiFab span[aria-hidden="true"]{font-size:18px!important}}
 </style>
 
