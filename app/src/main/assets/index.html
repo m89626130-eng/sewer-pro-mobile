@@ -2749,6 +2749,20 @@ maptilersdk.config.session = false;
   applyMapLayerPrefs();
  }
 // Build two open road-edge lines from an OSM road centreline.
+ function arkanIsRoadMedianIsland(tags,coords){
+  tags=tags||{};
+  const norm=v=>String(v||'').trim().toLowerCase();
+  if(norm(tags.highway)==='traffic_island'||norm(tags['area:highway'])==='traffic_island'||norm(tags.traffic_calming)==='island'||norm(tags.traffic_island)==='yes')return true;
+  // Grass polygons that are long and narrow are commonly mapped road medians.
+  if(norm(tags.landuse)!=='grass'||!Array.isArray(coords)||coords.length<4)return false;
+  const lat0=coords.reduce((a,p)=>a+(Number(p[1])||0),0)/coords.length;
+  const xs=coords.map(p=>(Number(p[0])||0)*111320*Math.cos(lat0*Math.PI/180));
+  const ys=coords.map(p=>(Number(p[1])||0)*110540);
+  const width=Math.max(0,Math.max(...xs)-Math.min(...xs));
+  const height=Math.max(0,Math.max(...ys)-Math.min(...ys));
+  const shortSide=Math.min(width,height),longSide=Math.max(width,height);
+  return shortSide>0&&shortSide<=35&&longSide>=25&&longSide<=600&&longSide/shortSide>=3;
+ }
  function arkanRoadWidthMeters(tags){
   tags=tags||{};
   const parseWidth=v=>{const m=String(v||'').match(/[0-9]+(?:[.,][0-9]+)?/);if(!m)return 0;let n=Number(m[0].replace(',','.'));if(/ft|feet|foot/i.test(String(v)))n*=0.3048;return n;};
@@ -2811,7 +2825,9 @@ maptilersdk.config.session = false;
   try{
    let response;for(const endpoint of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){try{response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});if(response.ok)break;}catch(_){}}if(arkanExtractStopRequested){const st=el('arkanExtractStatus');if(st)st.textContent='تم إيقاف الاستخراج.';return false;}if(!response||!response.ok)throw new Error('Overpass unavailable');
    if(!response.ok)throw new Error('OSM '+response.status);
-   const json=await response.json(),roads=[],buildings=[],sectors=[];
+   const json=await response.json();
+   if(arkanExtractStopRequested){const st=el('arkanExtractStatus');if(st)st.textContent='تم إيقاف الاستخراج.';return false;}
+   const roads=[],buildings=[],sectors=[];
    (json.elements||[]).forEach(w=>{
     if(w.type!=='way'||!Array.isArray(w.geometry)||w.geometry.length<2)return;
     const coords=w.geometry.map(p=>[p.lon,p.lat]),tags=w.tags||{},closed=coords.length>3&&coords[0][0]===coords[coords.length-1][0]&&coords[0][1]===coords[coords.length-1][1];
@@ -2822,7 +2838,7 @@ maptilersdk.config.session = false;
      const ring=coords.length>3?coords:[...coords,coords[0]];
      buildings.push({type:'Feature',properties:{...tags,kind:'auto-building',source:'OpenStreetMap',geometryRole:'closed-building-polygon'},geometry:{type:'Polygon',coordinates:[ring]}});
     }
-    if((tags.landuse||tags.leisure||tags.place==='plot'||tags.boundary==='parcel')&&closed){
+    if((tags.landuse||tags.leisure||tags.place==='plot'||tags.boundary==='parcel')&&closed&&!arkanIsRoadMedianIsland(tags,coords)){
      const ring=coords.length>3?coords:[...coords,coords[0]];
      sectors.push({type:'Feature',properties:{...tags,kind:'auto-parcel-or-landuse',source:'OpenStreetMap',geometryRole:'closed-parcel-polygon'},geometry:{type:'Polygon',coordinates:[ring]}});
     }
@@ -2907,8 +2923,21 @@ maptilersdk.config.session = false;
   el('arkanExtractStatus').textContent='تم تصدير '+items.length+' عنصر بصيغة GeoJSON.';
  }
  el('arkanExtractMode')?.addEventListener('change',e=>{const manual=e.target.value==='manual';el('arkanExtractManualTools').hidden=!manual;el('arkanExtractStatus').textContent=manual?'وضع التحديد اليدوي: ارسم الشوارع والقطاعات باللمس.':'الوضع التلقائي يعتمد على بيانات الطرق والمباني والقطاعات المتاحة في قاعدة الخرائط.';});
- el('arkanExtractAuto')?.addEventListener('click',async()=>{arkanExtractStopRequested=false;const stop=el('arkanStopExtract');if(stop)stop.disabled=false;const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل طبقة الأقمار الصناعية والطرق والمباني للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();else if(st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}finally{if(stop)stop.disabled=true;}});
- el('arkanStopExtract')?.addEventListener('click',()=>{arkanExtractStopRequested=true;const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ إيقاف الاستخراج...';const b=el('arkanStopExtract');if(b)b.disabled=true;});
+ el('arkanExtractAuto')?.addEventListener('click',async()=>{arkanExtractStopRequested=false;const stop=el('arkanStopExtract');if(stop)stop.disabled=false;const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحميل بيانات الطرق والمباني والقطاعات للمنطقة الظاهرة...';try{const ok=await arkanLoadOsmOverlays(true);if(ok&&!arkanExtractStopRequested)arkanAutoExtract();else if(!arkanExtractStopRequested&&st&&map.getZoom()<13)st.textContent='قرّب الخريطة أولاً حتى مستوى 13 أو أكثر، ثم أعد الاستخراج.';}catch(err){if(st)st.textContent='تعذر إكمال الاستخراج: '+(err?.message||'خطأ اتصال');}finally{if(stop)stop.disabled=true;}});
+ el('arkanStopExtract')?.addEventListener('click',()=>{
+  arkanExtractStopRequested=true;
+  // Remove only automatically extracted features; keep every manually drawn feature.
+  const saved=arkanExtractItems();
+  const manual=saved.filter(f=>f?.properties?.source!=='OpenStreetMap'&&!String(f?.properties?.kind||'').startsWith('auto-'));
+  arkanPersistExtractItems(manual);
+  arkanRefreshExtract();
+  const empty={type:'FeatureCollection',features:[]};
+  arkanOsmData.roads=empty;arkanOsmData.buildings=empty;arkanOsmData.sectors=empty;
+  ['arkanOsmRoads','arkanOsmBuildings','arkanOsmSectors'].forEach(id=>{const src=map?.getSource(id);if(src)src.setData(empty);});
+  arkanOsmLastKey='';
+  const st=el('arkanExtractStatus');if(st)st.textContent='تم إيقاف الاستخراج وحذف خطوطه التلقائية فقط؛ الرسومات اليدوية محفوظة.';
+  const b=el('arkanStopExtract');if(b)b.disabled=true;
+ });
  el('arkanDrawRoad')?.addEventListener('click',()=>arkanStartExtract('road'));
  el('arkanDrawSector')?.addEventListener('click',()=>arkanStartExtract('sector'));
  el('arkanFinishExtract')?.addEventListener('click',arkanFinishExtract);
