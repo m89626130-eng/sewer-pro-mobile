@@ -1222,13 +1222,13 @@ function buildUnifiedSewerScreen(){
    bar.className='sewer-pipe-export-actions no-print';
    const share=document.createElement('button');
    share.type='button';share.className='btn btn-green';
-   share.innerHTML='<span aria-hidden="true">📤</span><span>مشاركة بيانات القسم</span>';
+   share.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg><span>مشاركة</span>';
    const pdf=document.createElement('button');
    pdf.type='button';pdf.className='btn btn-primary';
    pdf.innerHTML='<span aria-hidden="true">📄</span><span>حفظ PDF</span>';
    const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
    bar.append(share,pdf,status);
-   pipeHead.insertAdjacentElement('afterend',bar);
+   pipeModule.appendChild(bar);
    const sectionData=()=>{
     const root=pipeModule.querySelector('#pipeRunCard')||pipeModule;
     const values=[...root.querySelectorAll('input,select,textarea')].map(x=>{
@@ -3439,7 +3439,7 @@ maptilersdk.config.session = false;
   const share=document.createElement('button');share.type='button';share.className='btn btn-green';share.textContent='مشاركة بيانات القسم';
   const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='حفظ PDF';
   const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
-  bar.append(share,pdf,status);head.insertAdjacentElement('afterend',bar);
+  bar.append(share,pdf,status);page.appendChild(bar);
   share.addEventListener('click',()=>{
    const report=sectionReport(cfg),filename='ARKAN_'+cfg.id+'_report.txt';
    try{
