@@ -2415,6 +2415,39 @@ maptilersdk.config.session = false;
   const lon=lon0+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep+24*T1*T1)*D**5/120)/Math.cos(fp);
   return{lat:lat*180/Math.PI,lon:lon*180/Math.PI};
  }
+ // UTM conversion panel: use the same WGS84 routines as the map.
+ function utmPanelZone(){
+  const z=Number(el('utmZone')?.value);
+  if(!Number.isInteger(z)||z<1||z>60)throw new Error('رقم UTM Zone يجب أن يكون عدداً صحيحاً من 1 إلى 60.');
+  return z;
+ }
+ el('utmToGeo')?.addEventListener('click',()=>{
+  try{
+   const easting=el('utmEasting')?.value.trim(),northing=el('utmNorthing')?.value.trim();
+   const E=Number(easting),N=Number(northing);
+   if(!easting||!northing||!Number.isFinite(E)||!Number.isFinite(N))throw new Error('أدخل قيمتي Easting وNorthing بصورة صحيحة.');
+   if(E<100000||E>900000||N<0||N>10000000)throw new Error('الإحداثيات خارج نطاق UTM المعتاد.');
+   const z=utmPanelZone(),hem=el('utmHemisphere')?.value||'N';
+   const p=inverseUtm(E,hem==='S'?N-10000000:N,z);
+   if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat < -80||p.lat > 84||p.lon < -180||p.lon > 180)throw new Error('تعذر تحويل هذه الإحداثيات؛ تحقق من Zone ونصف الكرة.');
+   el('utmLatitude').textContent=p.lat.toFixed(7);
+   el('utmLongitude').textContent=p.lon.toFixed(7);
+   status('تم تحويل إحداثيات UTM إلى Latitude / Longitude بنجاح.');
+  }catch(err){status(err.message||'تعذر تحويل الإحداثيات.',true);alert(err.message||'تعذر تحويل الإحداثيات.');}
+ });
+ el('geoToUtm')?.addEventListener('click',()=>{
+  try{
+   const latText=el('utmLatInput')?.value.trim(),lonText=el('utmLonInput')?.value.trim();
+   const lat=Number(latText),lon=Number(lonText);
+   if(!latText||!lonText||!Number.isFinite(lat)||!Number.isFinite(lon))throw new Error('أدخل Latitude وLongitude بصورة صحيحة.');
+   if(lat < -80||lat > 84||lon < -180||lon > 180)throw new Error('UTM يقبل Latitude من -80 إلى 84 وLongitude من -180 إلى 180.');
+   const z=utmPanelZone(),v=utm(lat,lon,z);
+   el('utmEastingOut').textContent=v.E.toFixed(3);
+   el('utmNorthingOut').textContent=v.Q.toFixed(3);
+   const hemisphere=el('utmHemisphere');if(hemisphere)hemisphere.value=lat<0?'S':'N';
+   status('تم تحويل الإحداثيات الجغرافية إلى UTM بنجاح.');
+  }catch(err){status(err.message||'تعذر تحويل الإحداثيات.',true);alert(err.message||'تعذر تحويل الإحداثيات.');}
+ });
  function renderCoordinates(lat,lon){
   current={lat,lon};el('mapLat').value=lat.toFixed(7);el('mapLon').value=lon.toFixed(7);
   const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);
