@@ -1229,29 +1229,45 @@ function buildUnifiedSewerScreen(){
  if(reportSheet)reportContent.appendChild(reportSheet);
  const reportModule=addModule('report','النتائج والتقرير','بيانات المشروع والمهندس والمقاول، جدول النتائج، والطباعة والتصدير.','report',reportContent);
  if(reportHead)reportModule.insertBefore(reportHead,reportContent);
- // Keep print/export/AI actions available at the bottom of the sewer screen.
+ // Keep PDF export and report sharing inside the sewer networks report section.
  const actionButtons=reportHead?.querySelector('.inline');
- const dashboard=$('dashboard');
- if(actionButtons&&dashboard){
+ if(actionButtons){
   const actionBar=document.createElement('div');
   actionBar.id='sewerReportActions';
   actionBar.className='sewer-report-actions no-print';
   const printBtn=actionButtons.querySelector('button[onclick*="printDocument"]');
   const exportBtn=actionButtons.querySelector('#csvBtn');
-  let aiFab=document.getElementById('arkanAiFab');
-  if(!aiFab){
-   aiFab=document.createElement('button');
-   aiFab.type='button';aiFab.id='arkanAiFab';aiFab.className='btn btn-ghost';
-   aiFab.innerHTML='<span aria-hidden="true">🤖</span> مساعد ARKAN AI';
-   aiFab.title='مساعد الذكاء الاصطناعي ARKAN';
-   aiFab.setAttribute('aria-label','مساعد الذكاء الاصطناعي ARKAN');
-   aiFab.addEventListener('click',openArkanAssistant);
+  if(printBtn){
+   printBtn.innerHTML='<span aria-hidden="true">📄</span><span>حفظ PDF</span>';
+   printBtn.classList.add('btn-primary');
+   actionBar.appendChild(printBtn);
   }
-  if(printBtn){printBtn.innerHTML='<span aria-hidden="true">🖨️</span><span>طباعة / PDF</span>';printBtn.classList.add('btn-primary');actionBar.appendChild(printBtn);}
-  actionBar.appendChild(aiFab);
-  if(exportBtn){exportBtn.innerHTML='<span aria-hidden="true">📤</span><span>تصدير CSV</span>';exportBtn.classList.add('btn-green');actionBar.appendChild(exportBtn);}
-  dashboard.appendChild(actionBar);
-  reportHead.querySelector('.inline')?.remove();
+  const shareBtn=document.createElement('button');
+  shareBtn.type='button';shareBtn.id='shareInfrastructureReportBtn';
+  shareBtn.className='btn btn-green';
+  shareBtn.innerHTML='<span aria-hidden="true">📤</span><span>مشاركة التقرير</span>';
+  shareBtn.addEventListener('click',()=>{
+   const sheet=reportModule.querySelector('.report-sheet');
+   const fields=[['اسم المشروع','rProject'],['موقع المشروع','rLocation'],['تاريخ إعداد التقرير','rDate'],['المهندس المشرف','rEngineer'],['المقاول','rContractor']];
+   const meta=fields.map(([label,id])=>label+': '+(el(id)?.value||'—')).join('\\n');
+   const report='تقرير أعمال البنية التحتية\\n'+meta+'\\n\\n'+(sheet?.innerText||'').trim();
+   const bytes=new TextEncoder().encode(report);let binary='';
+   for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+   try{
+    if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile('Infrastructure_Report.txt','text/plain',btoa(binary));
+    else if(navigator.share)navigator.share({title:'تقرير أعمال البنية التحتية',text:report}).catch(()=>{});
+    else{
+     const url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));
+     const a=document.createElement('a');a.href=url;a.download='Infrastructure_Report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }
+   }catch(e){alert('تعذرت مشاركة التقرير: '+(e.message||e));}
+  });
+  actionBar.appendChild(shareBtn);
+  if(exportBtn){exportBtn.innerHTML='<span aria-hidden="true">📊</span><span>تصدير CSV</span>';exportBtn.classList.add('btn-ghost');actionBar.appendChild(exportBtn);}
+  const aiFab=document.getElementById('arkanAiFab');
+  if(aiFab)actionBar.appendChild(aiFab);
+  reportHead.insertAdjacentElement('afterend',actionBar);
+  actionButtons.remove();
  }
  host.dataset.built='1';
 }
