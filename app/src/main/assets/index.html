@@ -654,14 +654,17 @@ table td,table th{border-color:#4a4a4a!important}
  z-index:6!important;flex-wrap:nowrap!important;
 }
 .map-layer-bar button{
- display:flex!important;align-items:center!important;justify-content:center!important;
- width:100%!important;min-width:0!important;min-height:48px!important;height:auto!important;
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+ width:100%!important;min-width:0!important;min-height:58px!important;height:auto!important;
  padding:8px 5px!important;border-radius:13px!important;
  background:#c8102e!important;border:1px solid #ef5269!important;color:#fff!important;
  font-size:clamp(10px,3.1vw,14px)!important;font-weight:800!important;line-height:1.25!important;
  white-space:normal!important;box-shadow:0 2px 6px #0004!important;
 }
+.map-layer-bar button .map-type-icon{display:block!important;width:25px!important;height:25px!important;fill:none!important;stroke:#ffd1d8!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important;filter:drop-shadow(0 1px 2px #0008)}
+.map-layer-bar button span{display:block!important;font-size:clamp(9px,2.8vw,12px)!important;line-height:1.15!important}
 .map-layer-bar button.active{background:#a90d28!important;border:2px solid #ff9aaa!important;box-shadow:0 0 0 2px #c8102e55!important}
+.map-layer-bar button.active .map-type-icon{stroke:#fff!important}
 @media(max-width:360px){.map-layer-bar{gap:5px!important}.map-layer-bar button{font-size:10px!important;padding:7px 2px!important;min-height:44px!important}}
 </style>
 
@@ -948,10 +951,10 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" id="mapSearchBtn" title="بحث عن الإحداثيات" aria-label="بحث">⌕</button>
    </div>
    <div class="map-layer-bar" role="group" aria-label="أنواع الخرائط">
-    <button type="button" data-map-style="STREETS">شوارع</button>
-    <button type="button" data-map-style="SATELLITE" class="active">أقمار صناعية</button>
-    <button type="button" data-map-style="HYBRID">هجين</button>
-    <button type="button" data-map-style="TOPO">تضاريس</button>
+    <button type="button" data-map-style="STREETS"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27 10 5m12 22L27 5M3 12h26M2 21h28M14 5l-2 22m8-22 2 22"/><path d="M16 7v4m0 5v4m0 5v2" stroke-dasharray="2 2"/></svg><span>شوارع</span></button>
+    <button type="button" data-map-style="SATELLITE" class="active"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5"/><path d="m11 11-5-5 4-4 5 5m6 14 5 5-4 4-5-5M5 15 2 12l4-4 4 4m12 12 4 4 4-4-4-4M13 13l-8-8m14 14 8 8"/></svg><span>أقمار صناعية</span></button>
+    <button type="button" data-map-style="HYBRID"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 13 7-13 7L3 10 16 3Z"/><path d="m3 16 13 7 13-7M3 22l13 7 13-7"/><path d="M16 3v14"/></svg><span>هجين</span></button>
+    <button type="button" data-map-style="TOPO"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24 10 8l5 9 5-13 9 20H3Z"/><path d="M7 23c3-5 7-5 10-1s7 4 9-1M9 18c3-4 6-4 9-1s5 2 7-1"/></svg><span>تضاريس</span></button>
    </div>
    <div class="arkan-map-stage">
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
