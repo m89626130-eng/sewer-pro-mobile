@@ -795,7 +795,7 @@ table td,table th{border-color:#4a4a4a!important}
    <div class="roads-field"><label>BM — منسوب نقطة الربط (م)</label><input id="roadBM" type="number" step="0.001" placeholder="أدخل BM"></div>
    <div class="roads-field"><label>BS — قراءة الباك سايد (م)</label><input id="roadBS" type="number" step="0.001" placeholder="أدخل BS"></div>
    <div class="roads-output"><span>HI — منسوب الجهاز</span><strong id="roadHI">—</strong></div>
-   <div class="roads-field"><label for="roadInputMode">نوع الإدخال الموحد لجميع الطبقات</label><select id="roadInputMode"><option value="reading">إدخال قراءة المسطرة</option><option value="level">إدخال منسوب الأسفلت</option></select></div><div class="roads-field road-staff-entry"><label id="roadAsphaltInputLabel" for="roadAsphaltInput">قراءة المسطرة على الإسفلت (م)</label><input id="roadAsphaltInput" type="number" step="0.001" placeholder="أدخل قراءة واحدة فقط"></div>
+   <div class="roads-field"><label for="roadInputMode">نوع الإدخال</label><select id="roadInputMode"><option value="reading">إدخال قراءة المسطرة</option><option value="level">إدخال المنسوب</option></select></div><div class="roads-field road-staff-entry"><label id="roadAsphaltInputLabel" for="roadAsphaltInput">قراءة المسطرة على الإسفلت (م)</label><input id="roadAsphaltInput" type="number" step="0.001" placeholder="أدخل قراءة واحدة فقط"></div>
   </div></article>
   <article class="card full"><div class="card-head"><h3>بيانات الطريق والمحطات</h3><span class="tag">توليد تلقائي</span></div><div class="card-body">
    <div class="roads-field"><label>طول الطريق (م)</label><input id="roadLength" type="number" min="0" step="0.01" value="100"></div>
@@ -1443,8 +1443,8 @@ function roadLoadCurrent(){
 }
 function roadRender(){
  const r=roadCurrentResults();if($('roadHI'))$('roadHI').textContent=roadFmt(r.H);
- if($('roadAsphaltInputLabel'))$('roadAsphaltInputLabel').textContent=r.mode==='reading'?'قراءة المسطرة على الإسفلت (م)':'منسوب الإسفلت (م)';
- if($('roadAsphaltInput'))$('roadAsphaltInput').placeholder=r.mode==='reading'?'أدخل قراءة المسطرة على الإسفلت':'أدخل منسوب الإسفلت';
+ if($('roadAsphaltInputLabel'))$('roadAsphaltInputLabel').textContent=r.mode==='reading'?'قراءة المسطرة (م)':'المنسوب (م)';
+ if($('roadAsphaltInput'))$('roadAsphaltInput').placeholder=r.mode==='reading'?'أدخل قراءة المسطرة':'أدخل المنسوب';
  roadIds.forEach(n=>{if($('road'+n+'Other'))$('road'+n+'Other').textContent=roadFmt(r.levels[n]);if($('road'+n+'Reading'))$('road'+n+'Reading').textContent=roadFmt(r.readings[n]);});
  if(roadStations.length){const k=roadStations[roadIndex].key;roadValues[k]=roadValues[k]||{};roadIds.forEach(n=>roadValues[k][n]=r.levels[n]);roadValues[k]._input=r.raw;roadValues[k]._mode=r.mode;}
  roadRenderStations();roadRenderQty();roadPersist();
@@ -1903,6 +1903,11 @@ html body section#layerHeights #layerExcavationReading {
 #roads .roads-stack>article:first-child .roads-field input{background:#292f38!important;color:#fff!important;border:1px solid #a94b68!important}
 #roads .roads-stack>article:first-child .roads-output{background:#292f38!important;color:#fff!important;border:1px solid #a94b68!important}
 #roads .roads-stack>article:first-child .roads-output strong{color:#fff!important}
+</style>
+<style id="road-input-mode-yellow-arrow">
+/* Road input mode: match the yellow-arrow selector used in sewer tools */
+#roads #roadInputMode{-webkit-appearance:none!important;-moz-appearance:none!important;appearance:none!important;padding-inline-end:42px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='16' viewBox='0 0 22 16'%3E%3Cpath d='M2 3h18L11 14z' fill='%23FFD400' stroke='%23E6B800' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:left 12px center!important;background-size:22px 16px!important}
+html[dir="ltr"] #roads #roadInputMode{background-position:right 12px center!important}
 </style>
 </body></html>`;
  const w=window.open('', '_blank');
