@@ -581,6 +581,13 @@ table td,table th{border-color:#4a4a4a!important}
 .map-layer-bar button.active{background:#c8102e;border-color:#ff7185;color:#fff}
 .arkan-map-stage{position:relative;width:100%}
 .arkan-map-actions{display:flex;gap:9px;flex-wrap:wrap;margin:9px 0}
+.arkan-map-quick-actions{display:flex;direction:rtl;flex-wrap:nowrap;gap:8px;margin:9px 0 12px;width:100%}
+.arkan-map-quick-actions .arkan-map-quick-btn{flex:1 1 0;min-width:0;min-height:76px;height:76px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid #ff6477!important;border-radius:12px!important;background:linear-gradient(180deg,#343943 0%,#242830 100%)!important;color:#fff!important;font-size:11px!important;line-height:1.25!important;font-weight:800!important;white-space:normal;box-shadow:0 2px 7px #0005}
+.arkan-map-quick-btn .arkan-quick-icon{width:25px;height:25px;display:block;fill:none;stroke:#ff6477;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.arkan-map-quick-btn:active{transform:scale(.97);background:#3b3035!important}
+.arkan-map-quick-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:600px){.arkan-map-quick-actions{gap:6px}.arkan-map-quick-actions .arkan-map-quick-btn{min-width:0;min-height:70px;height:70px;padding:6px 2px;font-size:10px!important}.arkan-map-quick-btn .arkan-quick-icon{width:23px;height:23px}}
+
 .arkan-red-map-btn{flex:1;min-width:190px;min-height:48px;border:1px solid #ff6477!important;border-radius:10px!important;background:#c8102e!important;color:#fff!important;font-size:15px!important;font-weight:800!important;box-shadow:0 3px 10px #0007}
 .arkan-time-panel{margin-top:8px;padding:10px;background:#171b22;border:1px solid #a72b40;border-radius:10px;color:#fff}
 .arkan-time-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -989,10 +996,16 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <div id="mapSurveyToolStatus" class="arkan-map-tool-status">أدوات النقاط والقياس متاحة من الأيقونات أسفل يمين الخريطة.</div>
    </div>
-   <div class="arkan-map-actions">
-    <button type="button" id="mapLayerExportToggle" class="arkan-red-map-btn">🗂️ الطبقات والتصدير</button>
-    
-    <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn">↩ العودة إلى خريطة العراق</button>
+   <div class="arkan-map-actions arkan-map-quick-actions" aria-label="أدوات الخريطة السريعة">
+    <button type="button" id="mapLayerExportToggle" class="arkan-red-map-btn arkan-map-quick-btn" aria-label="الطبقات والتصدير">
+     <svg class="arkan-quick-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg><span>الطبقات والتصدير</span>
+    </button>
+    <button type="button" id="mapDefaultBtn" class="arkan-red-map-btn arkan-map-quick-btn" aria-label="العودة إلى خريطة العراق">
+     <svg class="arkan-quick-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z M9 4v13.5M15 6.5V20"/></svg><span>خريطة العراق</span>
+    </button>
+    <button type="button" id="arkanOverlayToggle" class="arkan-red-map-btn arkan-map-quick-btn" aria-label="إضافة صورة" aria-expanded="false">
+     <svg class="arkan-quick-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>إضافة صورة</span>
+    </button>
    </div>
    <section id="arkanLayerExportPanel" hidden style="margin:10px 0;padding:14px;border:1px solid #484848;border-radius:12px;background:#292929;color:#f2f2f2">
     <strong style="display:block;margin-bottom:10px">استخراج الخريطة — Export Map</strong>
@@ -1066,7 +1079,7 @@ table td,table th{border-color:#4a4a4a!important}
     <div id="arkanLayoutStatus" class="help" style="margin-top:8px;color:#26384b">تُدرج صورة الخريطة الحالية والقياسات والطبقات الظاهرة. اختر الإعدادات ثم اعرض المعاينة.</div>
     <div id="arkanLayoutPreviewHost" style="overflow:auto;margin-top:12px;background:#68717b;padding:10px;border-radius:8px"></div>
    </section>
-   <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">    <div class="arkan-time-heading"><strong>🖼️ إضافة صورة</strong><button type="button" id="arkanOverlayToggle">فتح الأدوات</button></div>
+   <section class="arkan-time-panel" id="arkanImageOverlayPanel" style="margin-top:12px">    <div class="arkan-time-heading"><strong>🖼️ أدوات الصورة المضافة</strong></div>
     <div id="arkanOverlayControls" hidden style="padding:12px">
      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
       <input type="file" id="arkanOverlayFile" accept="image/jpeg,image/png,image/webp" style="max-width:230px">
@@ -3118,7 +3131,7 @@ maptilersdk.config.session = false;
   function overlaySetOpacity(v){if(!overlayPlacement)return;overlayPlacement.opacity=Number(v);overlaySave();const l=map.getLayer('arkan-custom-image-layer');if(l)map.setPaintProperty('arkan-custom-image-layer','raster-opacity',Number(v)/100);el('arkanOverlayOpacityValue').textContent=v+'%';}
  function overlayPlaceAtCenter(){const c=map.getCenter();overlayPlacement={mode:'manual',center:[c.lng,c.lat],width:100,height:100,rotation:0,zone:Number(el('arkanOverlayZone').value)||38,opacity:Number(el('arkanOverlayOpacity').value),visible:true};overlaySave();overlayRender();overlayStatus('تم وضع الصورة. اسحب مقبض ✥ لتحريكها، وعدّل العرض والارتفاع والدوران للمطابقة.');}
  function overlayApplyCoords(){const z=Number(el('arkanOverlayZone').value)||38,E1=Number(el('arkanOverlayE1').value),N1=Number(el('arkanOverlayN1').value),E2=Number(el('arkanOverlayE2').value),N2=Number(el('arkanOverlayN2').value);if(![E1,N1,E2,N2].every(Number.isFinite)||E1===E2||N1===N2){overlayStatus('أدخل إحداثيات E وN صحيحة للنقطتين، مع اختلاف الموقع بينهما.');return;}const a=inverseUtm(E1,N1,z),b=inverseUtm(E2,N2,z);overlayPlacement={mode:'coords',corners:[[a.lon,a.lat],[b.lon,a.lat],[b.lon,b.lat],[a.lon,b.lat]],zone:z,opacity:Number(el('arkanOverlayOpacity').value)};overlaySave();overlayRender();overlayStatus('تمت مطابقة الصورة على أساس النقطتين المدخلتين.');}
- el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').textContent=p.hidden?'فتح الأدوات':'إغلاق الأدوات';});
+ el('arkanOverlayToggle')?.addEventListener('click',()=>{const p=el('arkanOverlayControls');p.hidden=!p.hidden;el('arkanOverlayToggle').setAttribute('aria-expanded',String(!p.hidden));const panel=el('arkanImageOverlayPanel');if(panel)panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  el('arkanOverlayMode')?.addEventListener('change',e=>{const coords=e.target.value==='coords';el('arkanOverlayManual').hidden=coords;el('arkanOverlayCoords').hidden=!coords;});
  el('arkanOverlayFile')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)){overlayStatus('الملف يجب أن يكون JPG أو PNG أو WEBP.');return;}if(file.size>15*1024*1024){overlayStatus('حجم الصورة أكبر من 15 MB. قلّل حجمها ثم أعد اختيارها.');return;}const reader=new FileReader();reader.onload=async()=>{try{overlayImageData=reader.result;await overlayStore(overlayImageData);if(!overlayPlacement)overlayPlaceAtCenter();else overlayRender();overlayStatus('تم تحميل الصورة وحفظها داخل التطبيق.');}catch(err){overlayStatus('تعذر حفظ الصورة في ذاكرة التطبيق: '+err.message);}};reader.readAsDataURL(file);e.target.value='';});
  el('arkanOverlayOpacity')?.addEventListener('input',e=>overlaySetOpacity(e.target.value));
