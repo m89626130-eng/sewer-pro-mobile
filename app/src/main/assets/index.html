@@ -1455,7 +1455,7 @@ function roadRenderStations(){
   const d=roadValues[st.key]||{},H=Number.isFinite(d._H)?d._H:roadHI();
   return '<tr><td>'+st.label+'</td>'+roadIds.map(n=>{
    const level=d[n],reading=H!==null&&H!==undefined&&level!==null&&level!==undefined&&Number.isFinite(Number(level))?H-Number(level):null;
-   return '<td class="num road-station-values"><div class="road-station-reading"><span>قراءة المسطرة</span><strong>'+(reading===null?'—':roadFmt(reading))+'</strong></div><div class="road-station-level"><span>المنسوب</span><strong>'+(level===null||level===undefined?'—':roadFmt(Number(level)))+'</strong></div></td>';
+   return '<td class="num road-station-values"><div class="road-station-reading"><strong>'+(reading===null?'—':roadFmt(reading))+'</strong></div><div class="road-station-level"><strong>'+(level===null||level===undefined?'—':roadFmt(Number(level)))+'</strong></div></td>';
   }).join('')+'</tr>';
  }).join('');
 }
