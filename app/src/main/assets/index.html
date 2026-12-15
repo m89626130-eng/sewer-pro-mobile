@@ -602,9 +602,9 @@ table td,table th{border-color:#4a4a4a!important}
 #arkanTimePanel{display:none!important}
 .arkan-history-launch{position:absolute;top:8px;left:8px;z-index:35;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid #a78bfa;border-radius:8px;background:#211735eF;color:#c4b5fd;padding:4px 6px;min-width:40px;box-shadow:0 3px 10px #0007;transform:scale(.82);transform-origin:top left}
 .arkan-history-launch svg{width:20px;height:20px;stroke:#a78bfa;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
- .arkan-current-location-arrow{position:absolute;top:53px;left:8px;z-index:36;width:34px;height:32px;display:flex;align-items:center;justify-content:center;border:1px solid #a78bfa;border-radius:8px;background:#211735ef;color:#a855f7;padding:5px;box-shadow:0 3px 10px #0007;cursor:pointer;transform:scale(.9);transform-origin:top left}
- .arkan-current-location-arrow svg{width:21px;height:21px;stroke:#a855f7;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
- .arkan-current-location-arrow:active{background:#56327a}
+ .arkan-current-location-arrow{position:absolute;top:72px;left:8px;z-index:36;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border:2px solid #050505;border-radius:50%;background:#fff;padding:3px;box-shadow:0 3px 10px #0007;cursor:pointer;transform:none;}
+ .arkan-current-location-arrow svg{width:39px;height:39px;display:block;overflow:visible}
+ .arkan-current-location-arrow:active{background:#f4ead0;transform:scale(.96)}
 .arkan-history-launch .history-caption{font-size:10px;font-weight:800;color:#ddd6fe}
 .arkan-history-year-badge{font-size:11px;font-weight:900;color:#fff;background:#7c3aed;border-radius:6px;padding:2px 7px;min-width:38px;text-align:center}
 .arkan-history-dialog{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;background:#08051299}
@@ -962,7 +962,7 @@ table td,table th{border-color:#4a4a4a!important}
     <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="13" cy="15" r="8.5"/><path d="M13 10v5l3.5 2M5.4 8.2A10.7 10.7 0 0 1 23 7.5M22.8 3.8v4.1h-4.1"/></svg>
     <span class="history-caption">المقارنة</span><span id="arkanHistoryYearBadge" class="arkan-history-year-badge">—</span>
    </button>
-   <button type="button" id="mapLocateBtn" class="arkan-current-location-arrow" title="الموقع الحالي" aria-label="الموقع الحالي"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13M7 11l5 5 5-5M5 19h14"/></svg></button>
+   <button type="button" id="mapLocateBtn" class="arkan-current-location-arrow" title="الموقع الحالي" aria-label="الموقع الحالي"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#050505" stroke-width="5"/><path d="M70 22 28 43 Q24 46 30 48 L45 51 47 70 Q48 77 52 70 L75 27 Q78 20 70 22Z" fill="#d6a32b" stroke="#9b6b12" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
    <div id="arkanHistoryYearDialog" class="arkan-history-dialog" hidden>
     <div class="arkan-history-card arkan-history-date-card" role="dialog" aria-modal="true" aria-labelledby="arkanHistoryDialogTitle">
      <h3 id="arkanHistoryDialogTitle">اختر تاريخ الصورة التاريخية</h3>
