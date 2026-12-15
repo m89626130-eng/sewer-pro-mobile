@@ -571,10 +571,19 @@ table td,table th{border-color:#4a4a4a!important}
 .arkan-history-year-badge{font-size:11px;font-weight:900;color:#fff;background:#7c3aed;border-radius:6px;padding:2px 7px;min-width:38px;text-align:center}
 .arkan-history-dialog{position:absolute;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;background:#08051299}
 .arkan-history-dialog[hidden]{display:none}
-.arkan-history-card{width:min(340px,100%);padding:17px;border:1px solid #a78bfa;border-radius:15px;background:#171126;color:#fff;box-shadow:0 10px 35px #000b;direction:rtl}
-.arkan-history-card h3{margin:0 0 14px;color:#ddd6fe;font-size:17px}
-.arkan-history-card label{display:block;margin-bottom:7px;color:#e9ddff;font-size:13px}
-.arkan-history-card select{width:100%;padding:11px;border:1px solid #a78bfa;border-radius:9px;background:#241a38;color:#fff;font-size:15px}
+.arkan-history-card{width:min(560px,100%);max-height:min(88vh,900px);padding:0;border:1px solid #d7d7d7;border-radius:5px;background:#fff;color:#222;box-shadow:0 10px 35px #000b;direction:ltr;display:flex;flex-direction:column;overflow:hidden}
+.arkan-history-card h3{margin:0;padding:17px 22px;color:#222;font-size:18px;font-weight:600;border-bottom:1px solid #ddd;direction:rtl;text-align:right}
+.arkan-history-date-list{overflow-y:auto;overscroll-behavior:contain;max-height:70vh;background:#fff}
+.arkan-history-date-row{width:100%;min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px 24px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#222;text-align:left;font:500 22px Arial,sans-serif;cursor:pointer}
+.arkan-history-date-row:active{background:#f2f6f8}
+.arkan-history-date-row[aria-checked="true"]{color:#222}
+.arkan-history-radio{width:24px;height:24px;flex:0 0 24px;border:3px solid #777;border-radius:50%;display:grid;place-items:center}
+.arkan-history-date-row[aria-checked="true"] .arkan-history-radio{border-color:#1683bd}
+.arkan-history-date-row[aria-checked="true"] .arkan-history-radio:after{content:"";width:12px;height:12px;border-radius:50%;background:#1683bd}
+.arkan-history-empty{padding:25px;color:#555;text-align:center;direction:rtl}
+.arkan-history-actions{display:flex;gap:8px;margin:0;padding:12px;border-top:1px solid #ddd;background:#fff}
+.arkan-history-actions button{flex:1;padding:12px;border:1px solid #1683bd;border-radius:5px;background:#1683bd;color:#fff;font-weight:800}
+.arkan-history-actions button.secondary{background:#f5f5f5;color:#333;border-color:#ccc}
 .arkan-history-actions{display:flex;gap:8px;margin-top:14px}
 .arkan-history-actions button{flex:1;padding:10px;border:1px solid #a78bfa;border-radius:9px;background:#7c3aed;color:#fff;font-weight:800}
 .arkan-history-actions button.secondary{background:#302642;color:#ddd6fe}
@@ -913,15 +922,10 @@ table td,table th{border-color:#4a4a4a!important}
     <span class="history-caption">المقارنة</span><span id="arkanHistoryYearBadge" class="arkan-history-year-badge">—</span>
    </button>
    <div id="arkanHistoryYearDialog" class="arkan-history-dialog" hidden>
-    <div class="arkan-history-card" role="dialog" aria-modal="true" aria-labelledby="arkanHistoryDialogTitle">
-     <h3 id="arkanHistoryDialogTitle">اختر سنة المقارنة</h3>
-     <label for="arkanHistoryYearSelect">السنة — عدد الصور</label>
-     <select id="arkanHistoryYearSelect"><option value="">جارٍ تحميل السنوات...</option></select>
-     <label for="arkanHistoryMonthSelect">الشهر — عدد الصور</label>
-     <select id="arkanHistoryMonthSelect" disabled><option value="">اختر السنة أولاً</option></select>
-     <label for="arkanHistoryReleaseSelect">الصورة / تاريخ الإصدار</label>
-     <select id="arkanHistoryReleaseSelect" disabled><option value="">اختر الشهر أولاً</option></select>
-     <div class="arkan-history-actions"><button type="button" id="arkanHistoryCompareNow">إجراء المقارنة</button><button type="button" id="arkanHistoryDialogClose" class="secondary">إغلاق</button></div>
+    <div class="arkan-history-card arkan-history-date-card" role="dialog" aria-modal="true" aria-labelledby="arkanHistoryDialogTitle">
+     <h3 id="arkanHistoryDialogTitle">اختر تاريخ الصورة التاريخية</h3>
+     <div id="arkanHistoryDateList" class="arkan-history-date-list" role="radiogroup" aria-label="تواريخ الصور المتوفرة"><div class="arkan-history-empty">جارٍ تحميل التواريخ...</div></div>
+     <div class="arkan-history-actions"><button type="button" id="arkanHistoryCompareNow">اعتماد التاريخ والمقارنة</button><button type="button" id="arkanHistoryDialogClose" class="secondary">إغلاق</button></div>
     </div>
    </div>
    <div id="arkanFixedCenterPin" class="arkan-fixed-center-pin" aria-label="مركز الخريطة"><span></span></div>
@@ -2472,27 +2476,30 @@ maptilersdk.config.session = false;
    setTimeout(()=>{map.resize();},100);
   }
  }
- function populateHistoryMonths(){
-  const year=el('arkanHistoryYearSelect')?.value||'',sel=el('arkanHistoryMonthSelect');if(!sel)return;
-  const rows=waybackItems.filter(x=>x.releaseDateLabel.startsWith(year));
-  const months=[...new Set(rows.map(x=>x.releaseDateLabel.slice(5,7)))].sort();
-  sel.innerHTML=months.map(m=>'<option value="'+m+'">'+m+' — '+rows.filter(x=>x.releaseDateLabel.slice(5,7)===m).length+' صورة</option>').join('');
-  sel.disabled=!months.length;populateHistoryReleases();
+ function renderHistoryDateList(){
+  const box=el('arkanHistoryDateList');if(!box)return;
+  if(!waybackItems.length){box.innerHTML='<div class="arkan-history-empty">لا توجد تواريخ متاحة حالياً.</div>';return;}
+  const selected=el('arkanHistoryDateList')?.dataset.selectedRelease||String(waybackItems[waybackItems.length-1].releaseNum);
+  box.dataset.selectedRelease=selected;
+  box.innerHTML=waybackItems.slice().reverse().map(item=>'<button type="button" class="arkan-history-date-row" role="radio" aria-checked="'+(String(item.releaseNum)===selected?'true':'false')+'" data-history-release="'+item.releaseNum+'"><span>'+item.releaseDateLabel+'</span><span class="arkan-history-radio" aria-hidden="true"></span></button>').join('');
  }
- function populateHistoryReleases(){
-  const y=el('arkanHistoryYearSelect')?.value||'',m=el('arkanHistoryMonthSelect')?.value||'',sel=el('arkanHistoryReleaseSelect');if(!sel)return;
-  const rows=waybackItems.filter(x=>x.releaseDateLabel.startsWith(y+'-'+m+'-')).sort((a,b)=>a.releaseDateLabel.localeCompare(b.releaseDateLabel)||a.releaseNum-b.releaseNum);
-  sel.innerHTML=rows.map(x=>'<option value="'+x.releaseNum+'">'+x.releaseDateLabel+'</option>').join('');sel.disabled=!rows.length;
- }
- function updateHistoryYearBadge(){const b=el('arkanHistoryYearBadge'),s=el('arkanHistoryYearSelect');if(b&&s&&s.value)b.textContent=s.value;}
- el('arkanHistoryLauncher')?.addEventListener('click',()=>{if(!waybackItems.length){status('تواريخ الأرشيف لم تكتمل بعد.',true);return;}populateHistoryMonths();el('arkanHistoryYearDialog').hidden=false;});
+ function updateHistoryYearBadge(){const b=el('arkanHistoryYearBadge');if(b){const item=waybackItems.find(x=>String(x.releaseNum)===String(el('arkanHistoryDateList')?.dataset.selectedRelease));if(item)b.textContent=item.releaseDateLabel.slice(0,4);}}
+ el('arkanHistoryLauncher')?.addEventListener('click',()=>{
+  if(!waybackItems.length){status('تواريخ الأرشيف لم تكتمل بعد.',true);return;}
+  const box=el('arkanHistoryDateList');
+  if(box&&!box.dataset.selectedRelease)box.dataset.selectedRelease=String(waybackItems[waybackItems.length-1].releaseNum);
+  renderHistoryDateList();updateHistoryYearBadge();el('arkanHistoryYearDialog').hidden=false;
+ });
+ el('arkanHistoryDateList')?.addEventListener('click',event=>{
+  const row=event.target.closest('[data-history-release]');if(!row)return;
+  el('arkanHistoryDateList').dataset.selectedRelease=row.dataset.historyRelease;
+  renderHistoryDateList();updateHistoryYearBadge();
+ });
  el('arkanHistoryDialogClose')?.addEventListener('click',()=>el('arkanHistoryYearDialog').hidden=true);
  el('arkanHistoryYearDialog')?.addEventListener('click',e=>{if(e.target===el('arkanHistoryYearDialog'))el('arkanHistoryYearDialog').hidden=true;});
- el('arkanHistoryYearSelect')?.addEventListener('change',()=>{populateHistoryMonths();updateHistoryYearBadge();});
- el('arkanHistoryMonthSelect')?.addEventListener('change',populateHistoryReleases);
  el('arkanHistoryCompareNow')?.addEventListener('click',()=>{
-  const chosen=waybackItems.find(x=>x.releaseNum===Number(el('arkanHistoryReleaseSelect')?.value));
-  if(!chosen){status('اختر السنة والشهر والصورة أولاً.',true);return;}
+  const chosen=waybackItems.find(x=>String(x.releaseNum)===String(el('arkanHistoryDateList')?.dataset.selectedRelease));
+  if(!chosen){status('اختر تاريخاً من القائمة أولاً.',true);return;}
   const newest=waybackItems[waybackItems.length-1];
   el('arkanTimeLeftDate').value=String(chosen.releaseNum);el('arkanTimeRightDate').value=String(newest.releaseNum);
   updateHistoryYearBadge();el('arkanHistoryYearDialog').hidden=true;toggleTimeCompare(true);applyTimeCompareDates();
