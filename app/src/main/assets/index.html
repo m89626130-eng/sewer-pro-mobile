@@ -1181,23 +1181,55 @@ const selectedMode=()=>$('pipeMode')?.value||'reading';
 function buildUnifiedSewerScreen(){
  const host=$('sewerAllSections');
  if(!host || host.dataset.built==='1')return;
- const order=[
-  ['survey','📐'],['layerHeights','🧱']
- ];
- order.forEach(([id])=>{
-  const page=$(id);if(!page)return;
+ const addModule=(id,title,subtitle,icon,content)=>{
+  const module=document.createElement('section');
+  module.className='arkan-sewer-module';
+  module.id='sewer-section-'+id;
+  const head=document.createElement('div');
+  head.className='page-head';
+  head.dataset.icon=icon||id;
+  head.innerHTML='<div><h2>'+title+'</h2><p>'+subtitle+'</p></div>';
+  module.appendChild(head);
+  if(content)module.appendChild(content);
+  host.appendChild(module);
+  return module;
+ };
+ const movePage=(id,icon)=>{
+  const page=$(id);if(!page)return null;
   const head=page.querySelector('.page-head');
   const grid=page.querySelector('.grid');
   const module=document.createElement('section');
   module.className='arkan-sewer-module';
   module.id='sewer-section-'+id;
-  if(head){head.dataset.icon=id;module.appendChild(head);}
+  if(head){head.dataset.icon=icon||id;module.appendChild(head);}
   if(grid)module.appendChild(grid);
   host.appendChild(module);
- });
- // Keep the report content available for printing/export, but show only its action buttons at the very bottom.
+  return module;
+ };
+ // Restore every existing sewer workflow as a visible, separately titled module.
+ movePage('survey','survey');
+ movePage('layerHeights','layerHeights');
+ const pipeCard=$('pipeRunCard');
+ if(pipeCard){
+  const wrap=document.createElement('div');
+  wrap.className='grid';
+  wrap.appendChild(pipeCard);
+  addModule('pipe','الأنابيب والمناهيل','إدخال المناهيل بالتسلسل وحساب أطوال البواري والكبسات والقراءات والأعماق.','pipe',wrap);
+ }
+ const excavation=document.createElement('div');
+ excavation.className='grid';
+ excavation.innerHTML='<article class="card full"><div class="card-head"><h3>نتائج الحفر</h3><span class="tag">حساب تلقائي</span></div><div class="card-body"><div class="summary"><div class="metric"><span>عمق الحفر من الأسفلت إلى منسوب الأنبوب</span><strong id="excavationDepthDisplay">—</strong><small>متر</small></div><div class="metric"><span>قراءة المسطرة عند قاع الحفر</span><strong id="excavationReadingDisplay">—</strong><small>متر</small></div></div><p class="help">تُحسب النتائج من مرجع ظهر الأنبوب وسماكات القاعدة والسبيس والجلمود المدخلة في قسم ارتفاعات الطبقات.</p></div></article>';
+ addModule('excavation','الحفر','عمق الحفر وقراءة المسطرة عند قاع الحفر، محسوبان من بيانات الشبكة نفسها.','excavation',excavation);
+ // Bring the complete report form and results back into the sewer workflow.
  const reportPage=$('report');
  const reportHead=reportPage?.querySelector('.page-head');
+ const reportSheet=reportPage?.querySelector('.report-sheet');
+ const reportContent=document.createElement('div');
+ reportContent.className='grid';
+ if(reportSheet)reportContent.appendChild(reportSheet);
+ const reportModule=addModule('report','النتائج والتقرير','بيانات المشروع والمهندس والمقاول، جدول النتائج، والطباعة والتصدير.','report',reportContent);
+ if(reportHead)reportModule.insertBefore(reportHead,reportContent);
+ // Keep print/export/AI actions available at the bottom of the sewer screen.
  const actionButtons=reportHead?.querySelector('.inline');
  const dashboard=$('dashboard');
  if(actionButtons&&dashboard){
@@ -1209,9 +1241,7 @@ function buildUnifiedSewerScreen(){
   let aiFab=document.getElementById('arkanAiFab');
   if(!aiFab){
    aiFab=document.createElement('button');
-   aiFab.type='button';
-   aiFab.id='arkanAiFab';
-   aiFab.className='btn btn-ghost';
+   aiFab.type='button';aiFab.id='arkanAiFab';aiFab.className='btn btn-ghost';
    aiFab.innerHTML='<span aria-hidden="true">🤖</span> مساعد ARKAN AI';
    aiFab.title='مساعد الذكاء الاصطناعي ARKAN';
    aiFab.setAttribute('aria-label','مساعد الذكاء الاصطناعي ARKAN');
@@ -1221,7 +1251,7 @@ function buildUnifiedSewerScreen(){
   actionBar.appendChild(aiFab);
   if(exportBtn){exportBtn.innerHTML='<span aria-hidden="true">📤</span><span>تصدير CSV</span>';exportBtn.classList.add('btn-green');actionBar.appendChild(exportBtn);}
   dashboard.appendChild(actionBar);
-  reportHead.remove();
+  reportHead.querySelector('.inline')?.remove();
  }
  host.dataset.built='1';
 }
@@ -1257,6 +1287,8 @@ function update(){
  set('mBase',baseReading);set('mSpace',spaceReading);set('mGilmood',gilmoodReading);
  const excavationDepth=(pipeInvert!==null&&val('asphaltLevel')!==null)?Math.abs(pipeInvert-val('asphaltLevel')):null;
  set('excDepthInStation',excavationDepth);
+ const excavationDepthDisplay=$('excavationDepthDisplay');if(excavationDepthDisplay)excavationDepthDisplay.textContent=Number.isFinite(excavationDepth)?excavationDepth.toFixed(3):'—';
+ const excavationReadingDisplay=$('excavationReadingDisplay');if(excavationReadingDisplay)excavationReadingDisplay.textContent=Number.isFinite(excavationReading)?excavationReading.toFixed(3):'—';
  const mainStatus=$('mainStatus');
  if(mainStatus)mainStatus.textContent=pipeCrown===null?'أدخل BM وBS ثم قراءة ظهر البايب أو منسوبه.':'تم تحديد مرجع ظهر البايب؛ تُحسب القراءات والمناسيب التابعة تلقائياً.';
  renderReport({H,mode,pipeValue:v,pipeCrown,dia,pipeInvert,baseT,baseBottom,baseBottomReading:baseReading,spaceT,spaceBottom,spaceBottomReading:spaceReading,gilmoodT,gilmoodBottom,gilmoodBottomReading:gilmoodReading});
