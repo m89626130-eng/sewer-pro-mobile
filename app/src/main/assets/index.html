@@ -2795,7 +2795,7 @@ maptilersdk.config.session = false;
   const box=el('arkanCenterCoordinates');
   if(box){const z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);box.innerHTML='<b>'+z+band+'</b>&nbsp;&nbsp; E: '+v.E.toFixed(3)+' m&nbsp;&nbsp; N: '+v.Q.toFixed(3)+' m';}
  }
- map.on('load',()=>{renderSaved();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
+ map.on('load',()=>{renderSaved();renderCoordinateSearchPoints();updateMapCenterReadout();refreshSavedMeasurements();arkanEnsureOsmLayers();status('الخريطة جاهزة — حرّك الخريطة لتحديث إحداثيات النقطة الحمراء');});
   map.on('style.load',()=>{arkanEnsureOsmLayers();});
  setTimeout(applyMapLayerPrefs,500);
  map.on('move',()=>{updateMapCenterReadout();if(gpsGuidanceMode&&gpsGuidanceStart){const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}}});
@@ -2870,7 +2870,40 @@ maptilersdk.config.session = false;
  el('mapMeasureBtn')?.addEventListener('click',()=>startMeasurement('length','mapMeasureBtn'));
  el('mapAngleBtn')?.addEventListener('click',()=>startMeasurement('angle','mapAngleBtn'));
  el('mapAreaBtn')?.addEventListener('click',()=>startMeasurement('area','mapAreaBtn'));
- let coordinateTargetMarker=null;
+ const COORD_SEARCH_KEY='arkan_coordinate_search_points_v1';
+ let coordinateSearchMarkers=[];
+ function readCoordinateSearchPoints(){try{return JSON.parse(localStorage.getItem(COORD_SEARCH_KEY)||'[]')||[];}catch(_){return [];}}
+ function writeCoordinateSearchPoints(items){localStorage.setItem(COORD_SEARCH_KEY,JSON.stringify(items));}
+ function renderCoordinateSearchPoints(){
+  coordinateSearchMarkers.forEach(m=>m.remove());coordinateSearchMarkers=[];
+  if(!map)return;
+  readCoordinateSearchPoints().forEach((p,index)=>{
+   if(!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))return;
+   const z=Number(p.zone)||38,band=p.band||utmBand(Number(p.lat));
+   const E=Number(p.E),N=Number(p.N);
+   const wrap=document.createElement('div');
+   wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transform:translateY(-2px);';
+   const dot=document.createElement('div');
+   dot.style.cssText='width:17px;height:17px;border-radius:50%;background:#168b32;border:2px solid #fff;box-shadow:0 1px 5px #000b;box-sizing:border-box;';
+   const label=document.createElement('div');
+   label.textContent=z+band+'  '+Math.round(E)+'  '+Math.round(N);
+   label.style.cssText='white-space:nowrap;color:#111;font:800 13px Arial,sans-serif;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;pointer-events:none;';
+   wrap.append(dot,label);
+   const popupBox=document.createElement('div');
+   popupBox.style.cssText='direction:rtl;text-align:right;min-width:170px;color:#17212b;font:14px/1.8 Arial,sans-serif;';
+   const heading=document.createElement('strong');heading.textContent='نقطة إحداثيات محفوظة';
+   const details=document.createElement('div');details.textContent=z+band+' | E '+E.toFixed(3)+' | N '+N.toFixed(3);
+   const remove=document.createElement('button');remove.type='button';remove.textContent='إزالة النقطة';remove.style.cssText='margin-top:7px;padding:7px 12px;background:#b91c1c;color:#fff;border:0;border-radius:6px;font-weight:bold;cursor:pointer;';
+   popupBox.append(heading,details,remove);
+   const popup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12}).setDOMContent(popupBox);
+   const marker=new maptilersdk.Marker({element:wrap,anchor:'bottom'}).setLngLat([Number(p.lon),Number(p.lat)]).setPopup(popup).addTo(map);
+   remove.addEventListener('click',()=>{
+    const items=readCoordinateSearchPoints();items.splice(index,1);writeCoordinateSearchPoints(items);
+    popup.remove();renderCoordinateSearchPoints();surveyStatus('تمت إزالة نقطة الإحداثيات المحددة.');
+   });
+   coordinateSearchMarkers.push(marker);
+  });
+ }
  const coordinatePanel=el('arkanCoordinateSearchPanel');
  function closeCoordinateSearch(){if(coordinatePanel)coordinatePanel.hidden=true;}
  el('mapCoordinateSearchBtn')?.addEventListener('click',()=>{cancelMeasurement();addingPointMode=false;setToolActive('mapCoordinateSearchBtn');if(coordinatePanel){coordinatePanel.hidden=!coordinatePanel.hidden;el('arkanSearchZone').value=el('mapZone').value||38;}});
@@ -2881,9 +2914,13 @@ maptilersdk.config.session = false;
   if(!Number.isInteger(z)||z<1||z>60||!Number.isFinite(E)||!Number.isFinite(N)||E<100000||E>900000||N<0||N>10000000){msg.textContent='تحقق من Zone وقيَم E وN المدخلة.';return;}
   const p=inverseUtm(E,N,z);
   if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||p.lat < -80||p.lat>84||p.lon < -180||p.lon>180){msg.textContent='الإحداثيات خارج نطاق UTM الصحيح.';return;}
+  const point={lat:p.lat,lon:p.lon,zone:z,band:utmBand(p.lat),E,N,createdAt:Date.now()};
+  const points=readCoordinateSearchPoints();points.push(point);writeCoordinateSearchPoints(points);
   el('mapZone').value=z;renderCoordinates(p.lat,p.lon);
-  if(map){map.flyTo({center:[p.lon,p.lat],zoom:17});if(coordinateTargetMarker)coordinateTargetMarker.remove();const dot=document.createElement('div');dot.style.cssText='width:12px;height:12px;border-radius:50%;background:#e11d48;border:2px solid white;box-shadow:0 1px 6px #0009';coordinateTargetMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(map);}
-  msg.textContent='تم الوصول إلى الموقع: Zone '+z+utmBand(p.lat)+' | E '+E.toFixed(3)+' | N '+N.toFixed(3);surveyStatus(msg.textContent);closeCoordinateSearch();setToolActive(null);
+  if(map){map.flyTo({center:[p.lon,p.lat],zoom:17});renderCoordinateSearchPoints();}
+  msg.textContent='تم تثبيت النقطة على الخريطة: '+z+utmBand(p.lat)+' | E '+E.toFixed(3)+' | N '+N.toFixed(3);
+  surveyStatus(msg.textContent+' — اضغط النقطة لعرض خيار إزالتها.');
+  closeCoordinateSearch();setToolActive(null);
  });
 
  el('arkanMeasureDone')?.addEventListener('click',finishMeasurement);
