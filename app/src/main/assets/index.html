@@ -578,7 +578,7 @@ table td,table th{border-color:#4a4a4a!important}
 .map-search button{width:32px;height:30px;padding:0!important;border-radius:6px;background:#1478bc;color:#fff;font-size:16px}
 .map-toolbar{position:relative;margin:0}
 .map-toolbar .map-layer-bar button{font-size:16px}
-.map-center-dot{width:46px;height:46px;background:transparent;border:0;border-radius:0;box-shadow:none;display:block;pointer-events:auto}.map-center-dot svg{width:100%;height:100%;display:block;overflow:visible}
+.map-center-dot{width:18px;height:18px;box-sizing:border-box;border-radius:50%;background:#d71936;border:3px solid #fff;box-shadow:0 1px 5px #000b;display:block;pointer-events:auto}
 .map-picked-point{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #334155;box-shadow:0 1px 5px #000b;cursor:move}
 .map-center-readout{position:absolute;z-index:6;top:8px;left:50%;transform:translateX(-50%);padding:4px 7px;border-radius:6px;background:#172536eF;border:1px solid #8ba0b7;color:#fff;font:10px/1.3 Arial,sans-serif;direction:ltr;white-space:nowrap;pointer-events:none}
 .map-utm-entry{position:absolute;z-index:8;left:50%;top:calc(50% + 20px);transform:translateX(-50%);display:flex;gap:3px;padding:4px;border-radius:7px;background:#172536f2;border:1px solid #8ba0b7;box-shadow:0 2px 8px #0008;direction:ltr}
@@ -2882,13 +2882,13 @@ maptilersdk.config.session = false;
    const z=Number(p.zone)||38,band=p.band||utmBand(Number(p.lat));
    const E=Number(p.E),N=Number(p.N);
    const wrap=document.createElement('div');
-   wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transform:translateY(-2px);';
+   wrap.style.cssText='display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transform:translateY(-2px);background:transparent!important;border:0!important;padding:0!important;box-shadow:none!important;';
    const dot=document.createElement('div');
-   dot.style.cssText='width:17px;height:17px;border-radius:50%;background:#168b32;border:2px solid #fff;box-shadow:0 1px 5px #000b;box-sizing:border-box;';
+   dot.style.cssText='width:18px;height:18px;border-radius:50%;background:#168b32;border:3px solid #fff;box-shadow:0 1px 5px #000b;box-sizing:border-box;flex:0 0 18px;';
    const label=document.createElement('div');
    label.textContent=z+band+'  '+Math.round(E)+'  '+Math.round(N);
-   label.style.cssText='white-space:nowrap;color:#111;font:800 13px Arial,sans-serif;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;pointer-events:none;';
-   wrap.append(dot,label);
+   label.style.cssText='display:block;white-space:nowrap;color:#111;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0 0 2px 0;font:800 13px Arial,sans-serif;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;pointer-events:none;';
+   wrap.append(label,dot);
    const popupBox=document.createElement('div');
    popupBox.style.cssText='direction:rtl;text-align:right;min-width:170px;color:#17212b;font:14px/1.8 Arial,sans-serif;';
    const heading=document.createElement('strong');heading.textContent='نقطة إحداثيات محفوظة';
@@ -3360,7 +3360,7 @@ maptilersdk.config.session = false;
   navigator.geolocation.getCurrentPosition(p=>{
    const lat=p.coords.latitude,lon=p.coords.longitude;showOnMap(lat,lon,17);
    if(currentMarker){currentMarker.remove();currentMarker=null;}
-   const dot=document.createElement('div');dot.className='map-center-dot';dot.setAttribute('aria-label','موقع GPS الحالي');dot.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 5 91 82 51 64 9 91Z" fill="#0757e8" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><circle cx="50" cy="48" r="14" fill="#fff" stroke="#263238" stroke-width="8"/></svg>';
+   const dot=document.createElement('div');dot.className='map-center-dot';dot.setAttribute('aria-label','موقع GPS الحالي');
    currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
    status('تم تحديد موقع GPS — النقطة الزرقاء هي موقعك الحالي');
   },e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
