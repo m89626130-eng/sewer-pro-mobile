@@ -1071,7 +1071,6 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" data-map-style="HYBRID"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 13 7-13 7L3 10 16 3Z"/><path d="m3 16 13 7 13-7M3 22l13 7 13-7"/><path d="M16 3v14"/></svg><span>هجين</span></button>
     <button type="button" data-map-style="TOPO"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24 10 8l5 9 5-13 9 20H3Z"/><path d="M7 23c3-5 7-5 10-1s7 4 9-1M9 18c3-4 6-4 9-1s5 2 7-1"/></svg><span>تضاريس</span></button>
     <button type="button" data-map-style="ESRI_AERIAL" title="Esri صور جوية" aria-label="Esri صور جوية"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="m5 22 7-8 5 5 4-4 6 7M11 11h.1"/><circle cx="11" cy="11" r="2"/></svg><span>Esri</span></button>
-     <button type="button" id="mapRefreshImageryBtn" class="btn btn-green" title="جلب أحدث الصور المتاحة من Esri" aria-label="تحديث الصورة الجوية">↻ تحديث الصورة الجوية</button>
    </div>
    <div class="arkan-map-stage">
    <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div>
@@ -3456,40 +3455,6 @@ maptilersdk.config.session = false;
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
   map.once('style.load',()=>{renderSaved();refreshSavedMeasurements();});
  }));
- // Refresh imagery with a bounded wait so the button never remains stuck.
- el('mapRefreshImageryBtn')?.addEventListener('click',()=>{
-  if(!map)return;
-  const btn=el('mapRefreshImageryBtn');
-  if(btn?.disabled)return;
-  const stamp=Date.now(),center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
-  const fresh=JSON.parse(JSON.stringify(styles[currentMapStyle]||styles.SATELLITE));
-  Object.values(fresh.sources||{}).forEach(source=>{
-   if(source&&Array.isArray(source.tiles))source.tiles=source.tiles.map(raw=>{
-    try{const u=new URL(raw,location.href);u.searchParams.set('_arkan_refresh',String(stamp));return u.toString();}
-    catch(_){return raw+(raw.includes('?')?'&':'?')+'_arkan_refresh='+stamp;}
-   });
-  });
-  let finished=false;
-  const finish=(message,isError=false)=>{
-   if(finished)return;finished=true;clearTimeout(refreshTimer);
-   if(btn){btn.disabled=false;btn.textContent='↻ تحديث الصورة الجوية';}
-   status(message,isError);
-  };
-  if(btn){btn.disabled=true;btn.textContent='جارٍ تحديث الصورة...';}
-  status('جارٍ إعادة تحميل طبقة الصور الجوية من Esri...');
-  const refreshTimer=setTimeout(()=>{
-   finish('انتهت مهلة تحديث الخريطة. تحقق من اتصال الإنترنت ثم أعد المحاولة.',true);
-  },25000);
-  map.once('style.load',()=>{
-   try{
-    map.jumpTo({center,zoom,bearing,pitch});
-    renderSaved();refreshSavedMeasurements();
-    finish('اكتمل تحديث طبقة الصور. إذا لم تتغير الصورة، فهذا يعني أن Esri لم تنشر صورة أحدث لهذه المنطقة حتى الآن.');
-   }catch(err){finish('تم تحميل الخريطة لكن تعذرت استعادة العرض: '+(err?.message||'خطأ غير معروف'),true);}
-  });
-  try{map.setStyle(fresh,{diff:false});}
-  catch(err){finish('تعذر بدء تحديث الصور: '+(err?.message||'خطأ غير معروف'),true);}
- });
  el('mapSearchBtn')?.addEventListener('click',()=>{
   const lat=Number(el('mapSearchLat')?.value),lon=Number(el('mapSearchLon')?.value);
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||el('mapSearchLat').value.trim()===''||el('mapSearchLon').value.trim()===''||lat < -90||lat > 90||lon < -180||lon > 180){status('أدخل خط عرض بين -90 و90 وخط طول بين -180 و180',true);return;}
