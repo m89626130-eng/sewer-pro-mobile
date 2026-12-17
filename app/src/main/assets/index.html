@@ -3428,7 +3428,7 @@ maptilersdk.config.session = false;
    pts.set(e.pointerId,point(e));const v=[...pts.values()];
    if(v.length===1&&start?.kind==='move'){
     const old=map.unproject([start.screen.x,start.screen.y]),now=map.unproject([v[0].x,v[0].y]);
-    overlayPlacement.center=[start.center[0]+old.lng-now.lng,start.center[1]+old.lat-now.lat];
+    overlayPlacement.center=[start.center[0]+now.lng-old.lng,start.center[1]+now.lat-old.lat];
    }else if(v.length>=2&&start?.kind==='transform'){
     const mid=midpoint(v[0],v[1]),d=distance(v[0],v[1]),ang=angle(v[0],v[1]);
     const old=map.unproject([start.mid.x,start.mid.y]),now=map.unproject([mid.x,mid.y]);
