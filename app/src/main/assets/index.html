@@ -469,7 +469,28 @@ table td,table th{border-color:#4a4a4a!important}
 .saved-note-item .note-delete{background:#48252b;color:#ffd5da;padding:7px 10px}
 #notes .field input{width:100%}
 @media print{#notes .ruled-note-paper{background:#fff!important;color:#111!important}}
-\n/* Red numeric values only in the manhole pipe-reading results table. */\n#pipeRunResultTable .pipe-red-number { color: #e53935 !important; font-weight: 700; }\n</style>
+\n/* Red numeric values only in the manhole pipe-reading results table. */\n#pipeRunResultTable .pipe-red-number { color: #e53935 !important; font-weight: 700; }\n
+/* Compact saved-point capture and vertical coordinate reports */
+.map-points-panel{display:flex;flex-direction:column;gap:10px}
+.map-save-card,.map-saved-card{margin:0!important}
+.map-save-body{padding:10px!important;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.map-save-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:8px 17px;border-radius:11px;background:#c5223c;color:#fff;font-size:14px;font-weight:900;box-shadow:0 3px 10px #0003}
+.map-save-symbol{font-size:20px;line-height:1}
+.map-save-status{font-size:11px;color:#c7d0dc;flex:1;min-width:150px}
+.map-point-reports{display:flex;flex-direction:column;gap:9px}
+.map-point-report{border:1px solid #555d68;border-radius:10px;overflow:hidden;background:#202630}
+.map-point-report-title{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#293342;color:#fff;font-weight:900}
+.map-point-report table{width:100%;border-collapse:collapse;font-size:12px}
+.map-point-report th,.map-point-report td{padding:7px 10px;border-bottom:1px solid #424b57}
+.map-point-report th{width:38%;text-align:right;color:#cbd5e1;background:#252e3a}
+.map-point-report td{direction:ltr;text-align:left;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.map-point-actions{display:flex;gap:7px;padding:8px 10px}
+.map-point-actions button{padding:6px 12px;font-size:11px;border-radius:7px}
+.map-point-actions .map-point-view{background:#17649b;color:#fff}
+.map-point-actions .map-point-delete{background:#6f2935;color:#fff}
+@media(max-width:600px){.map-save-body{padding:8px!important}.map-save-icon-btn{min-height:42px;padding:7px 14px}.map-point-report th,.map-point-report td{padding:7px 8px;font-size:11px}}
+
+</style>
 
 <style id="arkan-compact-all-fields-v1">
 /* Compact form controls consistently across every ARKAN module */
@@ -1166,12 +1187,16 @@ table td,table th{border-color:#4a4a4a!important}
    </section>
   </div>
  </div></article>
- <div class="grid" style="margin-top:14px">
-  <article class="card"><div class="card-head"><h3>إحداثيات الموقع الحالي</h3><span class="tag">WGS84</span></div><div class="card-body">
-   <div class="roads-field"><label>Latitude — خط العرض</label><input id="mapLat" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>Longitude — خط الطول</label><input id="mapLon" readonly placeholder="اضغط تحديد موقعي"></div><div class="roads-field"><label>UTM Zone</label><input id="mapZone" type="number" min="1" max="60" value="38"></div><div class="roads-output"><span>UTM Zone + Band</span><strong id="mapUtmZoneBand">38R</strong></div>
-   <div class="roads-output"><span>Easting — E (m)</span><strong id="mapE">—</strong></div><div class="roads-output"><span>Northing — N (m)</span><strong id="mapN">—</strong></div><button class="btn btn-primary" type="button" id="mapSavePointBtn">حفظ نقطة الموقع على هذا الجهاز</button><div class="status" id="mapPointStatus">لم يتم تحديد موقع بعد.</div>
+ <div class="map-points-panel" style="margin-top:10px">
+  <article class="card full map-save-card"><div class="card-body map-save-body">
+   <input id="mapLat" type="hidden"><input id="mapLon" type="hidden"><input id="mapZone" type="hidden" value="38">
+   <span id="mapUtmZoneBand" hidden>38R</span><span id="mapE" hidden>—</span><span id="mapN" hidden>—</span>
+   <button class="map-save-icon-btn" type="button" id="mapSavePointBtn" aria-label="حفظ النقطة"><span class="map-save-symbol" aria-hidden="true">📍</span><span>حفظ النقطة</span></button>
+   <div class="map-save-status" id="mapPointStatus" aria-live="polite">حدد موقعاً على الخريطة ثم اضغط حفظ النقطة.</div>
   </div></article>
-  <article class="card"><div class="card-head"><h3>النقاط المحفوظة</h3><span class="tag" id="mapPointCount">0 نقطة</span></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>النقطة</th><th>Latitude</th><th>Longitude</th><th>إجراء</th></tr></thead><tbody id="mapSavedPoints"><tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr></tbody></table></div><p class="help">تحفظ النقاط محلياً على الهاتف ضمن بيانات التطبيق.</p></div></article>
+  <article class="card full map-saved-card"><div class="card-head"><h3>تقرير النقاط المحفوظة</h3><span class="tag" id="mapPointCount">0 نقطة</span></div>
+   <div class="card-body"><div id="mapSavedPoints" class="map-point-reports"><p class="help">لا توجد نقاط محفوظة.</p></div><p class="help">تُحفظ النقاط محلياً على هذا الجهاز.</p></div>
+  </article>
  </div>
  <article class="card full" style="margin-top:14px"><div class="card-head"><h3>الخرائط دون إنترنت</h3><span class="tag">Offline Maps</span></div><div class="card-body"><p class="help">حدد المنطقة على الخريطة بإحداثيات حدودها، ثم نزّلها إلى ذاكرة الهاتف. بعد اكتمال التنزيل يمكنك فتحها حتى عند إيقاف الإنترنت.</p><div class="inline" style="margin-top:10px"><button class="btn btn-primary" type="button" onclick="SewerNative.openOfflineMaps()">⬇️ إدارة وتنزيل المناطق دون إنترنت</button></div><div class="status">ميزة التنزيل تحفظ الخرائط على الهاتف، مع إمكانية متابعة التنزيل وفتح المناطق المحفوظة وحذفها.</div></div></article>
  
@@ -2637,27 +2662,57 @@ maptilersdk.config.session = false;
   }
   status('تم تحديد الموقع بنجاح');
  }
+ function coordinateDms(value,isLat){
+  const abs=Math.abs(Number(value)),deg=Math.floor(abs),minsFloat=(abs-deg)*60,min=Math.floor(minsFloat),sec=(minsFloat-min)*60;
+  const hemi=isLat?(value<0?'S':'N'):(value<0?'W':'E');
+  return deg+'° '+String(min).padStart(2,'0')+'′ '+sec.toFixed(2)+'″ '+hemi;
+ }
  function renderSaved(){
   const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');
-  el('mapPointCount').textContent=points.length+' نقطة';
-  el('mapSavedPoints').innerHTML=points.length?points.map((p,i)=>'<tr><td>MAP-'+String(i+1).padStart(3,'0')+'</td><td>'+Number(p.lat).toFixed(6)+'</td><td>'+Number(p.lon).toFixed(6)+'</td><td><button type="button" data-map-point="'+i+'">عرض</button></td></tr>').join(''):'<tr><td colspan="4">لا توجد نقاط محفوظة.</td></tr>';
+  const count=el('mapPointCount'),host=el('mapSavedPoints');
+  if(count)count.textContent=points.length+' نقطة';
+  if(host){
+   host.innerHTML='';
+   if(!points.length){host.innerHTML='<p class="help">لا توجد نقاط محفوظة.</p>';}
+   points.forEach((p,i)=>{
+    const z=Number(p.zone||el('mapZone').value||38),band=p.band||utmBand(Number(p.lat)),v=utm(Number(p.lat),Number(p.lon),z);
+    const E=Number.isFinite(Number(p.E))?Number(p.E):v.E,N=Number.isFinite(Number(p.N))?Number(p.N):v.Q;
+    const name=p.name||('MAP-'+String(i+1).padStart(3,'0'));
+    const report=document.createElement('section');report.className='map-point-report';
+    const title=document.createElement('div');title.className='map-point-report-title';
+    const label=document.createElement('span');label.textContent=name;
+    const number=document.createElement('small');number.textContent='نقطة '+(i+1);
+    title.append(label,number);
+    const table=document.createElement('table'),body=document.createElement('tbody');
+    const rows=[
+     ['Latitude — خط العرض',Number(p.lat).toFixed(7)],
+     ['Longitude — خط الطول',Number(p.lon).toFixed(7)],
+     ['Latitude DMS',coordinateDms(Number(p.lat),true)],
+     ['Longitude DMS',coordinateDms(Number(p.lon),false)],
+     ['UTM Zone + Band',z+band],
+     ['Easting — E (m)',E.toFixed(3)],
+     ['Northing — N (m)',N.toFixed(3)]
+    ];
+    rows.forEach(([k,val])=>{const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');th.textContent=k;td.textContent=val;tr.append(th,td);body.appendChild(tr);});
+    table.appendChild(body);
+    const actions=document.createElement('div');actions.className='map-point-actions';
+    const view=document.createElement('button');view.type='button';view.className='map-point-view';view.dataset.mapPoint=String(i);view.textContent='عرض على الخريطة';
+    const del=document.createElement('button');del.type='button';del.className='map-point-delete';del.dataset.deletePoint=String(i);del.textContent='حذف';
+    actions.append(view,del);report.append(title,table,actions);host.appendChild(report);
+   });
+  }
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
   if(map)points.forEach((p,i)=>{
-  const z=Number(p.zone||el('mapZone').value||38),band=p.band||utmBand(Number(p.lat)),v=utm(Number(p.lat),Number(p.lon),z);
-  const E=Number.isFinite(Number(p.E))?Number(p.E):v.E,N=Number.isFinite(Number(p.N))?Number(p.N):v.Q;
-  const card=document.createElement('div');card.style.cssText='min-width:230px;max-width:280px;box-sizing:border-box;padding:12px 14px;direction:rtl;text-align:right;background:#fff;color:#c8102e;font:800 14px/1.9 Arial,sans-serif;border-radius:9px';
-  const title=document.createElement('div');title.textContent='إحداثيات النقطة رقم '+(i+1);title.style.cssText='font-size:16px;color:#c8102e;margin-bottom:5px';
-  const zone=document.createElement('div');zone.textContent='UTM Zone: '+z+band;
-  const east=document.createElement('div');east.textContent='E: '+E.toFixed(3)+' m';
-  const north=document.createElement('div');north.textContent='N: '+N.toFixed(3)+' m';
-  const lat=document.createElement('div');lat.textContent='Latitude: '+Number(p.lat).toFixed(7);
-  const lon=document.createElement('div');lon.textContent='Longitude: '+Number(p.lon).toFixed(7);
-  card.append(title,zone,east,north,lat,lon);
-  const dot=document.createElement('div');dot.className='arkan-saved-green-dot';dot.title='P'+(i+1);
-  const popup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-point-coordinate-popup'}).setDOMContent(card);
-  const marker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).setPopup(popup).addTo(map);
-  savedMarkers.push(marker);
- });
+   const dot=document.createElement('div');dot.className='arkan-saved-green-dot';dot.title=p.name||('P'+(i+1));
+   const popup=new maptilersdk.Popup({closeButton:true,closeOnClick:false,offset:12,className:'arkan-point-coordinate-popup'});
+   const card=document.createElement('div');card.style.cssText='min-width:220px;padding:10px;direction:rtl;text-align:right;background:#fff;color:#17212b;font:700 12px/1.8 Arial,sans-serif;border-radius:8px';
+   const heading=document.createElement('strong');heading.textContent=p.name||('MAP-'+String(i+1).padStart(3,'0'));
+   const details=document.createElement('div');const z=Number(p.zone||el('mapZone').value||38),v=utm(Number(p.lat),Number(p.lon),z);
+   details.textContent='Zone '+z+(p.band||utmBand(Number(p.lat)))+' | E '+(Number(p.E)||v.E).toFixed(3)+' | N '+(Number(p.N)||v.Q).toFixed(3)+' | '+Number(p.lat).toFixed(7)+', '+Number(p.lon).toFixed(7);
+   card.append(heading,details);popup.setDOMContent(card);
+   const marker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([p.lon,p.lat]).setPopup(popup).addTo(map);
+   savedMarkers.push(marker);
+  });
  }
  
  function waybackStyle(item){
@@ -3369,10 +3424,23 @@ maptilersdk.config.session = false;
  el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});status('عرض العراق');});
  el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);if(pickedMarker){pickedMarker.getPopup()?.remove();}});
  el('mapSavePointBtn')?.addEventListener('click',()=>{
-  if(!current){status('حدد موقعك أولاً قبل الحفظ',true);return;}
-  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');points.push(current);localStorage.setItem('arkan_map_points',JSON.stringify(points));renderSaved();status('تم حفظ النقطة على الهاتف');
+  if(!current){status('حدد موقعاً على الخريطة أولاً قبل الحفظ',true);return;}
+  const points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');
+  const suggested='MAP-'+String(points.length+1).padStart(3,'0');
+  const entered=window.prompt('أدخل اسم النقطة:',suggested);
+  if(entered===null)return;
+  const name=entered.trim()||suggested,lat=Number(current.lat),lon=Number(current.lon),z=Math.max(1,Math.min(60,parseInt(el('mapZone').value||'38',10))),v=utm(lat,lon,z),band=utmBand(lat);
+  points.push({name,lat,lon,E:v.E,N:v.Q,zone:z,band});
+  localStorage.setItem('arkan_map_points',JSON.stringify(points));renderSaved();
+  const st=el('mapPointStatus');if(st)st.textContent='تم حفظ '+name+' وإظهار تقرير إحداثياتها أدناه.';
+  status('تم حفظ النقطة: '+name);
  });
- el('mapSavedPoints')?.addEventListener('click',e=>{const b=e.target.closest('[data-map-point]');if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)showOnMap(p.lat,p.lon);}});
+ el('mapSavedPoints')?.addEventListener('click',e=>{
+  const del=e.target.closest('[data-delete-point]');
+  if(del){const i=Number(del.dataset.deletePoint),points=JSON.parse(localStorage.getItem('arkan_map_points')||'[]');points.splice(i,1);localStorage.setItem('arkan_map_points',JSON.stringify(points));renderSaved();return;}
+  const b=e.target.closest('[data-map-point]');
+  if(b){const p=JSON.parse(localStorage.getItem('arkan_map_points')||'[]')[+b.dataset.mapPoint];if(p)showOnMap(p.lat,p.lon,18);}
+ });
 
 
  /* Custom image overlay: image stored in IndexedDB, placement in localStorage. */
