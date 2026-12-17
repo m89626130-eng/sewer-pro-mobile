@@ -955,11 +955,11 @@ table td,table th{border-color:#4a4a4a!important}
  <article class="card full" id="qtyCalcCard"><div class="card-head"><h3 id="qtyToolTitle">📏 حساب الأطوال</h3><span class="tag">إدخال وحساب تلقائي</span></div><div class="card-body">
   <div class="fields">
    <div class="field"><label>وصف البند / المقطع</label><input id="qtyName" placeholder="مثال: خط أنابيب شارع 1"></div>
-   <div class="field"><label id="qtyAName">الطول (م)</label><input id="qtyA" type="number" min="0" step="any" placeholder="أدخل الطول"></div>
-   <div class="field" id="qtyBWrap" hidden><label id="qtyBName">العرض (م)</label><input id="qtyB" type="number" min="0" step="any"></div>
-   <div class="field" id="qtyCWrap" hidden><label id="qtyCName">العمق / السماكة (م)</label><input id="qtyC" type="number" min="0" step="any"></div>
+   <div class="field"><label id="qtyAName">الطول (م)</label><input id="qtyA" type="text" inputmode="decimal" autocomplete="off" placeholder="أدخل الطول"></div>
+   <div class="field" id="qtyBWrap" hidden><label id="qtyBName">العرض (م)</label><input id="qtyB" type="text" inputmode="decimal" autocomplete="off"></div>
+   <div class="field" id="qtyCWrap" hidden><label id="qtyCName">العمق / السماكة (م)</label><input id="qtyC" type="text" inputmode="decimal" autocomplete="off"></div>
    <div class="field" id="qtyMaterialWrap" hidden><label>نوع المادة</label><select id="qtyMaterial"><option>خرسانة</option><option>سبيس</option><option>جلمود</option><option>إسفلت</option><option>مواد أخرى</option></select></div>
-   <div class="field" id="qtyDiameterWrap" hidden><label>قطر الأنبوب (ملم) - اختياري</label><input id="qtyDiameter" type="number" min="0" step="any" placeholder="مثال: 400"></div>
+   <div class="field" id="qtyDiameterWrap" hidden><label>قطر الأنبوب (ملم) - اختياري</label><input id="qtyDiameter" type="text" inputmode="decimal" autocomplete="off" placeholder="مثال: 400"></div>
   </div>
   <div class="result blue"><span id="qtyResultLabel">الكمية المحسوبة</span><strong id="qtyResult">—</strong></div>
   <p class="help" id="qtyFormula">الحساب: الطول بالمتر.</p>
@@ -2039,7 +2039,15 @@ function init(){
  }
  function calculate(){
   const cfg=modes[mode];if(!cfg){$('qtyResult').textContent='—';return null;}
-  const read=id=>{const el=$(id);if(!el||el.value.trim()==='')return null;const n=Number(el.value);return Number.isFinite(n)&&n>=0?n:null;};
+  const read=id=>{
+   const el=$(id);if(!el)return null;
+   let raw=String(el.value||'').trim();if(!raw)return null;
+   raw=raw.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+   raw=raw.replace(/٫/g,'.').replace(/[٬\s]/g,'');
+   if(raw.includes(',')&&!raw.includes('.'))raw=raw.replace(',','.');
+   else raw=raw.replace(/,/g,'');
+   const n=Number(raw);return Number.isFinite(n)&&n>=0?n:null;
+  };
   const v={a:read('qtyA'),b:cfg.b?read('qtyB'):1,c:cfg.c?read('qtyC'):1};
   const valid=v.a!==null&&(!cfg.b||v.b!==null)&&(!cfg.c||v.c!==null);
   $('qtyResultLabel').textContent='الكمية المحسوبة ('+cfg.unit+')';
