@@ -476,7 +476,7 @@ table td,table th{border-color:#4a4a4a!important}
 .map-save-body{padding:10px!important;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .map-save-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:8px 17px;border-radius:11px;background:#c5223c;color:#fff;font-size:14px;font-weight:900;box-shadow:0 3px 10px #0003}
 .map-save-symbol{font-size:20px;line-height:1}
-.map-save-status{font-size:11px;color:#c7d0dc;flex:1;min-width:150px}
+.map-save-status{font-size:11px;color:#c7d0dc;flex:1;min-width:150px}\n.map-zone-compact{display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:11px;font-weight:800}.map-zone-compact input{width:58px;min-height:34px;padding:5px 7px;border:1px solid #596575;border-radius:7px;background:#252e3a;color:#fff;font:inherit;text-align:center}
 .map-point-reports{display:flex;flex-direction:column;gap:9px}
 .map-point-report{border:1px solid #555d68;border-radius:10px;overflow:hidden;background:#202630}
 .map-point-report-title{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#293342;color:#fff;font-weight:900}
@@ -1189,7 +1189,7 @@ table td,table th{border-color:#4a4a4a!important}
  </div></article>
  <div class="map-points-panel" style="margin-top:10px">
   <article class="card full map-save-card"><div class="card-body map-save-body">
-   <input id="mapLat" type="hidden"><input id="mapLon" type="hidden"><input id="mapZone" type="hidden" value="38">
+   <input id="mapLat" type="hidden"><input id="mapLon" type="hidden"><label class="map-zone-compact">UTM Zone <input id="mapZone" type="number" min="1" max="60" value="38"></label>
    <span id="mapUtmZoneBand" hidden>38R</span><span id="mapE" hidden>—</span><span id="mapN" hidden>—</span>
    <button class="map-save-icon-btn" type="button" id="mapSavePointBtn" aria-label="حفظ النقطة"><span class="map-save-symbol" aria-hidden="true">📍</span><span>حفظ النقطة</span></button>
    <div class="map-save-status" id="mapPointStatus" aria-live="polite">حدد موقعاً على الخريطة ثم اضغط حفظ النقطة.</div>
