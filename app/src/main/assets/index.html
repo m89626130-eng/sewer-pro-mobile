@@ -2008,6 +2008,103 @@ html body #roads #roadStationsBody .road-station-reading strong{color:#39d98a!im
 html body #roads #roadStationsBody .road-station-level strong{color:#ff4055!important;-webkit-text-fill-color:#ff4055!important}
 @media(max-width:600px){#roads .road-station-values{min-width:72px!important;width:72px!important;padding:2px 1px!important}#roads .road-station-values span{font-size:8px!important}#roads .road-station-values strong{font-size:10px!important}}
 </style>
+
+<script id="ARKAN_QTY_CALCULATOR_FIX_V1">
+(function(){
+  function initQtyCalculator(){
+    const root=document.getElementById('quantities');
+    if(!root || root.dataset.qtyFixReady==='1') return;
+    root.dataset.qtyFixReady='1';
+    const $=id=>document.getElementById(id);
+    const modes={
+      length:{title:'📏 حساب الأطوال',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:false,needC:false,unit:'م',formula:'الحساب: الطول بالمتر.',calc:v=>v.a},
+      area:{title:'📐 حساب المساحات',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:true,needC:false,unit:'م²',formula:'المساحة = الطول × العرض.',calc:v=>v.a*v.b},
+      volume:{title:'🧊 حساب الحجوم',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:true,needC:true,unit:'م³',formula:'الحجم = الطول × العرض × العمق.',calc:v=>v.a*v.b*v.c},
+      excavation:{title:'🚜 كميات الحفر',a:'الطول (م)',b:'العرض (م)',c:'عمق الحفر (م)',needB:true,needC:true,unit:'م³',formula:'كمية الحفر = الطول × العرض × عمق الحفر.',calc:v=>v.a*v.b*v.c},
+      materials:{title:'🏗️ الخرسانة ومواد التنفيذ',a:'الطول (م)',b:'العرض (م)',c:'السماكة (م)',needB:true,needC:true,unit:'م³',formula:'كمية المادة = الطول × العرض × السماكة.',calc:v=>v.a*v.b*v.c},
+      reports:{title:'📊 الجداول والتقارير',unit:'',formula:'راجع جدول الكميات والإجماليات أدناه.'}
+    };
+    let mode='length', rows=[];
+    const card=$('qtyCalcCard'), title=$('qtyToolTitle'), aName=$('qtyAName'), bName=$('qtyBName'), cName=$('qtyCName');
+    const result=$('qtyResult'), label=$('qtyResultLabel'), formula=$('qtyFormula');
+    const bWrap=$('qtyBWrap'), cWrap=$('qtyCWrap'), materialWrap=$('qtyMaterialWrap'), diameterWrap=$('qtyDiameterWrap');
+    const show=(el,on)=>{if(!el)return;el.hidden=!on;el.style.display=on?'':'none';};
+    const number=id=>{const el=$(id); if(!el || el.value.trim()==='')return null; const n=Number(el.value); return Number.isFinite(n)&&n>=0?n:null;};
+    const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+    function calculate(){
+      const cfg=modes[mode];
+      if(mode==='reports'){if(result)result.textContent='—';return null;}
+      const v={a:number('qtyA'),b:cfg.needB?number('qtyB'):1,c:cfg.needC?number('qtyC'):1};
+      if(v.a===null || (cfg.needB&&v.b===null) || (cfg.needC&&v.c===null)){result.textContent='—';label.textContent='الكمية المحسوبة ('+cfg.unit+')';return null;}
+      const q=cfg.calc(v);
+      result.textContent=fmt(q)+' '+cfg.unit;
+      label.textContent='الكمية المحسوبة ('+cfg.unit+')';
+      return {quantity:q,unit:cfg.unit,values:v};
+    }
+    function selectMode(next){
+      if(!modes[next])return;
+      mode=next;
+      root.querySelectorAll('.qty-tool').forEach(btn=>{
+        const active=btn.dataset.qty===mode;
+        btn.classList.toggle('active',active);
+        btn.setAttribute('aria-pressed',active?'true':'false');
+      });
+      const cfg=modes[mode];
+      title.textContent=cfg.title;
+      show(card,mode!=='reports');
+      if(mode!=='reports'){
+        aName.textContent=cfg.a;bName.textContent=cfg.b;cName.textContent=cfg.c;
+        show(bWrap,cfg.needB);show(cWrap,cfg.needC);
+        show(materialWrap,mode==='materials');show(diameterWrap,mode==='materials');
+        formula.textContent=cfg.formula;
+        calculate();
+      } else {
+        show(materialWrap,false);show(diameterWrap,false);
+      }
+    }
+    root.querySelectorAll('.qty-tool').forEach(btn=>btn.addEventListener('click',()=>selectMode(btn.dataset.qty)));
+    ['qtyA','qtyB','qtyC','qtyDiameter','qtyMaterial'].forEach(id=>$(id)?.addEventListener('input',calculate));
+    $('qtyAdd')?.addEventListener('click',()=>{
+      const calc=calculate(); if(!calc){alert('أدخل جميع الأبعاد المطلوبة بأرقام صحيحة أكبر من أو تساوي صفراً.');return;}
+      const name=$('qtyName')?.value.trim()||modes[mode].title;
+      const dims=[calc.values.a,calc.values.b,calc.values.c].filter((v,i)=>i===0||(i===1&&modes[mode].needB)||(i===2&&modes[mode].needC)).join(' × ');
+      rows.push({name,mode,dimensions:dims,quantity:calc.quantity,unit:calc.unit,material:$('qtyMaterial')?.value||''});
+      renderRows();
+    });
+    function renderRows(){
+      const body=$('qtyRows'); if(!body)return;
+      body.innerHTML='';
+      rows.forEach((r,i)=>{
+        const tr=document.createElement('tr');
+        [String(i+1),r.name,r.dimensions,fmt(r.quantity),r.unit].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
+        const td=document.createElement('td');const del=document.createElement('button');del.type='button';del.className='btn-ghost';del.textContent='حذف';del.addEventListener('click',()=>{rows.splice(i,1);renderRows();});td.appendChild(del);tr.appendChild(td);body.appendChild(tr);
+      });
+      if(!rows.length)body.innerHTML='<tr><td colspan="6">لا توجد بنود مضافة بعد.</td></tr>';
+      const sum=(m)=>rows.filter(r=>m.includes(r.mode)).reduce((s,r)=>s+r.quantity,0);
+      $('qtyTotalLength').textContent=fmt(sum(['length']));
+      $('qtyTotalArea').textContent=fmt(sum(['area']));
+      $('qtyTotalVolume').textContent=fmt(sum(['volume','excavation','materials']));
+      $('qtyTotalRows').textContent=String(rows.length);
+      $('qtyCount').textContent=rows.length+' بند';
+    }
+    $('qtyClear')?.addEventListener('click',()=>{
+      ['qtyName','qtyA','qtyB','qtyC','qtyDiameter'].forEach(id=>{if($(id))$(id).value='';});
+      if($('qtyMaterial'))$('qtyMaterial').selectedIndex=0;
+      calculate();
+    });
+    $('qtyDeleteAll')?.addEventListener('click',()=>{if(!rows.length)return;if(confirm('حذف جميع بنود جدول الكميات؟')){rows=[];renderRows();}});
+    $('qtyExport')?.addEventListener('click',()=>{
+      if(!rows.length){alert('لا توجد بنود لتصديرها.');return;}
+      const csv=[['رقم','الوصف','نوع الحساب','الأبعاد','الكمية','الوحدة'],...rows.map((r,i)=>[i+1,r.name,modes[r.mode].title,r.dimensions,r.quantity,r.unit])].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+      const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SEWER-PRO-quantities.csv';a.click();URL.revokeObjectURL(url);
+    });
+    $('qtyPrint')?.addEventListener('click',()=>window.print());
+    selectMode('length');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initQtyCalculator);else initQtyCalculator();
+})();
+</script>
+
 </body></html>`;
  const w=window.open('', '_blank');
  if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
