@@ -830,6 +830,52 @@ table td,table th{border-color:#4a4a4a!important}
 }
 </style>
 
+
+<style id="arkan-map-navigation-controls-fix">
+/* Keep map zoom/navigation controls independent from the app-wide red button theme. */
+#arkanMap .maplibregl-ctrl-top-right,
+#arkanMap .maptilersdk-ctrl-top-right,
+#arkanMap .maplibregl-ctrl-group,
+#arkanMap .maptilersdk-ctrl-group {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: 0 1px 5px rgba(0,0,0,.35) !important;
+}
+#arkanMap .maplibregl-ctrl-group button,
+#arkanMap .maptilersdk-ctrl-group button,
+#arkanMap .maplibregl-ctrl-zoom-in,
+#arkanMap .maplibregl-ctrl-zoom-out,
+#arkanMap .maptilersdk-ctrl-zoom-in,
+#arkanMap .maptilersdk-ctrl-zoom-out {
+  background: #fff !important;
+  background-color: #fff !important;
+  color: #333 !important;
+  border: 0 !important;
+  border-color: #ddd !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+#arkanMap .maplibregl-ctrl-group button:hover,
+#arkanMap .maptilersdk-ctrl-group button:hover {
+  background: #e9edf2 !important;
+  background-color: #e9edf2 !important;
+}
+#arkanMap .maplibregl-ctrl-group button .maplibregl-ctrl-icon,
+#arkanMap .maptilersdk-ctrl-group button .maplibregl-ctrl-icon,
+#arkanMap .maplibregl-ctrl-group button svg,
+#arkanMap .maptilersdk-ctrl-group button svg {
+  background-color: transparent !important;
+  color: #333 !important;
+  fill: #333 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+#arkanMap .maplibregl-ctrl-top-right,
+#arkanMap .maptilersdk-ctrl-top-right {
+  z-index: 20 !important;
+}
+</style>
+
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
