@@ -477,18 +477,20 @@ table td,table th{border-color:#4a4a4a!important}
 .map-save-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:8px 17px;border-radius:11px;background:#c5223c;color:#fff;font-size:14px;font-weight:900;box-shadow:0 3px 10px #0003}
 .map-save-symbol{font-size:20px;line-height:1}
 .map-save-status{font-size:11px;color:#c7d0dc;flex:1;min-width:150px}\n.map-zone-compact{display:flex;align-items:center;gap:6px;color:#cbd5e1;font-size:11px;font-weight:800}.map-zone-compact input{width:58px;min-height:34px;padding:5px 7px;border:1px solid #596575;border-radius:7px;background:#252e3a;color:#fff;font:inherit;text-align:center}
-.map-point-reports{display:flex;flex-direction:column;gap:9px}
-.map-point-report{border:1px solid #555d68;border-radius:10px;overflow:hidden;background:#202630}
-.map-point-report-title{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#293342;color:#fff;font-weight:900}
-.map-point-report table{width:100%;border-collapse:collapse;font-size:12px}
-.map-point-report th,.map-point-report td{padding:7px 10px;border-bottom:1px solid #424b57}
-.map-point-report th{width:38%;text-align:right;color:#cbd5e1;background:#252e3a}
-.map-point-report td{direction:ltr;text-align:left;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.map-point-actions{display:flex;gap:7px;padding:8px 10px}
-.map-point-actions button{padding:6px 12px;font-size:11px;border-radius:7px}
-.map-point-actions .map-point-view{background:#17649b;color:#fff}
-.map-point-actions .map-point-delete{background:#6f2935;color:#fff}
-@media(max-width:600px){.map-save-body{padding:8px!important}.map-save-icon-btn{min-height:42px;padding:7px 14px}.map-point-report th,.map-point-report td{padding:7px 8px;font-size:11px}}
+.map-point-reports{display:block;width:100%}
+.map-point-table-wrap{width:100%;overflow-x:auto;border:1px solid #555d68;border-radius:10px;background:#202630;-webkit-overflow-scrolling:touch}
+.map-point-table{width:100%;min-width:850px;border-collapse:collapse;font-size:12px;table-layout:auto}
+.map-point-table th,.map-point-table td{padding:9px 10px;border-bottom:1px solid #424b57;white-space:nowrap;vertical-align:middle}
+.map-point-table th{color:#e5edf7;background:#293342;text-align:center;font-weight:900}
+.map-point-table td{color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.map-point-table td.point-name{text-align:right;font-weight:900}
+.map-point-table td.dms-cell{direction:ltr;line-height:1.8;white-space:pre-line}
+.map-point-table tr:last-child td{border-bottom:0}
+.map-point-table .map-point-actions{display:flex;justify-content:center;gap:6px}
+.map-point-table .map-point-actions button{padding:6px 9px;font-size:11px;border-radius:7px}
+.map-point-table .map-point-view{background:#17649b;color:#fff}
+.map-point-table .map-point-delete{background:#6f2935;color:#fff}
+@media(max-width:600px){.map-save-body{padding:8px!important}.map-save-icon-btn{min-height:42px;padding:7px 14px}.map-point-table th,.map-point-table td{padding:8px 7px;font-size:11px}}
 
 </style>
 
@@ -2674,32 +2676,34 @@ maptilersdk.config.session = false;
   if(host){
    host.innerHTML='';
    if(!points.length){host.innerHTML='<p class="help">لا توجد نقاط محفوظة.</p>';}
-   points.forEach((p,i)=>{
-    const z=Number(p.zone||el('mapZone').value||38),band=p.band||utmBand(Number(p.lat)),v=utm(Number(p.lat),Number(p.lon),z);
-    const E=Number.isFinite(Number(p.E))?Number(p.E):v.E,N=Number.isFinite(Number(p.N))?Number(p.N):v.Q;
-    const name=p.name||('MAP-'+String(i+1).padStart(3,'0'));
-    const report=document.createElement('section');report.className='map-point-report';
-    const title=document.createElement('div');title.className='map-point-report-title';
-    const label=document.createElement('span');label.textContent=name;
-    const number=document.createElement('small');number.textContent='نقطة '+(i+1);
-    title.append(label,number);
-    const table=document.createElement('table'),body=document.createElement('tbody');
-    const rows=[
-     ['Latitude — خط العرض',Number(p.lat).toFixed(7)],
-     ['Longitude — خط الطول',Number(p.lon).toFixed(7)],
-     ['Latitude DMS',coordinateDms(Number(p.lat),true)],
-     ['Longitude DMS',coordinateDms(Number(p.lon),false)],
-     ['UTM Zone + Band',z+band],
-     ['Easting — E (m)',E.toFixed(3)],
-     ['Northing — N (m)',N.toFixed(3)]
-    ];
-    rows.forEach(([k,val])=>{const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');th.textContent=k;td.textContent=val;tr.append(th,td);body.appendChild(tr);});
-    table.appendChild(body);
-    const actions=document.createElement('div');actions.className='map-point-actions';
-    const view=document.createElement('button');view.type='button';view.className='map-point-view';view.dataset.mapPoint=String(i);view.textContent='عرض على الخريطة';
-    const del=document.createElement('button');del.type='button';del.className='map-point-delete';del.dataset.deletePoint=String(i);del.textContent='حذف';
-    actions.append(view,del);report.append(title,table,actions);host.appendChild(report);
-   });
+   else{
+    const wrap=document.createElement('div');wrap.className='map-point-table-wrap';
+    const table=document.createElement('table');table.className='map-point-table';
+    const thead=document.createElement('thead'),headRow=document.createElement('tr');
+    ['النقطة','خط الطول Longitude','خط العرض Latitude','الدرجات والثواني DMS','Easting','Northing','Zone','الإجراءات'].forEach(title=>{const th=document.createElement('th');th.textContent=title;headRow.appendChild(th);});
+    thead.appendChild(headRow);const body=document.createElement('tbody');
+    points.forEach((p,i)=>{
+     const z=Number(p.zone||el('mapZone').value||38),band=p.band||utmBand(Number(p.lat)),v=utm(Number(p.lat),Number(p.lon),z);
+     const E=Number.isFinite(Number(p.E))?Number(p.E):v.E,N=Number.isFinite(Number(p.N))?Number(p.N):v.Q;
+     const name=p.name||('MAP-'+String(i+1).padStart(3,'0'));
+     const tr=document.createElement('tr');
+     const values=[
+      {text:name,cls:'point-name'},
+      {text:Number(p.lon).toFixed(7)},
+      {text:Number(p.lat).toFixed(7)},
+      {text:'Lat: '+coordinateDms(Number(p.lat),true)+'\nLon: '+coordinateDms(Number(p.lon),false),cls:'dms-cell'},
+      {text:E.toFixed(3)},
+      {text:N.toFixed(3)},
+      {text:z+band}
+     ];
+     values.forEach(item=>{const td=document.createElement('td');td.textContent=item.text;if(item.cls)td.className=item.cls;tr.appendChild(td);});
+     const actionCell=document.createElement('td'),actions=document.createElement('div');actions.className='map-point-actions';
+     const view=document.createElement('button');view.type='button';view.className='map-point-view';view.dataset.mapPoint=String(i);view.textContent='📍 عرض';
+     const del=document.createElement('button');del.type='button';del.className='map-point-delete';del.dataset.deletePoint=String(i);del.textContent='حذف';
+     actions.append(view,del);actionCell.appendChild(actions);tr.appendChild(actionCell);body.appendChild(tr);
+    });
+    table.append(thead,body);wrap.appendChild(table);host.appendChild(wrap);
+   }
   }
   savedMarkers.forEach(m=>m.remove());savedMarkers=[];
   if(map)points.forEach((p,i)=>{
@@ -2714,7 +2718,6 @@ maptilersdk.config.session = false;
    savedMarkers.push(marker);
   });
  }
- 
  function waybackStyle(item){
   const release=Number(item.releaseNum||item.release);
   const tile='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/'+release+'/{z}/{y}/{x}';
