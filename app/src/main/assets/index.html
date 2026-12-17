@@ -3435,7 +3435,7 @@ maptilersdk.config.session = false;
     const scale=Math.max(.05,Math.min(20,d/start.dist));
     overlayPlacement.width=start.width*scale;overlayPlacement.height=start.height*scale;
     overlayPlacement.rotation=start.rotation+(ang-start.angle);
-    overlayPlacement.center=[start.center[0]+old.lng-now.lng,start.center[1]+old.lat-now.lat];
+    overlayPlacement.center=[start.center[0]+now.lng-old.lng,start.center[1]+now.lat-old.lat];
    }
    overlayRenderImageOnly();
   },{capture:true,passive:false});
