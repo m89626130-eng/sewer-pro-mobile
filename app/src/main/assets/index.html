@@ -3456,24 +3456,39 @@ maptilersdk.config.session = false;
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
   map.once('style.load',()=>{renderSaved();refreshSavedMeasurements();});
  }));
- // Force a fresh tile URL so cached Esri imagery is not reused.
+ // Refresh imagery with a bounded wait so the button never remains stuck.
  el('mapRefreshImageryBtn')?.addEventListener('click',()=>{
   if(!map)return;
-  const btn=el('mapRefreshImageryBtn'),stamp=Date.now(),center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
+  const btn=el('mapRefreshImageryBtn');
+  if(btn?.disabled)return;
+  const stamp=Date.now(),center=map.getCenter(),zoom=map.getZoom(),bearing=map.getBearing(),pitch=map.getPitch();
   const fresh=JSON.parse(JSON.stringify(styles[currentMapStyle]||styles.SATELLITE));
   Object.values(fresh.sources||{}).forEach(source=>{
-   if(source&&Array.isArray(source.tiles))source.tiles=source.tiles.map(url=>url+(url.includes('?')?'&':'?')+'_arkan_refresh='+stamp);
+   if(source&&Array.isArray(source.tiles))source.tiles=source.tiles.map(raw=>{
+    try{const u=new URL(raw,location.href);u.searchParams.set('_arkan_refresh',String(stamp));return u.toString();}
+    catch(_){return raw+(raw.includes('?')?'&':'?')+'_arkan_refresh='+stamp;}
+   });
   });
-  if(btn){btn.disabled=true;btn.textContent='جارٍ تحديث الصورة...';}
-  status('جارٍ طلب أحدث الصور الجوية المتاحة من Esri...');
-  map.setStyle(fresh,{diff:false});
-  map.once('style.load',()=>{
-   map.jumpTo({center,zoom,bearing,pitch});
-   renderSaved();refreshSavedMeasurements();
+  let finished=false;
+  const finish=(message,isError=false)=>{
+   if(finished)return;finished=true;clearTimeout(refreshTimer);
    if(btn){btn.disabled=false;btn.textContent='↻ تحديث الصورة الجوية';}
-   status('تم تحديث طلب الصور الجوية. حداثة الصورة تعتمد على آخر تحديث نشرته Esri لمنطقتك.');
+   status(message,isError);
+  };
+  if(btn){btn.disabled=true;btn.textContent='جارٍ تحديث الصورة...';}
+  status('جارٍ إعادة تحميل طبقة الصور الجوية من Esri...');
+  const refreshTimer=setTimeout(()=>{
+   finish('انتهت مهلة تحديث الخريطة. تحقق من اتصال الإنترنت ثم أعد المحاولة.',true);
+  },25000);
+  map.once('style.load',()=>{
+   try{
+    map.jumpTo({center,zoom,bearing,pitch});
+    renderSaved();refreshSavedMeasurements();
+    finish('اكتمل تحديث طبقة الصور. إذا لم تتغير الصورة، فهذا يعني أن Esri لم تنشر صورة أحدث لهذه المنطقة حتى الآن.');
+   }catch(err){finish('تم تحميل الخريطة لكن تعذرت استعادة العرض: '+(err?.message||'خطأ غير معروف'),true);}
   });
-  map.once('error',()=>{if(btn){btn.disabled=false;btn.textContent='↻ تحديث الصورة الجوية';}});
+  try{map.setStyle(fresh,{diff:false});}
+  catch(err){finish('تعذر بدء تحديث الصور: '+(err?.message||'خطأ غير معروف'),true);}
  });
  el('mapSearchBtn')?.addEventListener('click',()=>{
   const lat=Number(el('mapSearchLat')?.value),lon=Number(el('mapSearchLon')?.value);
