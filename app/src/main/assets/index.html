@@ -188,7 +188,7 @@ select::-ms-expand{display:none}
 /* ARKAN Quantity Survey tools */
 .qty-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 16px}
 .qty-tool{min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#202a36;color:#f1f5f9;border:1px solid #526171;border-radius:13px;padding:12px}
-.qty-tool span{font-size:29px;line-height:1}.qty-tool b{font-size:13px;text-align:center}.qty-tool.active{background:#254b35;border:2px solid #9acd32;color:#eaffd8}
+.qty-tool span{font-size:29px;line-height:1}.qty-tool b{font-size:13px;text-align:center}.qty-tool.active{background:#8f1828!important;border:2px solid #ff5364!important;color:#fff!important;box-shadow:0 0 0 2px #ff536455!important}
 @media(max-width:600px){.qty-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.qty-tool{min-height:94px;padding:9px}.qty-tool span{font-size:26px}}
 \n@media print{body.qty-print-mode .page{display:none!important}body.qty-print-mode #quantities.page{display:block!important}body.qty-print-mode #quantities .card{break-inside:auto}body.qty-print-mode #quantities .table-wrap{overflow:visible!important}body.qty-print-mode #quantities table{width:100%;border-collapse:collapse}body.qty-print-mode #quantities th,body.qty-print-mode #quantities td{border:1px solid #888;padding:6px;color:#111!important}}\n
 /* ARKAN UI refinement: brown main section tabs, cyan road headings, compact horizontal fields */
@@ -2009,171 +2009,93 @@ html body #roads #roadStationsBody .road-station-level strong{color:#ff4055!impo
 @media(max-width:600px){#roads .road-station-values{min-width:72px!important;width:72px!important;padding:2px 1px!important}#roads .road-station-values span{font-size:8px!important}#roads .road-station-values strong{font-size:10px!important}}
 </style>
 
-<script id="ARKAN_QTY_CALCULATOR_FIX_V1">
+<script id="ARKAN_QTY_CALCULATOR_FIX_V2">
 (function(){
-  function initQtyCalculator(){
-    const root=document.getElementById('quantities');
-    if(!root || root.dataset.qtyFixReady==='1') return;
-    root.dataset.qtyFixReady='1';
-    const $=id=>document.getElementById(id);
-    const modes={
-      length:{title:'📏 حساب الأطوال',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:false,needC:false,unit:'م',formula:'الحساب: الطول بالمتر.',calc:v=>v.a},
-      area:{title:'📐 حساب المساحات',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:true,needC:false,unit:'م²',formula:'المساحة = الطول × العرض.',calc:v=>v.a*v.b},
-      volume:{title:'🧊 حساب الحجوم',a:'الطول (م)',b:'العرض (م)',c:'العمق / السماكة (م)',needB:true,needC:true,unit:'م³',formula:'الحجم = الطول × العرض × العمق.',calc:v=>v.a*v.b*v.c},
-      excavation:{title:'🚜 كميات الحفر',a:'الطول (م)',b:'العرض (م)',c:'عمق الحفر (م)',needB:true,needC:true,unit:'م³',formula:'كمية الحفر = الطول × العرض × عمق الحفر.',calc:v=>v.a*v.b*v.c},
-      materials:{title:'🏗️ الخرسانة ومواد التنفيذ',a:'الطول (م)',b:'العرض (م)',c:'السماكة (م)',needB:true,needC:true,unit:'م³',formula:'كمية المادة = الطول × العرض × السماكة.',calc:v=>v.a*v.b*v.c},
-      reports:{title:'📊 الجداول والتقارير',unit:'',formula:'راجع جدول الكميات والإجماليات أدناه.'}
-    };
-    let mode='length', rows=[];
-    const card=$('qtyCalcCard'), title=$('qtyToolTitle'), aName=$('qtyAName'), bName=$('qtyBName'), cName=$('qtyCName');
-    const result=$('qtyResult'), label=$('qtyResultLabel'), formula=$('qtyFormula');
-    const bWrap=$('qtyBWrap'), cWrap=$('qtyCWrap'), materialWrap=$('qtyMaterialWrap'), diameterWrap=$('qtyDiameterWrap');
-    const show=(el,on)=>{if(!el)return;el.hidden=!on;el.style.display=on?'':'none';};
-    const number=id=>{const el=$(id); if(!el || el.value.trim()==='')return null; const n=Number(el.value); return Number.isFinite(n)&&n>=0?n:null;};
-    const fmt=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
-    function calculate(){
-      const cfg=modes[mode];
-      if(mode==='reports'){if(result)result.textContent='—';return null;}
-      const v={a:number('qtyA'),b:cfg.needB?number('qtyB'):1,c:cfg.needC?number('qtyC'):1};
-      if(v.a===null || (cfg.needB&&v.b===null) || (cfg.needC&&v.c===null)){result.textContent='—';label.textContent='الكمية المحسوبة ('+cfg.unit+')';return null;}
-      const q=cfg.calc(v);
-      result.textContent=fmt(q)+' '+cfg.unit;
-      label.textContent='الكمية المحسوبة ('+cfg.unit+')';
-      return {quantity:q,unit:cfg.unit,values:v};
-    }
-    function selectMode(next){
-      if(!modes[next])return;
-      mode=next;
-      root.querySelectorAll('.qty-tool').forEach(btn=>{
-        const active=btn.dataset.qty===mode;
-        btn.classList.toggle('active',active);
-        btn.setAttribute('aria-pressed',active?'true':'false');
-      });
-      const cfg=modes[mode];
-      title.textContent=cfg.title;
-      show(card,mode!=='reports');
-      if(mode!=='reports'){
-        aName.textContent=cfg.a;bName.textContent=cfg.b;cName.textContent=cfg.c;
-        show(bWrap,cfg.needB);show(cWrap,cfg.needC);
-        show(materialWrap,mode==='materials');show(diameterWrap,mode==='materials');
-        formula.textContent=cfg.formula;
-        calculate();
-      } else {
-        show(materialWrap,false);show(diameterWrap,false);
-      }
-    }
-    root.querySelectorAll('.qty-tool').forEach(btn=>btn.addEventListener('click',()=>selectMode(btn.dataset.qty)));
-    ['qtyA','qtyB','qtyC','qtyDiameter','qtyMaterial'].forEach(id=>$(id)?.addEventListener('input',calculate));
-    $('qtyAdd')?.addEventListener('click',()=>{
-      const calc=calculate(); if(!calc){alert('أدخل جميع الأبعاد المطلوبة بأرقام صحيحة أكبر من أو تساوي صفراً.');return;}
-      const name=$('qtyName')?.value.trim()||modes[mode].title;
-      const dims=[calc.values.a,calc.values.b,calc.values.c].filter((v,i)=>i===0||(i===1&&modes[mode].needB)||(i===2&&modes[mode].needC)).join(' × ');
-      rows.push({name,mode,dimensions:dims,quantity:calc.quantity,unit:calc.unit,material:$('qtyMaterial')?.value||''});
-      renderRows();
-    });
-    function renderRows(){
-      const body=$('qtyRows'); if(!body)return;
-      body.innerHTML='';
-      rows.forEach((r,i)=>{
-        const tr=document.createElement('tr');
-        [String(i+1),r.name,r.dimensions,fmt(r.quantity),r.unit].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td);});
-        const td=document.createElement('td');const del=document.createElement('button');del.type='button';del.className='btn-ghost';del.textContent='حذف';del.addEventListener('click',()=>{rows.splice(i,1);renderRows();});td.appendChild(del);tr.appendChild(td);body.appendChild(tr);
-      });
-      if(!rows.length)body.innerHTML='<tr><td colspan="6">لا توجد بنود مضافة بعد.</td></tr>';
-      const sum=(m)=>rows.filter(r=>m.includes(r.mode)).reduce((s,r)=>s+r.quantity,0);
-      $('qtyTotalLength').textContent=fmt(sum(['length']));
-      $('qtyTotalArea').textContent=fmt(sum(['area']));
-      $('qtyTotalVolume').textContent=fmt(sum(['volume','excavation','materials']));
-      $('qtyTotalRows').textContent=String(rows.length);
-      $('qtyCount').textContent=rows.length+' بند';
-    }
-    $('qtyClear')?.addEventListener('click',()=>{
-      ['qtyName','qtyA','qtyB','qtyC','qtyDiameter'].forEach(id=>{if($(id))$(id).value='';});
-      if($('qtyMaterial'))$('qtyMaterial').selectedIndex=0;
-      calculate();
-    });
-    $('qtyDeleteAll')?.addEventListener('click',()=>{if(!rows.length)return;if(confirm('حذف جميع بنود جدول الكميات؟')){rows=[];renderRows();}});
-    $('qtyExport')?.addEventListener('click',()=>{
-      if(!rows.length){alert('لا توجد بنود لتصديرها.');return;}
-      const csv=[['رقم','الوصف','نوع الحساب','الأبعاد','الكمية','الوحدة'],...rows.map((r,i)=>[i+1,r.name,modes[r.mode].title,r.dimensions,r.quantity,r.unit])].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
-      const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SEWER-PRO-quantities.csv';a.click();URL.revokeObjectURL(url);
-    });
-    $('qtyPrint')?.addEventListener('click',()=>window.print());
-    selectMode('length');
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initQtyCalculator);else initQtyCalculator();
+'use strict';
+function init(){
+ const root=document.getElementById('quantities');
+ if(!root||root.dataset.qtyFixReady==='2')return;
+ root.dataset.qtyFixReady='2';
+ const $=id=>document.getElementById(id);
+ const modes={
+  length:{title:'📏 حساب الأطوال',unit:'م',formula:'الكمية = الطول.',b:false,c:false,calc:v=>v.a},
+  area:{title:'📐 حساب المساحات',unit:'م²',formula:'المساحة = الطول × العرض.',b:true,c:false,calc:v=>v.a*v.b},
+  volume:{title:'🧊 حساب الحجوم',unit:'م³',formula:'الحجم = الطول × العرض × العمق.',b:true,c:true,calc:v=>v.a*v.b*v.c},
+  excavation:{title:'🚜 كميات الحفر',unit:'م³',formula:'كمية الحفر = الطول × العرض × عمق الحفر.',b:true,c:true,calc:v=>v.a*v.b*v.c},
+  materials:{title:'🏗️ الخرسانة ومواد التنفيذ',unit:'م³',formula:'كمية المادة = الطول × العرض × السماكة.',b:true,c:true,calc:v=>v.a*v.b*v.c}
+ };
+ let mode='length',rows=[];
+ try{const saved=JSON.parse(localStorage.getItem('sewerpro_qty_rows_v2')||'[]');if(Array.isArray(saved))rows=saved.filter(r=>r&&modes[r.mode]&&Number.isFinite(Number(r.quantity)));}catch(e){}
+ const fmt=n=>Number(n||0).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+ const show=(id,on)=>{const el=$(id);if(el){el.hidden=!on;el.style.setProperty('display',on?'':'none','important');}};
+ function paintButtons(){
+  root.querySelectorAll('.qty-tool').forEach(btn=>{
+   const active=btn.dataset.qty===mode;
+   btn.classList.toggle('active',active);
+   btn.setAttribute('aria-pressed',String(active));
+   if(active){btn.style.setProperty('background','#8f1828','important');btn.style.setProperty('border','2px solid #ff5364','important');btn.style.setProperty('color','#ffffff','important');btn.style.setProperty('box-shadow','0 0 0 2px #ff536455','important');}
+   else{['background','border','color','box-shadow'].forEach(p=>btn.style.removeProperty(p));}
+  });
+ }
+ function calculate(){
+  const cfg=modes[mode];if(!cfg){$('qtyResult').textContent='—';return null;}
+  const read=id=>{const el=$(id);if(!el||el.value.trim()==='')return null;const n=Number(el.value);return Number.isFinite(n)&&n>=0?n:null;};
+  const v={a:read('qtyA'),b:cfg.b?read('qtyB'):1,c:cfg.c?read('qtyC'):1};
+  const valid=v.a!==null&&(!cfg.b||v.b!==null)&&(!cfg.c||v.c!==null);
+  $('qtyResultLabel').textContent='الكمية المحسوبة ('+cfg.unit+')';
+  $('qtyFormula').textContent=cfg.formula;
+  $('qtyResult').textContent=valid?fmt(cfg.calc(v))+' '+cfg.unit:'—';
+  return valid?{quantity:cfg.calc(v),unit:cfg.unit,values:v}:null;
+ }
+ function choose(next){
+  if(next==='reports'){mode='reports';paintButtons();show('qtyCalcCard',false);show('qtySummary',true);return;}
+  if(!modes[next])return;
+  mode=next;paintButtons();show('qtyCalcCard',true);
+  $('qtyToolTitle').textContent=modes[mode].title;
+  $('qtyAName').textContent='الطول (م)';
+  $('qtyBName').textContent='العرض (م)';
+  $('qtyCName').textContent=mode==='excavation'?'عمق الحفر (م)':mode==='materials'?'السماكة (م)':'العمق (م)';
+  show('qtyBWrap',modes[mode].b);show('qtyCWrap',modes[mode].c);
+  show('qtyMaterialWrap',mode==='materials');show('qtyDiameterWrap',mode==='materials');
+  calculate();
+ }
+ function persist(){try{localStorage.setItem('sewerpro_qty_rows_v2',JSON.stringify(rows));}catch(e){}}
+ function render(){
+  const body=$('qtyRows');if(!body)return;body.replaceChildren();
+  rows.forEach((r,i)=>{
+   const tr=document.createElement('tr');
+   [String(i+1),r.name||modes[r.mode].title,r.dimensions||'',fmt(r.quantity),r.unit].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td);});
+   const td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn-ghost';b.textContent='حذف';b.addEventListener('click',()=>{rows.splice(i,1);persist();render();});td.appendChild(b);tr.appendChild(td);body.appendChild(tr);
+  });
+  if(!rows.length)body.innerHTML='<tr><td colspan="6">لا توجد بنود مضافة بعد.</td></tr>';
+  const sum=keys=>rows.filter(r=>keys.includes(r.mode)).reduce((n,r)=>n+Number(r.quantity||0),0);
+  $('qtyTotalLength').textContent=fmt(sum(['length']));
+  $('qtyTotalArea').textContent=fmt(sum(['area']));
+  $('qtyTotalVolume').textContent=fmt(sum(['volume','excavation','materials']));
+  $('qtyTotalRows').textContent=String(rows.length);
+  $('qtyCount').textContent=rows.length+' بند';
+ }
+ root.querySelectorAll('.qty-tool').forEach(btn=>btn.addEventListener('click',()=>choose(btn.dataset.qty)));
+ ['qtyA','qtyB','qtyC','qtyDiameter','qtyMaterial'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',calculate);el.addEventListener('change',calculate);}});
+ $('qtyAdd').addEventListener('click',()=>{
+  if(mode==='reports'){alert('اختر نوع الحساب أولاً.');return;}
+  const calc=calculate();if(!calc){alert('أدخل جميع الأبعاد المطلوبة بأرقام صحيحة غير سالبة.');return;}
+  const cfg=modes[mode],dims=[calc.values.a,...(cfg.b?[calc.values.b]:[]),...(cfg.c?[calc.values.c]:[])].join(' × ');
+  rows.push({name:$('qtyName').value.trim()||cfg.title,mode,dimensions:dims,quantity:calc.quantity,unit:calc.unit,material:$('qtyMaterial').value||''});
+  persist();render();
+ });
+ $('qtyClear').addEventListener('click',()=>{['qtyName','qtyA','qtyB','qtyC','qtyDiameter'].forEach(id=>$(id).value='');$('qtyMaterial').selectedIndex=0;calculate();});
+ $('qtyDeleteAll').addEventListener('click',()=>{if(rows.length&&confirm('حذف جميع بنود جدول الكميات؟')){rows=[];persist();render();}});
+ $('qtyExport').addEventListener('click',()=>{
+  if(!rows.length){alert('لا توجد بنود لتصديرها.');return;}
+  const csv=[['رقم','الوصف','نوع الحساب','الأبعاد','الكمية','الوحدة'],...rows.map((r,i)=>[i+1,r.name,modes[r.mode].title,r.dimensions,r.quantity,r.unit])].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SEWER-PRO-quantities.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ $('qtyPrint').addEventListener('click',()=>window.print());
+ render();choose('length');
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
-<\/script>
-
-</body></html>`;
- const w=window.open('', '_blank');
- if(w){w.document.open();w.document.write(body);w.document.close();setTimeout(()=>w.print(),500);}
- else {roadStatus('تعذر فتح نافذة الطباعة. استخدم زر طباعة التقرير من التطبيق.','warn');}
-});
-/* ARKAN Assistant — offline interactive helper */
-function openArkanAssistant(){
- let panel=document.getElementById('arkanAiPanel');
- if(!panel){
-  panel=document.createElement('div');panel.id='arkanAiPanel';
-  panel.dir='rtl';  panel.style.cssText='position:fixed;inset:0;z-index:1000000;background:#0009;display:flex;align-items:flex-end;justify-content:center;padding:12px';
-  panel.innerHTML=`<section style="width:min(560px,100%);max-height:82vh;background:#172638;color:#f5f7fa;border:1px solid #62758a;border-radius:18px;box-shadow:0 15px 50px #0008;display:flex;flex-direction:column;overflow:hidden">
-   <header style="padding:14px 16px;background:#0b477e;display:flex;align-items:center;justify-content:space-between"><b>🤖 مساعد ARKAN</b><button id="arkanAiClose" style="background:#ffffff22;color:white;padding:7px 12px">إغلاق ✕</button></header>
-   <div id="arkanAiMessages" style="padding:14px;overflow:auto;min-height:180px;max-height:48vh;display:flex;flex-direction:column;gap:10px">
-    <div style="background:#26394d;padding:11px;border-radius:12px;line-height:1.8">أهلاً بك. أستطيع مساعدتك في حسابات الصرف الصحي وأعمال الطرق والكميات وشرح أدوات البرنامج. اكتب سؤالك أو اختر أحد المواضيع أدناه.<br><small style="color:#c1d0df">يعمل هذا الإصدار محلياً دون اتصال؛ ليس مربوطاً بخدمة ذكاء اصطناعي سحابية.</small></div>
-   </div>
-   <div style="display:flex;gap:7px;flex-wrap:wrap;padding:0 12px 10px"><button id="arkanOverlayGestureHint" type="button" title="مسح الصورة" aria-label="مسح الصورة">⌫</button>
- 
-    <button class="arkanAiQuick" data-q="اشرح لي حساب منسوب أسفل البوري">حساب البوري</button>
-    <button class="arkanAiQuick" data-q="اشرح لي حساب عمق المنهول">عمق المنهول</button>
-    <button class="arkanAiQuick" data-q="اشرح لي حساب كميات الطرق">كميات الطرق</button>
-    <button class="arkanAiQuick" data-q="ما هي طريقة حساب الحجوم؟">حساب الحجوم</button>
-   </div>
-   <form id="arkanAiForm" style="display:flex;gap:8px;padding:12px;border-top:1px solid #42556a">
-    <input id="arkanAiInput" autocomplete="off" placeholder="اكتب سؤالك هنا..." style="flex:1;min-width:0;padding:12px;border-radius:9px;border:1px solid #718096;background:#fff;color:#172638">
-    <button type="submit" style="background:#16834f;color:#fff;padding:10px 16px">إرسال</button>
-   </form></section>`;
-  document.body.appendChild(panel);
-  panel.querySelector('#arkanAiClose').onclick=()=>panel.remove();
-  panel.addEventListener('click',e=>{if(e.target===panel)panel.remove();});
-  panel.querySelectorAll('.arkanAiQuick').forEach(b=>b.onclick=()=>arkanAiAsk(b.dataset.q));
-  panel.querySelector('#arkanAiForm').onsubmit=e=>{e.preventDefault();const input=panel.querySelector('#arkanAiInput');const q=input.value.trim();if(q){input.value='';arkanAiAsk(q);}};
- }
- panel.style.display='flex';
-}
-function arkanAiAsk(q){
- const box=document.getElementById('arkanAiMessages');if(!box)return;
- const add=(txt,me)=>{const d=document.createElement('div');d.style.cssText='max-width:94%;align-self:'+(me?'flex-start':'flex-end')+';background:'+(me?'#164e79':'#26394d')+';padding:11px 13px;border-radius:12px;line-height:1.8;white-space:pre-wrap';d.textContent=txt;box.appendChild(d);box.scrollTop=box.scrollHeight;};
- add(q,true);
- const t=q.toLowerCase();let a='';
- const n=id=>{const el=document.getElementById(id);return el&&el.value.trim()!==''?Number(el.value):null;};
- if(/أسفل البوري|منسوب البوري|invert|il|قطر/.test(t)){
-  const bm=n('bm'),bs=n('bs'),v=n('pipeValue'),dia=n('pipeDia'),mode=document.getElementById('pipeMode')?.value;
-  const crown=bm!==null&&bs!==null&&v!==null?(mode==='reading'?bm+bs-v:v):null;
-  const inv=crown!==null&&dia!==null?crown-dia/1000:null;
-  a='منسوب أسفل البوري = منسوب ظهر البوري − القطر بالمتر.\n';
-  if(inv!==null)a+='حسب المدخلات الحالية: HI = '+(bm+bs).toFixed(3)+' م، وINV = '+inv.toFixed(3)+' م.';
-  else a+='أدخل BM وBS وقيمة قراءة/منسوب ظهر البوري والقطر في قسم الإدخال المساحي حتى تظهر النتيجة.';
- }else if(/عمق المنهول|منهول|manhole/.test(t)){
-  a='عمق المنهول = منسوب سطح الطريق GL − منسوب القاع/الـ INV، مع التأكد أن المنسوبين على نفس المرجع. أدخل منسوب GL وINV الصحيحين ثم احسب الفرق. لا تخلط بين منسوب أعلى البوري ومنسوب أسفله.';
- }else if(/طرق|طبقات|سماك|كميات/.test(t)){
-  const l=n('roadLength'),w=n('roadWidth'),area=l!==null&&w!==null?l*w:null;
-  a='كميات طبقات الطريق: المساحة = طول الطريق × العرض، والحجم = المساحة × السماكة بالمتر. حوّل السماكة من سم إلى متر بقسمتها على 100.';
-  if(area!==null)a+='\nالمساحة حسب المدخلات الحالية = '+area.toFixed(3)+' م².';
-  a+=' أدخل السماكات في بطاقة «سماكات الطبقات والكميات» وستظهر الحجوم في الجدول.';
- }else if(/حجوم|حجم|volume/.test(t)){
-  a='حجم المنشور أو طبقة الطريق = الطول × العرض × السماكة. حجم الحفر = مساحة الحفر × العمق، مع استخدام المتر لجميع الأبعاد حتى تكون النتيجة بالمتر المكعب.';
- }else if(/طول|مساف|قياس/.test(t)){
-  a='لإيجاد كمية الأطوال، أدخل طول كل مقطع ثم أضفه إلى جدول الكميات. مجموع الأطوال يظهر بالمتر ويمكن تصدير الجدول CSV.';
- }else if(/إحداث|utm|زون|zone/.test(t)){
-  a='إعداد UTM الافتراضي في البرنامج هو Zone 38N. تأكد من اختيار المنطقة ونصف الكرة الصحيحة قبل التحويل، ثم أدخل Easting وNorthing أو Latitude وLongitude حسب اتجاه التحويل.';
- }else if(/مرحبا|السلام|هلا/.test(t)){
-  a='أهلاً وسهلاً! اسألني عن حسابات الصرف الصحي أو الطرق أو الكميات أو تحويل الإحداثيات.';
- }else{
-  a='أقدر أساعدك حالياً بالشرح والحسابات الأساسية داخل ARKAN: الصرف الصحي، مناسيب البوري، عمق المنهول، أعمال الطرق، الكميات، وUTM. جرّب صياغة السؤال بذكر اسم الأداة أو أرسل الأرقام المطلوبة.';
- }
- add(a,false);
-}
-
 </script>
 
 <script id="ARKAN_I18N_TOGGLE_V1">
