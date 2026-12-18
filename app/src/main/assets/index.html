@@ -3003,7 +3003,7 @@ maptilersdk.config.session = false;
    box.setAttribute('role','group');box.setAttribute('aria-label','أدوات اتجاه وموقع الخريطة');
    const zoomIn=document.createElement('button');zoomIn.type='button';zoomIn.className='arkan-map-zoom-in';zoomIn.title='تكبير الخريطة';zoomIn.setAttribute('aria-label','تكبير');zoomIn.textContent='+';zoomIn.addEventListener('click',()=>map.zoomIn());
    const zoomOut=document.createElement('button');zoomOut.type='button';zoomOut.className='arkan-map-zoom-out';zoomOut.title='تصغير الخريطة';zoomOut.setAttribute('aria-label','تصغير');zoomOut.textContent='−';zoomOut.addEventListener('click',()=>map.zoomOut());
-   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='محاذاة اتجاه الخريطة مع بوصلة الجهاز';compass.setAttribute('aria-label','محاذاة اتجاه الخريطة مع البوصلة');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
+   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='تشغيل أو إيقاف المنظور ثلاثي الأبعاد';compass.setAttribute('aria-label','المنظور ثلاثي الأبعاد');compass.setAttribute('aria-pressed','false');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
    const locate=document.createElement('button');locate.type='button';locate.className='arkan-map-locate';locate.title='إعادة توسيط الخريطة على موقعي الحالي';locate.setAttribute('aria-label','موقعي الحالي');locate.textContent='⇩';
    const locateMe=()=>{
     if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
@@ -3014,35 +3014,23 @@ maptilersdk.config.session = false;
      status('تمت إعادة توسيط الخريطة على موقعك الحالي.');
     },err=>status(err.code===1?'اسمح للتطبيق باستخدام الموقع من إعدادات الصلاحيات.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
    };
-   const startCompass=async()=>{
-    if(compassBusy)return;
-    if(typeof DeviceOrientationEvent==='undefined'){status('بوصلة الاتجاه غير مدعومة في هذا الجهاز؛ بقي تحريك الخريطة متاحاً.',true);return;}
-    compassBusy=true;compass.disabled=true;status('جارٍ قراءة اتجاه البوصلة…');
-    let finished=false,timer=null;
-    const cleanup=()=>{
-     if(finished)return;finished=true;clearTimeout(timer);
-     window.removeEventListener('deviceorientation',applyHeading,true);
-     window.removeEventListener('deviceorientationabsolute',applyHeading,true);
-     compassBusy=false;compass.disabled=false;
-    };
-    const applyHeading=e=>{
-     let h=null;
-     if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
-     else if(typeof e.alpha==='number')h=(360-e.alpha)%360;
-     if(h===null||!Number.isFinite(h))return;
-     cleanup();
-     map.easeTo({bearing:(h+360)%360,duration:350});
-     status('تم ضبط اتجاه الخريطة حسب البوصلة. يمكنك الآن سحب الخريطة وتحريكها بشكل طبيعي.');
-    };
-    try{
-     if(typeof DeviceOrientationEvent.requestPermission==='function'){
-      const permission=await DeviceOrientationEvent.requestPermission();
-      if(permission!=='granted'){cleanup();status('لم يتم منح إذن البوصلة؛ تحريك الخريطة يبقى متاحاً.',true);return;}
-     }
-     window.addEventListener('deviceorientation',applyHeading,true);
-     window.addEventListener('deviceorientationabsolute',applyHeading,true);
-     timer=setTimeout(()=>{cleanup();status('لم تصل قراءة من حساس البوصلة. يمكنك تحريك الخريطة بشكل طبيعي.',true);},3500);
-    }catch(err){cleanup();status('تعذر تشغيل حساس البوصلة؛ تحريك الخريطة يبقى متاحاً.',true);}
+   let arkan3DMode=false;
+   const startCompass=()=>{
+    arkan3DMode=!arkan3DMode;
+    const active=arkan3DMode;
+    compass.setAttribute('aria-pressed',active?'true':'false');
+    compass.classList.toggle('arkan-map-3d-active',active);
+    compass.title=active?'إيقاف المنظور ثلاثي الأبعاد':'تشغيل المنظور ثلاثي الأبعاد';
+    compass.setAttribute('aria-label',compass.title);
+    if(active){
+     const target={pitch:58,duration:750};
+     if(map.getZoom()<15)target.zoom=15;
+     map.easeTo(target);
+     status('تم تشغيل المنظور المائل ثلاثي الأبعاد. حرّك الخريطة بإصبعك، واستخدم إصبعين لتغيير زاوية الرؤية والتدوير. تظهر ارتفاعات المباني عندما تتوفر بياناتها.');
+    }else{
+     map.easeTo({pitch:0,duration:650});
+     status('تمت العودة إلى العرض العمودي للخريطة.');
+    }
    };
    compass.addEventListener('click',startCompass);locate.addEventListener('click',locateMe);
    box.append(zoomIn,zoomOut,compass);this.container=box;return box;
@@ -3233,7 +3221,7 @@ maptilersdk.config.session = false;
   ['arkanSavedMeasuresLine','arkanSavedMeasuresHit','arkanSavedMeasuresFill'].forEach(id=>setVis(id,visible('measures',true)));
   ['arkanGpsGuidanceLine'].forEach(id=>setVis(id,visible('gps',true)));
   ['arkanOsmRoadsLine'].forEach(id=>setVis(id,visible('roads',true)));
-  ['arkanOsmBuildingsFill','arkanOsmBuildingsLine'].forEach(id=>setVis(id,visible('buildings',true)));
+  ['arkanOsmBuildingsFill','arkanOsmBuildingsLine','arkanOsmBuildingsExtrusion'].forEach(id=>setVis(id,visible('buildings',true)));
   ['arkanOsmSectorsFill','arkanOsmSectorsLine'].forEach(id=>setVis(id,visible('sectors',true)));
   (savedMarkers||[]).forEach(m=>{try{m.getElement().style.display=visible('points',true)?'':'none';}catch(_){}});
   const cp=el('arkanFixedCenterPin'),cc=el('arkanCenterCoordinates');if(cp)cp.style.display=visible('center',true)?'':'none';if(cc)cc.style.display=visible('coords',true)?'':'none';
@@ -3249,6 +3237,7 @@ maptilersdk.config.session = false;
   addSource('arkanOsmRoads');addSource('arkanOsmBuildings');addSource('arkanOsmSectors');
   if(!map.getLayer('arkanOsmRoadsLine'))map.addLayer({id:'arkanOsmRoadsLine',type:'line',source:'arkanOsmRoads',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#e00016','line-width':['interpolate',['linear'],['zoom'],12,1.2,17,3.5], 'line-opacity':0.96}});
   if(!map.getLayer('arkanOsmBuildingsFill'))map.addLayer({id:'arkanOsmBuildingsFill',type:'fill',source:'arkanOsmBuildings',paint:{'fill-color':'#d8dce2','fill-opacity':0.72}});
+  if(!map.getLayer('arkanOsmBuildingsExtrusion'))map.addLayer({id:'arkanOsmBuildingsExtrusion',type:'fill-extrusion',source:'arkanOsmBuildings',layout:{visibility:'none'},paint:{'fill-extrusion-color':'#c7d0dc','fill-extrusion-opacity':0.94,'fill-extrusion-height':['max',3,['coalesce',['to-number',['get','height']],['*',['to-number',['get','building:levels']],3],8]],'fill-extrusion-base':['max',0,['coalesce',['to-number',['get','min_height']],0]],'fill-extrusion-vertical-gradient':true}});
   if(!map.getLayer('arkanOsmBuildingsLine'))map.addLayer({id:'arkanOsmBuildingsLine',type:'line',source:'arkanOsmBuildings',paint:{'line-color':'#555f6d','line-width':0.8}});
   if(!map.getLayer('arkanOsmSectorsFill'))map.addLayer({id:'arkanOsmSectorsFill',type:'fill',source:'arkanOsmSectors',paint:{'fill-color':'#4c9b78','fill-opacity':0.20}});
   if(!map.getLayer('arkanOsmSectorsLine'))map.addLayer({id:'arkanOsmSectorsLine',type:'line',source:'arkanOsmSectors',paint:{'line-color':'#26734d','line-width':1,'line-dasharray':[2,2]}});
@@ -3903,6 +3892,8 @@ maptilersdk.config.session = false;
 #arkanMap .arkan-location-controls .arkan-map-compass svg{
  display:block!important;width:25px!important;height:25px!important;margin:0!important
 }
+#arkanMap .arkan-location-controls .arkan-map-compass.arkan-map-3d-active{background:#f0b429!important;box-shadow:inset 0 0 0 2px #fff7!important}
+#arkanMap .arkan-location-controls .arkan-map-compass.arkan-map-3d-active svg{transform:rotate(45deg) scale(.92)}
 #arkanMap .arkan-location-controls .arkan-map-locate{display:none!important}
 </style>
 </body></html>
