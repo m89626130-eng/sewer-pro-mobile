@@ -3001,7 +3001,7 @@ maptilersdk.config.session = false;
   Control.prototype.onAdd=function(){
    const box=document.createElement('div');box.className='maptilersdk-ctrl arkan-location-controls';
    box.setAttribute('role','group');box.setAttribute('aria-label','أدوات اتجاه وموقع الخريطة');
-   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='توجيه الخريطة حسب بوصلة الجهاز';compass.setAttribute('aria-label','توجيه حسب البوصلة');compass.textContent='↑';
+   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='توجيه الخريطة حسب بوصلة الجهاز';compass.setAttribute('aria-label','توجيه حسب البوصلة');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
    const locate=document.createElement('button');locate.type='button';locate.className='arkan-map-locate';locate.title='إعادة توسيط الخريطة على موقعي الحالي';locate.setAttribute('aria-label','موقعي الحالي');locate.textContent='⇩';
    const locateMe=()=>{
     if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
@@ -3039,7 +3039,7 @@ maptilersdk.config.session = false;
     }catch(err){locateMe();status('تم توسيط الموقع، لكن تعذر تشغيل حساس البوصلة.',true);}
    };
    compass.addEventListener('click',startCompass);locate.addEventListener('click',locateMe);
-   box.append(compass,locate);this.container=box;return box;
+   box.append(compass);this.container=box;return box;
   };
   Control.prototype.onRemove=function(){this.container?.remove();};
   map.addControl(new Control(),'top-right');
@@ -3869,4 +3869,31 @@ maptilersdk.config.session = false;
 })();
 </script>
 
+
+<style id="ARKAN_MAP_THREE_RED_ICON_BUTTONS_V1">
+/* Three map controls: red icon tiles only, with no white backing panel. */
+#arkanMap .maplibregl-ctrl-group,#arkanMap .maptilersdk-ctrl-group{
+ background:transparent!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;overflow:visible!important;display:flex!important;
+ flex-direction:column!important;gap:5px!important;padding:0!important
+}
+#arkanMap .maplibregl-ctrl-group button,#arkanMap .maptilersdk-ctrl-group button,
+#arkanMap .arkan-location-controls button{
+ box-sizing:border-box!important;width:52px!important;height:52px!important;
+ min-width:52px!important;min-height:52px!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:17px!important;background:#c8102e!important;
+ color:#343a40!important;box-shadow:0 2px 7px #0005!important;overflow:hidden!important
+}
+#arkanMap .maplibregl-ctrl-group button:after,#arkanMap .maptilersdk-ctrl-group button:after{
+ color:#343a40!important;-webkit-text-fill-color:#343a40!important;font-size:35px!important;
+ font-weight:700!important;border:0!important
+}
+#arkanMap .maplibregl-ctrl-group button:hover,#arkanMap .maptilersdk-ctrl-group button:hover,
+#arkanMap .arkan-location-controls button:hover{background:#b40e29!important}
+#arkanMap .arkan-location-controls{display:flex!important;flex-direction:column!important;gap:5px!important;
+ margin:0 8px 0 0!important;padding:0!important;background:transparent!important;
+ border:0!important;box-shadow:none!important}
+#arkanMap .arkan-location-controls .arkan-map-compass svg{display:block;width:32px;height:32px;margin:auto}
+#arkanMap .arkan-location-controls .arkan-map-locate{display:none!important}
+</style>
 </body></html>
