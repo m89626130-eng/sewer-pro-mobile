@@ -931,13 +931,12 @@ table td,table th{border-color:#4a4a4a!important}
    <div class="field"><label for="landSplitMode">طريقة التقسيم</label><select id="landSplitMode"><option value="frontage">الاحتفاظ بالواجهة</option><option value="parallel">متوازي</option></select></div>
    <div class="field"><label for="landFrontSide">جهة التقسيم</label><select id="landFrontSide"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
   </div>
-  <div class="summary" style="margin-top:14px">
-   <div class="metric"><span>المساحة الكلية</span><strong id="landTotalArea">—</strong><small>م²</small></div>
-   <div class="metric"><span>المساحة الموزعة</span><strong id="landAllocatedArea">—</strong><small>م²</small></div>
-   <div class="metric"><span>المساحة المتبقية</span><strong id="landRemainingArea">—</strong><small>م²</small></div>
-   <div class="metric"><span>المسافة الكلية للواجهات</span><strong id="landTotalFrontage">—</strong><small>م</small></div>
+  <div class="land-area-summary" style="margin-top:14px;border:1px solid var(--border,#526273);border-radius:10px;padding:12px;background:var(--panel,#202b38);display:grid;gap:10px">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة الكلية</span><strong id="landTotalArea">— م²</strong></div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة الموزعة</span><strong id="landAllocatedArea">— م²</strong></div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة المتبقية</span><strong id="landRemainingArea">— م²</strong></div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المسافة الكلية للواجهات</span><strong id="landTotalFrontage">— م</strong></div>
   </div>
-  <div class="metric" style="margin-top:12px"><span>المساحة النهائية للمستطيل</span><strong id="landRectangleFinalArea">—</strong></div>
   <div id="landPieceCards" class="grid"></div>
   <div class="inline no-print" style="margin-top:12px"><button class="btn btn-ghost" id="landBuildPieces" type="button">تحديث عدد القطع</button><button class="btn btn-primary" id="landCalculateBtn" type="button">حساب التقسيم</button><button class="btn btn-ghost" id="landClearDrawing" type="button">مسح الكل</button></div>
   <div class="status" id="landCalcStatus" aria-live="polite">أدخل حدود الأرض ثم اضغط حساب التقسيم.</div>
@@ -1623,7 +1622,7 @@ function landUpdateOptionalChords(){
 function landUpdateSummary(){
  const pts=landReadPoints(),area=pts.length>=3?landPolyArea(pts):0,n=Math.max(2,Math.min(50,Math.floor(Number(document.getElementById('landPartsCount')?.value)||2)));
  const totalEl=document.getElementById('landTotalArea');if(!totalEl)return;
- totalEl.textContent=area?area.toFixed(2):'—';
+ totalEl.textContent=area?area.toFixed(2)+' م²':'— م²';
  const a=Number(document.getElementById('landSideA')?.value),b=Number(document.getElementById('landSideB')?.value),c=Number(document.getElementById('landSideC')?.value),d=Number(document.getElementById('landSideD')?.value);
  const dimsValid=[a,b,c,d].every(v=>Number.isFinite(v)&&v>0);
  const oppositeSidesMatch=dimsValid&&Math.abs(a-c)<=Math.max(.02,a*.001)&&Math.abs(b-d)<=Math.max(.02,b*.001);
@@ -1631,10 +1630,10 @@ function landUpdateSummary(){
  const preview=document.getElementById('landPreviewArea');if(preview)preview.textContent=rectArea?rectArea.toFixed(2)+' م²':'— م²';
  const finalArea=document.getElementById('landRectangleFinalArea');if(finalArea)finalArea.textContent=rectArea?rectArea.toFixed(2)+' م²':'—';
  let allocated=0;for(let i=0;i<n;i++){const el=document.getElementById('landPieceArea'+i);allocated+=el&&el.value!==''?Math.max(0,Number(el.value)||0):0;}
- document.getElementById('landAllocatedArea').textContent=allocated?allocated.toFixed(2):'—';
- document.getElementById('landRemainingArea').textContent=rectArea?(rectArea-allocated).toFixed(2):'—';
+ document.getElementById('landAllocatedArea').textContent=allocated?allocated.toFixed(2)+' م²':'— م²';
+ document.getElementById('landRemainingArea').textContent=rectArea?(rectArea-allocated).toFixed(2)+' م²':'— م²';
  const fronts=Array.from({length:n},(_,i)=>Number(document.getElementById('landPieceFront'+i)?.value)||0).reduce((a,b)=>a+b,0);
- document.getElementById('landTotalFrontage').textContent=fronts?fronts.toFixed(2):'—';
+ document.getElementById('landTotalFrontage').textContent=fronts?fronts.toFixed(2)+' م':'— م';
  landUpdateOptionalChords();
 }
 function landDraw(){
