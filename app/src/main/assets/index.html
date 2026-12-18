@@ -833,6 +833,14 @@ table td,table th{border-color:#4a4a4a!important}
 
 
 
+<style id="geo-shape-icon-picker">
+.geo-shape-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.geo-shape-option{min-height:112px;border:1px solid #59616c;border-radius:14px;background:#292e37;color:#f5f6f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;font:inherit;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s}
+.geo-shape-option .geo-shape-symbol{font-size:42px;line-height:1.1;color:#e8edf3}
+.geo-shape-option.selected{border:2px solid #aeb8c5;background:#3b424d;box-shadow:0 0 0 2px rgba(210,220,232,.12)}
+.geo-shape-option:focus-visible{outline:3px solid #d6e2ef;outline-offset:2px}
+@media(min-width:600px){.geo-shape-picker{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
@@ -870,7 +878,13 @@ table td,table th{border-color:#4a4a4a!important}
 <section class="page" id="geometry">
  <div class="page-head"><div><h2>الأشكال الهندسية</h2><p>اختيار الشكل وإدخال بياناته الهندسية.</p></div><span class="tag">GEOMETRIC SHAPES</span></div>
  <article class="card full"><div class="card-head"><h3>1 ـ اختيار الشكل الهندسي</h3></div><div class="card-body">
-  <div class="field"><label for="geoShapeType">نوع الشكل</label><select id="geoShapeType"><option value="circle">دائرة</option><option value="triangle">مثلث</option><option value="regular">مضلع منتظم</option><option value="irregular">مضلع غير منتظم</option></select></div>
+  <input id="geoShapeType" type="hidden" value="circle">
+  <div class="geo-shape-picker" role="group" aria-label="اختيار الشكل الهندسي">
+   <button type="button" class="geo-shape-option selected" data-geo-shape="circle" aria-pressed="true"><span class="geo-shape-symbol">◯</span><span>دائرة</span></button>
+   <button type="button" class="geo-shape-option" data-geo-shape="triangle" aria-pressed="false"><span class="geo-shape-symbol">△</span><span>مثلث</span></button>
+   <button type="button" class="geo-shape-option" data-geo-shape="regular" aria-pressed="false"><span class="geo-shape-symbol">⬡</span><span>مضلع منتظم</span></button>
+   <button type="button" class="geo-shape-option" data-geo-shape="irregular" aria-pressed="false"><span class="geo-shape-symbol">⬠</span><span>مضلع غير منتظم</span></button>
+  </div>
  </div></article>
  <article class="card full" style="margin-top:14px"><div class="card-head"><h3>2 ـ مدخلات الشكل</h3></div><div class="card-body">
   <div id="geoShapeInputs" class="grid"></div>
@@ -1525,7 +1539,12 @@ function renderGeoShapeInputs(){
  else html=field('geoVertexCount','عدد الرؤوس','عدد الرؤوس','1')+'<div class="field"><label for="geoVertices">إحداثيات الرؤوس (E,N) — كل رأس بسطر</label><textarea id="geoVertices" rows="5" placeholder="620000,3435000"></textarea></div>';
  host.innerHTML=html;
 }
-document.getElementById('geoShapeType')?.addEventListener('change',renderGeoShapeInputs);
+document.querySelectorAll('[data-geo-shape]').forEach(btn=>btn.addEventListener('click',()=>{
+ const type=btn.dataset.geoShape;
+ document.getElementById('geoShapeType').value=type;
+ document.querySelectorAll('[data-geo-shape]').forEach(b=>{const active=b===btn;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));});
+ renderGeoShapeInputs();
+}));
 renderGeoShapeInputs();
 document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
  const type=document.getElementById('geoShapeType').value, v=id=>Number(document.getElementById(id)?.value),s=document.getElementById('geoShapeStatus');let area=null;
