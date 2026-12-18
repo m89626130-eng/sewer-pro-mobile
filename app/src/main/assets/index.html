@@ -2996,14 +2996,14 @@ maptilersdk.config.session = false;
  // Dedicated map controls: zoom, device-heading compass, and current-location recenter.
  // Zoom controls are included in the same custom horizontal control row below.
  (function(){
-  let headingActive=false,lastHeading=null;
+  let compassBusy=false;
   const Control=function(){};
   Control.prototype.onAdd=function(){
    const box=document.createElement('div');box.className='maptilersdk-ctrl arkan-location-controls';
    box.setAttribute('role','group');box.setAttribute('aria-label','أدوات اتجاه وموقع الخريطة');
    const zoomIn=document.createElement('button');zoomIn.type='button';zoomIn.className='arkan-map-zoom-in';zoomIn.title='تكبير الخريطة';zoomIn.setAttribute('aria-label','تكبير');zoomIn.textContent='+';zoomIn.addEventListener('click',()=>map.zoomIn());
    const zoomOut=document.createElement('button');zoomOut.type='button';zoomOut.className='arkan-map-zoom-out';zoomOut.title='تصغير الخريطة';zoomOut.setAttribute('aria-label','تصغير');zoomOut.textContent='−';zoomOut.addEventListener('click',()=>map.zoomOut());
-   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='توجيه الخريطة حسب بوصلة الجهاز';compass.setAttribute('aria-label','توجيه حسب البوصلة');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
+   const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='محاذاة اتجاه الخريطة مع بوصلة الجهاز';compass.setAttribute('aria-label','محاذاة اتجاه الخريطة مع البوصلة');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
    const locate=document.createElement('button');locate.type='button';locate.className='arkan-map-locate';locate.title='إعادة توسيط الخريطة على موقعي الحالي';locate.setAttribute('aria-label','موقعي الحالي');locate.textContent='⇩';
    const locateMe=()=>{
     if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
@@ -3014,31 +3014,35 @@ maptilersdk.config.session = false;
      status('تمت إعادة توسيط الخريطة على موقعك الحالي.');
     },err=>status(err.code===1?'اسمح للتطبيق باستخدام الموقع من إعدادات الصلاحيات.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
    };
-   const applyHeading=e=>{
-    let h=null;
-    if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
-    else if(typeof e.alpha==='number')h=(360-e.alpha)%360;
-    if(h===null||!Number.isFinite(h))return;
-    lastHeading=(h+360)%360;
-    if(headingActive)map.setBearing(lastHeading);
-   };
    const startCompass=async()=>{
-    if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة.',true);return;}
-    if(typeof DeviceOrientationEvent==='undefined'){locateMe();status('تم توسيط موقعك، لكن بوصلة الاتجاه غير مدعومة في هذا الجهاز.',true);return;}
+    if(compassBusy)return;
+    if(typeof DeviceOrientationEvent==='undefined'){status('بوصلة الاتجاه غير مدعومة في هذا الجهاز؛ بقي تحريك الخريطة متاحاً.',true);return;}
+    compassBusy=true;compass.disabled=true;status('جارٍ قراءة اتجاه البوصلة…');
+    let finished=false,timer=null;
+    const cleanup=()=>{
+     if(finished)return;finished=true;clearTimeout(timer);
+     window.removeEventListener('deviceorientation',applyHeading,true);
+     window.removeEventListener('deviceorientationabsolute',applyHeading,true);
+     compassBusy=false;compass.disabled=false;
+    };
+    const applyHeading=e=>{
+     let h=null;
+     if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;
+     else if(typeof e.alpha==='number')h=(360-e.alpha)%360;
+     if(h===null||!Number.isFinite(h))return;
+     cleanup();
+     map.easeTo({bearing:(h+360)%360,duration:350});
+     status('تم ضبط اتجاه الخريطة حسب البوصلة. يمكنك الآن سحب الخريطة وتحريكها بشكل طبيعي.');
+    };
     try{
      if(typeof DeviceOrientationEvent.requestPermission==='function'){
       const permission=await DeviceOrientationEvent.requestPermission();
-      if(permission!=='granted'){locateMe();status('تم توسيط الموقع؛ لم يتم منح إذن البوصلة.',true);return;}
+      if(permission!=='granted'){cleanup();status('لم يتم منح إذن البوصلة؛ تحريك الخريطة يبقى متاحاً.',true);return;}
      }
-     headingActive=true;
      window.addEventListener('deviceorientation',applyHeading,true);
      window.addEventListener('deviceorientationabsolute',applyHeading,true);
-     navigator.geolocation.getCurrentPosition(pos=>{
-      const center=[pos.coords.longitude,pos.coords.latitude];
-      map.flyTo({center,zoom:Math.max(map.getZoom(),16),bearing:lastHeading===null?map.getBearing():lastHeading,duration:900});
-      status(lastHeading===null?'تم توسيط موقعك. حرّك الجهاز لتحديث اتجاه البوصلة.':'تم توسيط الموقع وتوجيه الخريطة حسب بوصلة الجهاز.');
-     },err=>status(err.code===1?'اسمح للتطبيق باستخدام الموقع.':'تعذر تحديد الموقع؛ تحقق من GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
-    }catch(err){locateMe();status('تم توسيط الموقع، لكن تعذر تشغيل حساس البوصلة.',true);}
+     timer=setTimeout(()=>{cleanup();status('لم تصل قراءة من حساس البوصلة. يمكنك تحريك الخريطة بشكل طبيعي.',true);},3500);
+    }catch(err){cleanup();status('تعذر تشغيل حساس البوصلة؛ تحريك الخريطة يبقى متاحاً.',true);}
    };
    compass.addEventListener('click',startCompass);locate.addEventListener('click',locateMe);
    box.append(zoomIn,zoomOut,compass);this.container=box;return box;
