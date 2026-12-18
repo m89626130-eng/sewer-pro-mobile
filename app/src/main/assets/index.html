@@ -2992,7 +2992,7 @@ maptilersdk.config.session = false;
  divider?.addEventListener('pointerup',event=>{if(divider.hasPointerCapture(event.pointerId))divider.releasePointerCapture(event.pointerId);});
  loadWaybackCatalog();
 
- map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,navigationControl:false,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
+ map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,pitchWithRotate:true,navigationControl:false,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
  window.arkanSurveyMap=map;
  // Dedicated map controls: zoom, device-heading compass, and current-location recenter.
  // Zoom controls are included in the same custom horizontal control row below.
