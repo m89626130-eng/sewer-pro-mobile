@@ -861,9 +861,46 @@ table td,table th{border-color:#4a4a4a!important}
   <article class="home-menu-card"><div class="home-menu-icon">📍</div><h3>تحويل الإحداثيات</h3><button class="btn btn-primary" data-open-page="utm">فتح القسم</button></article>
   <article class="home-menu-card"><div class="home-menu-icon">🗺️</div><h3>الخرائط</h3><button class="btn btn-primary" data-open-page="map">فتح القسم</button></article>
   <article class="home-menu-card"><div class="home-menu-icon">📝</div><h3>الملاحظات</h3><button class="btn btn-primary" data-open-page="notes">فتح الملاحظات</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">📐</div><h3>الأشكال الهندسية</h3><button class="btn btn-primary" data-open-page="geometry">فتح القسم</button></article>
+  <article class="home-menu-card"><div class="home-menu-icon">🗺️</div><h3>تقسيم الأراضي</h3><button class="btn btn-primary" data-open-page="landdivision">فتح القسم</button></article>
  </div>
 </section>
 
+
+<section class="page" id="geometry">
+ <div class="page-head"><div><h2>الأشكال الهندسية</h2><p>اختيار الشكل وإدخال بياناته الهندسية.</p></div><span class="tag">GEOMETRIC SHAPES</span></div>
+ <article class="card full"><div class="card-head"><h3>1 ـ اختيار الشكل الهندسي</h3></div><div class="card-body">
+  <div class="field"><label for="geoShapeType">نوع الشكل</label><select id="geoShapeType"><option value="circle">دائرة</option><option value="triangle">مثلث</option><option value="regular">مضلع منتظم</option><option value="irregular">مضلع غير منتظم</option></select></div>
+ </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>2 ـ مدخلات الشكل</h3></div><div class="card-body">
+  <div id="geoShapeInputs" class="grid"></div>
+  <p class="help">تظهر الحقول بحسب نوع الشكل. لا تُطلب الزوايا أو بيانات الأوتاد إلا إذا كانت ضرورية لتحديد الشكل وحسابه.</p>
+  <div class="inline"><button class="btn btn-primary" id="geoShapeCalc" type="button">حساب بيانات الشكل</button><button class="btn btn-ghost" type="button" data-open-page="home">رجوع</button></div>
+  <div class="status" id="geoShapeStatus" aria-live="polite">أدخل أبعاد الشكل المطلوبة.</div>
+ </div></article>
+</section>
+<section class="page" id="landdivision">
+ <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إعداد التقسيم، حساب خطوط الفصل، عرض القطع، وإخراج التقرير.</p></div><span class="tag">LAND DIVISION</span></div>
+ <article class="card full"><div class="card-head"><h3>3 ـ المحرك الحسابي الهندسي</h3></div><div class="card-body">
+  <div class="grid">
+   <div class="field"><label for="landPlotArea">المساحة الكلية (م²) — اختياري إذا أُدخلت الإحداثيات</label><input id="landPlotArea" type="number" min="0" step="0.01" placeholder="المساحة"></div>
+   <div class="field"><label for="landPartsCount">عدد القطع المطلوبة</label><input id="landPartsCount" type="number" min="2" step="1" value="2"></div>
+   <div class="field"><label for="landSplitMode">طريقة التقسيم</label><select id="landSplitMode"><option value="equal">بالتساوي</option><option value="ratio">حسب نسب يحددها المستخدم</option></select></div>
+   <div class="field"><label for="landRatios">نسب القطع (مثال: 40,30,30)</label><input id="landRatios" type="text" placeholder="تُستخدم عند اختيار التقسيم النسبي"></div>
+  </div>
+  <p class="help">لحساب خطوط الفصل والإحداثيات بدقة، يلزم تعريف حدود الأرض وإحداثيات رؤوسها أو بيانات هندسية مكافئة.</p>
+  <div class="status" id="landCalcStatus" aria-live="polite">أدخل حدود الأرض وبيانات التقسيم لإجراء الحساب.</div>
+  <button class="btn btn-primary" id="landCalculateBtn" type="button">حساب خطوط الفصل</button>
+ </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>4 ـ الرسم الهندسي للقطع الناتجة</h3></div><div class="card-body">
+  <canvas id="landDivisionCanvas" width="1000" height="600" style="width:100%;max-height:520px;background:#f7f7f7;border-radius:10px"></canvas>
+  <div id="landDivisionResults" class="status">سيظهر هنا رسم القطع وحدودها ومساحة وأبعاد كل قطعة بعد اكتمال الحساب.</div>
+ </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>5 ـ تصدير PDF</h3></div><div class="card-body">
+  <p class="help">تقرير نهائي يتضمن الرسم الهندسي والقياسات والمساحات.</p>
+  <button class="btn btn-primary" id="landExportPdf" type="button">تصدير تقرير PDF</button>
+ </div></article>
+</section>
 <section class="page" id="notes">
  <div class="page-head"><div><h2>الملاحظات</h2><p>اكتب ملاحظاتك واحفظها على هذا الجهاز للرجوع إليها لاحقاً.</p></div><span class="tag">دفتر الملاحظات</span></div>
  <article class="card full notes-card"><div class="card-head"><h3>📝 ورقة الملاحظات</h3><span class="tag">حفظ تلقائي عند الضغط على حفظ</span></div><div class="card-body">
@@ -1477,7 +1514,38 @@ function showPage(page){
 }
 $('mainNav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page);});
 $('sewerNav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page);});
-document.querySelectorAll('[data-open-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.openPage)));
+
+function renderGeoShapeInputs(){
+ const type=document.getElementById('geoShapeType')?.value,host=document.getElementById('geoShapeInputs');if(!host)return;
+ const field=(id,label,placeholder,step='0.01')=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="number" min="0" step="'+step+'" placeholder="'+placeholder+'"></div>';
+ let html='';
+ if(type==='circle')html=field('geoRadius','نصف القطر (م)','نصف القطر');
+ else if(type==='triangle')html=field('geoSideA','الضلع الأول (م)','الضلع الأول')+field('geoSideB','الضلع الثاني (م)','الضلع الثاني')+field('geoSideC','الضلع الثالث (م)','الضلع الثالث');
+ else if(type==='regular')html=field('geoSideCount','عدد الأضلاع','مثلاً 6','1')+field('geoSideLength','طول الضلع (م)','طول الضلع');
+ else html=field('geoVertexCount','عدد الرؤوس','عدد الرؤوس','1')+'<div class="field"><label for="geoVertices">إحداثيات الرؤوس (E,N) — كل رأس بسطر</label><textarea id="geoVertices" rows="5" placeholder="620000,3435000"></textarea></div>';
+ host.innerHTML=html;
+}
+document.getElementById('geoShapeType')?.addEventListener('change',renderGeoShapeInputs);
+renderGeoShapeInputs();
+document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
+ const type=document.getElementById('geoShapeType').value, v=id=>Number(document.getElementById(id)?.value),s=document.getElementById('geoShapeStatus');let area=null;
+ if(type==='circle'){const r=v('geoRadius');if(r>0)area=Math.PI*r*r;}
+ else if(type==='triangle'){const a=v('geoSideA'),b=v('geoSideB'),d=v('geoSideC');if(a>0&&b>0&&d>0&&a+b>d&&a+d>b&&b+d>a){const p=(a+b+d)/2;area=Math.sqrt(p*(p-a)*(p-b)*(p-d));}}
+ else if(type==='regular'){const n=v('geoSideCount'),a=v('geoSideLength');if(Number.isInteger(n)&&n>=3&&a>0)area=n*a*a/(4*Math.tan(Math.PI/n));}
+ else {const lines=(document.getElementById('geoVertices')?.value||'').trim().split(/\n+/).map(x=>x.split(/[;,\s]+/).map(Number));if(lines.length>=3&&lines.every(x=>x.length>=2&&x.slice(0,2).every(Number.isFinite))){let sum=0;lines.forEach((p,i)=>{const q=lines[(i+1)%lines.length];sum+=p[0]*q[1]-q[0]*p[1];});area=Math.abs(sum)/2;}}
+ s.textContent=area!==null&&Number.isFinite(area)?'المساحة المحسوبة: '+area.toFixed(3)+' م²':'المدخلات غير كافية أو غير صحيحة. تحقق من الأبعاد وشروط الشكل.';
+});
+document.getElementById('landCalculateBtn')?.addEventListener('click',()=>{
+ const s=document.getElementById('landCalcStatus'),n=Number(document.getElementById('landPartsCount').value),mode=document.getElementById('landSplitMode').value,area=Number(document.getElementById('landPlotArea').value),ratios=(document.getElementById('landRatios').value||'').split(',').map(Number);
+ if(!Number.isInteger(n)||n<2){s.textContent='أدخل عدد قطع صحيحاً لا يقل عن 2.';return;}
+ if(mode==='ratio'&&(ratios.length!==n||ratios.some(x=>!Number.isFinite(x)||x<=0))){s.textContent='أدخل نسبة موجبة لكل قطعة، وبنفس عدد القطع.';return;}
+ if(!(area>0)){s.textContent='أدخل مساحة الأرض وحدودها/إحداثيات رؤوسها أولاً. لا يمكن تحديد خطوط الفصل من المساحة وحدها.';return;}
+ const weights=mode==='equal'?Array(n).fill(1):ratios,total=weights.reduce((a,b)=>a+b,0);
+ document.getElementById('landDivisionResults').textContent='توزيع المساحة المستهدف: '+weights.map((w,i)=>'القطعة '+(i+1)+': '+(area*w/total).toFixed(2)+' م²').join(' | ')+'. يلزم إدخال إحداثيات حدود الأرض لإنتاج خطوط فصل هندسية فعلية ورسم دقيق.';
+ s.textContent='تم حساب حصص المساحة المطلوبة؛ خطوط الفصل والإحداثيات بانتظار تعريف حدود الأرض.';
+});
+document.getElementById('landExportPdf')?.addEventListener('click',()=>{const s=document.getElementById('landDivisionResults');if(s)s.textContent+=' — تقرير معاينة أولي؛ لا يمثل مخطط تقسيم نهائي قبل إدخال الحدود وحساب خطوط الفصل.';window.print();});
+\ndocument.querySelectorAll('[data-open-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.openPage)));
 $('openSewerBtn').addEventListener('click',()=>showPage('dashboard'));
 function saveTextFile(filename,mime,content){
  if(window.SewerNative && typeof window.SewerNative.saveFile==='function'){
