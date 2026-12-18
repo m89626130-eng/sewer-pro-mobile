@@ -911,39 +911,42 @@ table td,table th{border-color:#4a4a4a!important}
  </div></article>
 </section>
 <section class="page" id="landdivision">
- <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إعداد التقسيم، حساب خطوط الفصل، عرض القطع، وإخراج التقرير.</p></div><span class="tag">LAND DIVISION</span></div>
- <article class="card full"><div class="card-head"><h3>3 ـ المحرك الحسابي الهندسي</h3></div><div class="card-body">
-  <div class="land-geometry-guide" aria-label="مخطط توضيحي للأرض">
-   <svg viewBox="0 0 520 300" role="img" aria-label="الأرض A B C D والقطران X وY">
-    <polygon points="95,45 425,45 425,245 95,245" fill="#24384d" stroke="#d5e2ef" stroke-width="3"/>
-    <path d="M95 45L425 245M425 45L95 245" stroke="#f4c84a" stroke-width="2.5" stroke-dasharray="7 5"/>
-    <text x="78" y="34" class="land-guide-label">A</text><text x="440" y="34" class="land-guide-label">B</text>
-    <text x="440" y="266" class="land-guide-label">C</text><text x="78" y="266" class="land-guide-label">D</text>
-    <text x="245" y="130" class="land-guide-axis">X</text><text x="255" y="175" class="land-guide-axis">Y</text>
-   </svg>
+ <div class="page-head"><div><h2>تقسيم المساحة</h2><p>تقسيم هندسي فعلي لحدود الأرض مع حساب مساحة كل قطعة وأطوال الواجهات.</p></div><span class="tag">LAND DIVISION</span></div>
+ <article class="card full"><div class="card-head"><h3>1 ـ حدود الأرض والأبعاد</h3><span class="tag">A / B / C / D</span></div><div class="card-body">
+  <div class="land-geometry-guide"><svg viewBox="0 0 520 300" role="img" aria-label="حدود الأرض"><polygon points="95,45 425,45 425,245 95,245" fill="#24384d" stroke="#d5e2ef" stroke-width="3"/><text x="78" y="34" class="land-guide-label">A</text><text x="440" y="34" class="land-guide-label">B</text><text x="440" y="266" class="land-guide-label">C</text><text x="78" y="266" class="land-guide-label">D</text><path d="M95 45L425 245M425 45L95 245" stroke="#f4c84a" stroke-width="2" stroke-dasharray="7 5"/><text x="245" y="130" class="land-guide-axis">X</text><text x="255" y="175" class="land-guide-axis">Y</text></svg></div>
+  <div class="fields">
+   <div class="field"><label for="landSideA">A — طول الضلع AB (م)</label><input id="landSideA" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+   <div class="field"><label for="landSideB">B — طول الضلع BC (م)</label><input id="landSideB" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+   <div class="field"><label for="landSideC">C — طول الضلع CD (م)</label><input id="landSideC" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+   <div class="field"><label for="landSideD">D — طول الضلع DA (م)</label><input id="landSideD" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+   <div class="field"><label for="landChordX">X — قطر/وتر (م) اختياري</label><input id="landChordX" type="number" min="0" step="0.01" placeholder="اختياري"></div>
+   <div class="field"><label for="landChordY">Y — قطر/وتر (م) اختياري</label><input id="landChordY" type="number" min="0" step="0.01" placeholder="اختياري"></div>
   </div>
-  <div class="grid">
-   <div class="field"><label for="landPlotArea">المساحة الكلية (م²) — اختيارية عند إدخال الإحداثيات</label><input id="landPlotArea" type="number" min="0" step="0.01" placeholder="المساحة"></div>
-   <div class="field"><label for="landPartsCount">عدد القطع المطلوبة</label><input id="landPartsCount" type="number" min="2" step="1" value="2"></div>
-   <div class="field"><label for="landSplitMode">طريقة التقسيم</label><select id="landSplitMode"><option value="parallel">موازي للواجهة</option><option value="frontage">احتفاظ بالواجهة</option></select></div>
-   <div class="field"><label for="landFrontSide">الواجهة / الجانب المختار</label><select id="landFrontSide"><option value="0">A — الضلع AB</option><option value="1">B — الضلع BC</option><option value="2">C — الضلع CD</option><option value="3">D — الضلع DA</option></select></div>
-   <div class="field"><label for="landChordX">الوتر X (م) — اختياري</label><input id="landChordX" type="number" min="0" step="0.01" placeholder="قيمة X"></div>
-   <div class="field"><label for="landChordY">الوتر Y (م) — اختياري</label><input id="landChordY" type="number" min="0" step="0.01" placeholder="قيمة Y"></div>
-  </div>
-  <div class="field" style="margin-top:12px"><label for="landBoundaryPoints">إحداثيات حدود الأرض (E,N) — كل وتد بسطر وبالترتيب A ثم B ثم C ثم D وبقية الرؤوس</label><textarea id="landBoundaryPoints" rows="5" placeholder="620000,3435000&#10;620050,3435000&#10;620050,3435040&#10;620000,3435040"></textarea></div>
-  <p class="help">«موازي للواجهة»: خطوط الفصل موازية للضلع المختار. «احتفاظ بالواجهة»: تقسيم عكسي بحيث تحصل كل قطعة على جزء من الواجهة المختارة. الإحداثيات هي المرجع الهندسي للرسم؛ قيم X وY تُسجل كأبعاد توضيحية إضافية.</p>
-  <div class="status" id="landCalcStatus" aria-live="polite">أدخل حدود الأرض وبيانات التقسيم.</div>
-  <button class="btn btn-primary" id="landCalculateBtn" type="button">حساب خطوط الفصل</button>
+  <div class="field" style="margin-top:12px"><label for="landBoundaryPoints">إحداثيات حدود الأرض (E,N) — كل نقطة بسطر وبالترتيب A ثم B ثم C ثم D</label><textarea id="landBoundaryPoints" rows="5" placeholder="620000,3435000&#10;620050,3435000&#10;620050,3435040&#10;620000,3435040"></textarea></div>
+  <p class="help">أدخل الإحداثيات الفعلية حتى يكون التقسيم مضبوطاً. أطوال A/B/C/D وقطرا X/Y حقول مستقلة اختيارية للتوثيق والمراجعة؛ X وY غير مطلوبين لإجراء التقسيم.</p>
  </div></article>
- <article class="card full" style="margin-top:14px"><div class="card-head"><h3>4 ـ الرسم الهندسي للقطع الناتجة</h3></div><div class="card-body">
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>2 ـ إعداد التقسيم</h3></div><div class="card-body">
+  <div class="fields">
+   <div class="field"><label for="landPartsCount">عدد القطع</label><input id="landPartsCount" type="number" min="2" max="50" step="1" value="2"></div>
+   <div class="field"><label for="landSplitMode">طريقة التقسيم</label><select id="landSplitMode"><option value="frontage">الاحتفاظ بالواجهة</option><option value="parallel">متوازي</option></select></div>
+   <div class="field"><label for="landFrontSide">جهة التقسيم</label><select id="landFrontSide"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+  </div>
+  <div class="summary" style="margin-top:14px">
+   <div class="metric"><span>المساحة الكلية</span><strong id="landTotalArea">—</strong><small>م²</small></div>
+   <div class="metric"><span>المساحة الموزعة</span><strong id="landAllocatedArea">—</strong><small>م²</small></div>
+   <div class="metric"><span>المساحة المتبقية</span><strong id="landRemainingArea">—</strong><small>م²</small></div>
+   <div class="metric"><span>المسافة الكلية للواجهات</span><strong id="landTotalFrontage">—</strong><small>م</small></div>
+  </div>
+  <div id="landPieceCards" class="grid"></div>
+  <div class="inline no-print" style="margin-top:12px"><button class="btn btn-ghost" id="landBuildPieces" type="button">تحديث عدد القطع</button><button class="btn btn-primary" id="landCalculateBtn" type="button">حساب التقسيم</button><button class="btn btn-ghost" id="landClearDrawing" type="button">مسح الكل</button></div>
+  <div class="status" id="landCalcStatus" aria-live="polite">أدخل حدود الأرض ثم اضغط حساب التقسيم.</div>
+ </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>3 ـ الرسم الهندسي للقطع الناتجة</h3></div><div class="card-body">
   <canvas id="landDivisionCanvas" width="1000" height="600" style="width:100%;max-height:520px;background:#f7f7f7;border-radius:10px"></canvas>
-  <div class="inline no-print" style="margin-top:12px"><button class="btn btn-primary" id="landStartDrawing" type="button">▶ بدء الرسم</button><button class="btn btn-ghost" id="landClearDrawing" type="button">مسح الكل</button></div>
-  <div id="landDivisionResults" class="status">بعد إدخال الأوتاد، اضغط «بدء الرسم» لرسم حدود الأرض وخطوط التقسيم وإظهار أوتاد الحدود والفواصل.</div>
+  <div class="inline no-print" style="margin-top:12px"><button class="btn btn-green" id="landStartDrawing" type="button">▶ بدء الرسم على الخريطة</button></div>
+  <div id="landDivisionResults" class="status">بعد الحساب اضغط بدء الرسم لإظهار حدود القطع وخطوط الفصل.</div>
  </div></article>
- <article class="card full" style="margin-top:14px"><div class="card-head"><h3>5 ـ تصدير PDF</h3></div><div class="card-body">
-  <p class="help">تقرير نهائي يتضمن الرسم الهندسي والقياسات والمساحات.</p>
-  <button class="btn btn-primary" id="landExportPdf" type="button">تصدير تقرير PDF</button>
- </div></article>
+ <article class="card full" style="margin-top:14px"><div class="card-head"><h3>4 ـ التقرير</h3></div><div class="card-body"><button class="btn btn-primary" id="landExportPdf" type="button">تصدير تقرير PDF</button></div></article>
 </section>
 <section class="page" id="notes">
  <div class="page-head"><div><h2>الملاحظات</h2><p>اكتب ملاحظاتك واحفظها على هذا الجهاز للرجوع إليها لاحقاً.</p></div><span class="tag">دفتر الملاحظات</span></div>
@@ -1586,74 +1589,100 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
 });
 let landDivisionState=null;
 function landReadPoints(){
- const rows=(document.getElementById('landBoundaryPoints').value||'').trim().split(/\n+/);
- return rows.map(row=>row.trim().split(/[;,\s]+/).map(Number)).filter(p=>p.length>=2).map(p=>({x:p[0],y:p[1]}));
+ const rows=(document.getElementById('landBoundaryPoints').value||'').trim().split(/\\n+/);
+ return rows.map(row=>row.trim().split(/[;,\\s]+/).map(Number)).filter(p=>p.length>=2).map(p=>({x:p[0],y:p[1]}));
 }
-function landPolyArea(poly){let s=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];s+=a.x*b.y-b.x*a.y;}return Math.abs(s)/2;}
+function landPolyArea(poly){let a=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];a+=p.x*q.y-q.x*p.y;}return Math.abs(a)/2;}
 function landClipScalar(poly,axis,limit,keepGreater){
- const out=[];const val=p=>p.x*axis.x+p.y*axis.y;
- for(let i=0;i<poly.length;i++){
-  const a=poly[i],b=poly[(i+1)%poly.length],va=val(a),vb=val(b),ina=keepGreater?va>=limit-1e-9:va<=limit+1e-9,inb=keepGreater?vb>=limit-1e-9:vb<=limit+1e-9;
-  if(ina)out.push(a);
-  if(ina!==inb){const t=(limit-va)/(vb-va);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}
- }
- return out;
+ const out=[],val=p=>p.x*axis.x+p.y*axis.y;
+ for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],va=val(a),vb=val(b),ina=keepGreater?va>=limit-1e-9:va<=limit+1e-9,inb=keepGreater?vb>=limit-1e-9:vb<=limit+1e-9;
+  if(ina)out.push(a);if(ina!==inb){const t=(limit-va)/(vb-va);out.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}
+ }return out;
 }
-function landSplitAtScalar(poly,axis,limit){return [landClipScalar(poly,axis,limit,false),landClipScalar(poly,axis,limit,true)];}
+function landBuildPieceInputs(){
+ const n=Math.max(2,Math.min(50,Math.floor(Number(document.getElementById('landPartsCount').value)||2)));
+ const box=document.getElementById('landPieceCards');if(!box)return;
+ const old=Array.from({length:n},(_,i)=>({no:document.getElementById('landPieceNo'+i)?.value,area:document.getElementById('landPieceArea'+i)?.value}));
+ box.innerHTML='';
+ for(let i=0;i<n;i++){
+  const card=document.createElement('article');card.className='card';card.style.gridColumn='span 1';
+  card.innerHTML='<div class="card-head"><h3>القطعة '+(i+1)+'</h3><span class="tag">بيانات قابلة للتعديل</span></div><div class="card-body"><div class="field"><label>رقم القطعة</label><input id="landPieceNo'+i+'" type="number" min="1" step="1" value="'+(old[i]?.no||i+1)+'"></div><div class="field" style="margin-top:8px"><label>مساحة القطعة المطلوبة (م²)</label><input id="landPieceArea'+i+'" type="number" min="0.01" step="0.01" placeholder="تُحسب تلقائياً"></div><div class="field" style="margin-top:8px"><label>طول الواجهة (م)</label><input id="landPieceFront'+i+'" type="number" readonly placeholder="بعد الحساب"></div></div>';
+  box.appendChild(card);
+ }
+ landUpdateSummary();
+}
+function landUpdateSummary(){
+ const pts=landReadPoints(),area=pts.length>=3?landPolyArea(pts):0,n=Math.max(2,Math.min(50,Math.floor(Number(document.getElementById('landPartsCount')?.value)||2)));
+ const totalEl=document.getElementById('landTotalArea');if(!totalEl)return;
+ totalEl.textContent=area?area.toFixed(2):'—';
+ let allocated=0;for(let i=0;i<n;i++){const el=document.getElementById('landPieceArea'+i);allocated+=el&&el.value!==''?Math.max(0,Number(el.value)||0):0;}
+ document.getElementById('landAllocatedArea').textContent=allocated?allocated.toFixed(2):'—';
+ document.getElementById('landRemainingArea').textContent=area?(area-allocated).toFixed(2):'—';
+ const fronts=Array.from({length:n},(_,i)=>Number(document.getElementById('landPieceFront'+i)?.value)||0).reduce((a,b)=>a+b,0);
+ document.getElementById('landTotalFrontage').textContent=fronts?fronts.toFixed(2):'—';
+}
 function landDraw(){
- const s=document.getElementById('landCalcStatus'),n=Number(document.getElementById('landPartsCount').value),mode=document.getElementById('landSplitMode').value,side=Number(document.getElementById('landFrontSide').value),pts=landReadPoints();
- if(pts.length<3||pts.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){s.textContent='أدخل ثلاثة أوتاد صحيحة على الأقل، كل وتد بإحداثيي E,N.';return false;}
- if(!Number.isInteger(n)||n<2){s.textContent='عدد القطع يجب أن يكون 2 أو أكثر.';return false;}
- if(pts.length<4||!Number.isInteger(side)||side<0||side>=pts.length){s.textContent='لإجراء التقسيم حسب الواجهة، أدخل أربعة رؤوس على الأقل واختر ضلعاً صحيحاً A أو B أو C أو D.';return false;}
- const area=landPolyArea(pts);if(area<=0){s.textContent='حدود الأرض غير صالحة.';return false;}
+ const status=document.getElementById('landCalcStatus'),n=Number(document.getElementById('landPartsCount').value),mode=document.getElementById('landSplitMode').value,side=Number(document.getElementById('landFrontSide').value),pts=landReadPoints();
+ if(pts.length<4||pts.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){status.textContent='أدخل أربعة أوتاد صحيحة على الأقل، كل وتد بإحداثيي E,N.';return false;}
+ if(!Number.isInteger(n)||n<2||n>50){status.textContent='عدد القطع يجب أن يكون بين 2 و50.';return false;}
+ const area=landPolyArea(pts);if(area<=0){status.textContent='حدود الأرض غير صالحة.';return false;}
  const a=pts[side],b=pts[(side+1)%pts.length],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
- if(len<=1e-8){s.textContent='الضلع المختار لا يصلح كواجهة؛ تحقق من إحداثيات الرؤوس.';return false;}
- const frontage={x:dx/len,y:dy/len},normal={x:-frontage.y,y:frontage.x};
- const axis=mode==='parallel'?normal:frontage;
+ if(!a||!b||len<=1e-8){status.textContent='الضلع المختار غير صالح.';return false;}
+ const frontage={x:dx/len,y:dy/len},normal={x:-frontage.y,y:frontage.x},axis=mode==='parallel'?normal:frontage;
  const values=pts.map(p=>p.x*axis.x+p.y*axis.y),min=Math.min(...values),max=Math.max(...values);
- if(max-min<=1e-8){s.textContent='تعذر تحديد اتجاه خطوط الفصل من الضلع المختار.';return false;}
- const targets=Array(n).fill(1),total=targets.reduce((x,y)=>x+y,0),cuts=[],parts=[];
- let previous=min;
- for(let i=0;i<n-1;i++){
-  const target=area*(i+1)/n;let lo=previous,hi=max;
-  for(let k=0;k<64;k++){const mid=(lo+hi)/2,clipped=landClipScalar(pts,axis,mid,false),got=landPolyArea(clipped);if(got<target)lo=mid;else hi=mid;}
-  const cut=(lo+hi)/2;cuts.push(cut);previous=cut;
+ if(max-min<=1e-8){status.textContent='تعذر تحديد اتجاه خطوط الفصل.';return false;}
+ const targets=[];let targetSum=0;
+ for(let i=0;i<n;i++){const el=document.getElementById('landPieceArea'+i),v=el&&el.value!==''?Number(el.value):area/n;if(!Number.isFinite(v)||v<=0){status.textContent='أدخل مساحة صحيحة وموجبة لكل قطعة.';return false;}targets.push(v);targetSum+=v;}
+ if(Math.abs(targetSum-area)>Math.max(0.05,area*0.0005)){status.textContent='مجموع مساحات القطع ('+targetSum.toFixed(2)+' م²) يجب أن يساوي مساحة الأرض ('+area.toFixed(2)+' م²). عدّل المساحات حتى يتطابق المجموع.';return false;}
+ const cuts=[],parts=[];let prev=min,cum=0;
+ for(let i=0;i<n-1;i++){cum+=targets[i];const target=cum;let lo=prev,hi=max;
+  for(let k=0;k<72;k++){const mid=(lo+hi)/2,got=landPolyArea(landClipScalar(pts,axis,mid,false));if(got<target)lo=mid;else hi=mid;}
+  const cut=(lo+hi)/2;cuts.push(cut);prev=cut;
  }
  const bounds=[min,...cuts,max];
- for(let i=0;i<n;i++){
-  const low=landClipScalar(pts,axis,bounds[i],true),piece=landClipScalar(low,axis,bounds[i+1],false);
-  parts.push(piece);
- }
- if(parts.some(p=>p.length<3||landPolyArea(p)<1e-8)){s.textContent='نتيجة التقسيم غير صالحة؛ راجع ترتيب الأوتاد والواجهة المختارة.';return false;}
- landDivisionState={pts,cuts,parts,area,mode,side,axis,frontage,normal};
- s.textContent='تم حساب '+n+' قطع بطريقة '+(mode==='parallel'?'موازية للواجهة':'الاحتفاظ بالواجهة')+'. اضغط «بدء الرسم» لإظهار المخطط والأوتاد.';
+ for(let i=0;i<n;i++){const p=landClipScalar(landClipScalar(pts,axis,bounds[i],true),axis,bounds[i+1],false);parts.push(p);}
+ if(parts.some(p=>p.length<3||landPolyArea(p)<1e-6)){status.textContent='تعذر إنشاء إحدى القطع؛ راجع حدود الأرض والواجهة.';return false;}
+ landDivisionState={pts,cuts,parts,area,mode,side,axis,frontage};
+ parts.forEach((poly,i)=>{const input=document.getElementById('landPieceArea'+i);if(input)input.value=landPolyArea(poly).toFixed(2);});
+ // Measure the actual length of each piece boundary on the selected frontage edge.
+ const edgeA=pts[side],edgeB=pts[(side+1)%pts.length],edgeLen=Math.hypot(edgeB.x-edgeA.x,edgeB.y-edgeA.y);
+ const edgeFronts=parts.map(poly=>{
+  const eps=Math.max(1e-5,edgeLen*1e-7);let lo=Infinity,hi=-Infinity;
+  poly.forEach(p=>{const d=Math.hypot((p.x-edgeA.x)*frontage.y-(p.y-edgeA.y)*frontage.x,0);if(d<eps){const t=(p.x-edgeA.x)*frontage.x+(p.y-edgeA.y)*frontage.y;lo=Math.min(lo,t);hi=Math.max(hi,t);}});
+  return Number.isFinite(lo)&&Number.isFinite(hi)?Math.max(0,hi-lo):0;
+ });
+ edgeFronts.forEach((v,i)=>{const el=document.getElementById('landPieceFront'+i);if(el)el.value=v.toFixed(2);});
+ landUpdateSummary();status.textContent='اكتمل الحساب الهندسي. مجموع المساحات مطابق لمساحة الأرض. اضغط «بدء الرسم» لعرض القطع.';
  return true;
 }
 function landRender(){
  if(!landDivisionState&&!landDraw())return;
- const {pts,cuts,parts,area,mode,side,axis}=landDivisionState,canvas=document.getElementById('landDivisionCanvas'),ctx=canvas.getContext('2d');
+ const {pts,cuts,parts,mode,side,axis}=landDivisionState,canvas=document.getElementById('landDivisionCanvas'),ctx=canvas.getContext('2d');
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#f7f7f7';ctx.fillRect(0,0,canvas.width,canvas.height);
  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),pad=65,scale=Math.min((canvas.width-2*pad)/Math.max(maxX-minX,1),(canvas.height-2*pad)/Math.max(maxY-minY,1));
- const X=x=>pad+(x-minX)*scale,Y=y=>canvas.height-pad-(y-minY)*scale;
- const colors=['#d9e8f5','#e5eddc','#f4e4cc','#e8ddf3','#d8eceb','#f1dede'];
- parts.forEach((poly,i)=>{if(poly.length<3)return;ctx.beginPath();poly.forEach((p,j)=>j?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();ctx.strokeStyle='#263746';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#17212b';ctx.font='bold 17px Arial';const cx=poly.reduce((a,p)=>a+p.x,0)/poly.length,cy=poly.reduce((a,p)=>a+p.y,0)/poly.length;ctx.fillText('قطعة '+(i+1)+' — '+landPolyArea(poly).toFixed(2)+' م²',X(cx),Y(cy));});
+ const X=x=>pad+(x-minX)*scale,Y=y=>canvas.height-pad-(y-minY)*scale,colors=['#d9e8f5','#e5eddc','#f4e4cc','#e8ddf3','#d8eceb','#f1dede'];
+ parts.forEach((poly,i)=>{ctx.beginPath();poly.forEach((p,j)=>j?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));ctx.closePath();ctx.fillStyle=colors[i%colors.length];ctx.fill();ctx.strokeStyle='#263746';ctx.lineWidth=2;ctx.stroke();const cx=poly.reduce((v,p)=>v+p.x,0)/poly.length,cy=poly.reduce((v,p)=>v+p.y,0)/poly.length;ctx.fillStyle='#17212b';ctx.font='bold 17px Arial';ctx.fillText('قطعة '+(document.getElementById('landPieceNo'+i)?.value||i+1)+' — '+landPolyArea(poly).toFixed(2)+' م²',X(cx),Y(cy));});
  ctx.strokeStyle='#1769aa';ctx.lineWidth=3;
- cuts.forEach(cut=>{const cross=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],va=a.x*axis.x+a.y*axis.y,vb=b.x*axis.x+b.y*axis.y;if((va-cut)*(vb-cut)<0){const t=(cut-va)/(vb-va);cross.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}else if(Math.abs(va-cut)<1e-8)cross.push(a);}
-  if(cross.length>=2){ctx.beginPath();ctx.moveTo(X(cross[0].x),Y(cross[0].y));ctx.lineTo(X(cross[1].x),Y(cross[1].y));ctx.stroke();cross.slice(0,2).forEach(p=>drawPeg(ctx,X(p.x),Y(p.y)));}
+ cuts.forEach(cut=>{const cross=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],va=a.x*axis.x+a.y*axis.y,vb=b.x*axis.x+b.y*axis.y;if((va-cut)*(vb-cut)<0){const t=(cut-va)/(vb-va);cross.push({x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)});}}
+  if(cross.length>=2){ctx.beginPath();ctx.moveTo(X(cross[0].x),Y(cross[0].y));ctx.lineTo(X(cross[1].x),Y(cross[1].y));ctx.stroke();}
  });
- pts.forEach((p,i)=>{drawPeg(ctx,X(p.x),Y(p.y));ctx.fillStyle='#111';ctx.font='bold 14px Arial';ctx.fillText(String.fromCharCode(65+i),X(p.x)+8,Y(p.y)-8);});
- const frontA=pts[side],frontB=pts[(side+1)%pts.length];ctx.strokeStyle='#d89a16';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(X(frontA.x),Y(frontA.y));ctx.lineTo(X(frontB.x),Y(frontB.y));ctx.stroke();
- function drawPeg(c,x,y){c.beginPath();c.moveTo(x,y-9);c.lineTo(x-6,y+5);c.lineTo(x+6,y+5);c.closePath();c.fillStyle='#b3261e';c.fill();c.strokeStyle='#fff';c.stroke();}
- const method=mode==='parallel'?'موازي للواجهة':'احتفاظ بالواجهة';
- document.getElementById('landDivisionResults').textContent='تم رسم الحدود والأوتاد وخطوط الفصل بطريقة '+method+'. '+parts.map((p,i)=>'القطعة '+(i+1)+': '+landPolyArea(p).toFixed(2)+' م²').join(' | ');
+ pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(X(p.x),Y(p.y),5,0,Math.PI*2);ctx.fillStyle='#b3261e';ctx.fill();ctx.fillStyle='#111';ctx.font='bold 14px Arial';ctx.fillText(String.fromCharCode(65+i),X(p.x)+8,Y(p.y)-8);});
+ const fa=pts[side],fb=pts[(side+1)%pts.length];ctx.strokeStyle='#d89a16';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(X(fa.x),Y(fa.y));ctx.lineTo(X(fb.x),Y(fb.y));ctx.stroke();
+ document.getElementById('landDivisionResults').textContent='تم إنشاء '+parts.length+' قطع هندسية بطريقة '+(mode==='parallel'?'متوازي':'الاحتفاظ بالواجهة')+'. المساحة الكلية: '+parts.reduce((v,p)=>v+landPolyArea(p),0).toFixed(2)+' م².';
 }
+document.getElementById('landBuildPieces')?.addEventListener('click',()=>{landBuildPieceInputs();landDivisionState=null;});
+document.getElementById('landPartsCount')?.addEventListener('change',()=>{landBuildPieceInputs();landDivisionState=null;});
+document.getElementById('landBoundaryPoints')?.addEventListener('input',landUpdateSummary);
 document.getElementById('landCalculateBtn')?.addEventListener('click',()=>{landDivisionState=null;landDraw();});
 document.getElementById('landStartDrawing')?.addEventListener('click',()=>{if(landDraw())landRender();});
 document.getElementById('landClearDrawing')?.addEventListener('click',()=>{
  landDivisionState=null;const cv=document.getElementById('landDivisionCanvas');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
- document.getElementById('landDivisionResults').textContent='تم مسح الرسم والنتائج والأوتاد.';
- document.getElementById('landCalcStatus').textContent='أدخل حدود الأرض وبيانات التقسيم من جديد.';
+ document.getElementById('landDivisionResults').textContent='تم مسح الرسم والنتائج والأوتاد.';document.getElementById('landCalcStatus').textContent='أدخل حدود الأرض من جديد.';
+ for(let i=0;i<50;i++){const a=document.getElementById('landPieceArea'+i),f=document.getElementById('landPieceFront'+i);if(a)a.value='';if(f)f.value='';}
+ landUpdateSummary();
 });
+document.addEventListener('input',e=>{if(e.target&&e.target.id&&e.target.id.startsWith('landPieceArea'))landUpdateSummary();});
+landBuildPieceInputs();
 function printSingleSection(pageId){
  document.body.classList.add('single-section-print');document.body.dataset.printTarget=pageId;
  const cleanup=()=>{document.body.classList.remove('single-section-print');delete document.body.dataset.printTarget;window.removeEventListener('afterprint',cleanup);};
