@@ -2719,6 +2719,7 @@ maptilersdk.config.session = false;
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
+ let arkan3DMode=false;
  const esri='https://server.arcgisonline.com/ArcGIS/rest/services/';
  const attribution='Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
  const rasterStyle=(id,url,extraSources={},extraLayers=[])=>({
@@ -3014,7 +3015,6 @@ maptilersdk.config.session = false;
      status('تمت إعادة توسيط الخريطة على موقعك الحالي.');
     },err=>status(err.code===1?'اسمح للتطبيق باستخدام الموقع من إعدادات الصلاحيات.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
    };
-   let arkan3DMode=false;
    const startCompass=()=>{
     arkan3DMode=!arkan3DMode;
     const active=arkan3DMode;
@@ -3022,6 +3022,8 @@ maptilersdk.config.session = false;
     compass.classList.toggle('arkan-map-3d-active',active);
     compass.title=active?'إيقاف المنظور ثلاثي الأبعاد':'تشغيل المنظور ثلاثي الأبعاد';
     compass.setAttribute('aria-label',compass.title);
+    if(map.getLayer('arkanOsmBuildingsFill'))map.setLayoutProperty('arkanOsmBuildingsFill','visibility',active?'none':(el('layerBuildings')?.checked===false?'none':'visible'));
+    if(map.getLayer('arkanOsmBuildingsExtrusion'))map.setLayoutProperty('arkanOsmBuildingsExtrusion','visibility',active?(el('layerBuildings')?.checked===false?'none':'visible'):'none');
     if(active){
      const target={pitch:58,duration:750};
      if(map.getZoom()<15)target.zoom=15;
@@ -3221,7 +3223,9 @@ maptilersdk.config.session = false;
   ['arkanSavedMeasuresLine','arkanSavedMeasuresHit','arkanSavedMeasuresFill'].forEach(id=>setVis(id,visible('measures',true)));
   ['arkanGpsGuidanceLine'].forEach(id=>setVis(id,visible('gps',true)));
   ['arkanOsmRoadsLine'].forEach(id=>setVis(id,visible('roads',true)));
-  ['arkanOsmBuildingsFill','arkanOsmBuildingsLine','arkanOsmBuildingsExtrusion'].forEach(id=>setVis(id,visible('buildings',true)));
+  setVis('arkanOsmBuildingsFill',visible('buildings',true)&&!arkan3DMode);
+  setVis('arkanOsmBuildingsLine',visible('buildings',true));
+  setVis('arkanOsmBuildingsExtrusion',visible('buildings',true)&&arkan3DMode);
   ['arkanOsmSectorsFill','arkanOsmSectorsLine'].forEach(id=>setVis(id,visible('sectors',true)));
   (savedMarkers||[]).forEach(m=>{try{m.getElement().style.display=visible('points',true)?'':'none';}catch(_){}});
   const cp=el('arkanFixedCenterPin'),cc=el('arkanCenterCoordinates');if(cp)cp.style.display=visible('center',true)?'':'none';if(cc)cc.style.display=visible('coords',true)?'':'none';
