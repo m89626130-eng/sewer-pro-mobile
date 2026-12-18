@@ -1661,7 +1661,7 @@ function printSingleSection(pageId){
 }
 document.getElementById('geoShapeExportPdf')?.addEventListener('click',()=>printSingleSection('geometry'));
 document.getElementById('landExportPdf')?.addEventListener('click',()=>printSingleSection('landdivision'));
-\ndocument.querySelectorAll('[data-open-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.openPage)));
+document.querySelectorAll('[data-open-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.openPage)));
 $('openSewerBtn').addEventListener('click',()=>showPage('dashboard'));
 function saveTextFile(filename,mime,content){
  if(window.SewerNative && typeof window.SewerNative.saveFile==='function'){
