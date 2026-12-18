@@ -913,7 +913,7 @@ table td,table th{border-color:#4a4a4a!important}
 <section class="page" id="landdivision">
  <div class="page-head"><div><h2>تقسيم المساحة</h2><p>تقسيم هندسي فعلي لحدود الأرض مع حساب مساحة كل قطعة وأطوال الواجهات.</p></div><span class="tag">LAND DIVISION</span></div>
  <article class="card full"><div class="card-head"><h3>1 ـ حدود الأرض والأبعاد</h3><span class="tag">A / B / C / D</span></div><div class="card-body">
-  <div class="land-geometry-guide"><svg viewBox="0 0 520 300" role="img" aria-label="حدود الأرض"><polygon points="95,45 425,45 425,245 95,245" fill="#24384d" stroke="#d5e2ef" stroke-width="3"/><text x="260" y="32" class="land-guide-label">A</text><text x="442" y="150" class="land-guide-label">B</text><text x="260" y="270" class="land-guide-label">C</text><text x="78" y="150" class="land-guide-label">D</text><path d="M95 45L425 245" stroke="#f4c84a" stroke-width="2" stroke-dasharray="7 5"/><path d="M425 45L95 245" stroke="#e53935" stroke-width="2" stroke-dasharray="7 5"/><text x="245" y="130" class="land-guide-axis">X</text><text x="255" y="175" class="land-guide-axis">Y</text></svg></div>
+  <div class="land-geometry-guide"><svg viewBox="0 0 520 300" role="img" aria-label="حدود الأرض"><polygon points="95,45 425,45 425,245 95,245" fill="#24384d" stroke="#d5e2ef" stroke-width="3"/><text x="260" y="32" class="land-guide-label">A</text><text x="442" y="150" class="land-guide-label">B</text><text x="260" y="270" class="land-guide-label">C</text><text x="78" y="150" class="land-guide-label">D</text><path id="landChordXPath" d="M95 45L425 245" stroke="#f4c84a" stroke-width="2" stroke-dasharray="7 5" style="display:none"/><path id="landChordYPath" d="M425 45L95 245" stroke="#e53935" stroke-width="2" stroke-dasharray="7 5" style="display:none"/><text id="landChordXLabel" x="245" y="130" class="land-guide-axis" style="display:none">X</text><text id="landChordYLabel" x="255" y="175" class="land-guide-axis" style="display:none" fill="#e53935">Y</text><text x="260" y="151" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="bold">المساحة النهائية</text><text id="landPreviewArea" x="260" y="178" text-anchor="middle" fill="#ffffff" font-size="19" font-weight="bold">— م²</text></svg></div>
   <div class="fields">
    <div class="field"><label for="landSideA">A — طول الضلع AB (م)</label><input id="landSideA" type="number" min="0" step="0.01" placeholder="اختياري"></div>
    <div class="field"><label for="landSideB">B — طول الضلع BC (م)</label><input id="landSideB" type="number" min="0" step="0.01" placeholder="اختياري"></div>
@@ -937,6 +937,7 @@ table td,table th{border-color:#4a4a4a!important}
    <div class="metric"><span>المساحة المتبقية</span><strong id="landRemainingArea">—</strong><small>م²</small></div>
    <div class="metric"><span>المسافة الكلية للواجهات</span><strong id="landTotalFrontage">—</strong><small>م</small></div>
   </div>
+  <div class="metric" style="margin-top:12px"><span>المساحة النهائية للمستطيل</span><strong id="landRectangleFinalArea">—</strong></div>
   <div id="landPieceCards" class="grid"></div>
   <div class="inline no-print" style="margin-top:12px"><button class="btn btn-ghost" id="landBuildPieces" type="button">تحديث عدد القطع</button><button class="btn btn-primary" id="landCalculateBtn" type="button">حساب التقسيم</button><button class="btn btn-ghost" id="landClearDrawing" type="button">مسح الكل</button></div>
   <div class="status" id="landCalcStatus" aria-live="polite">أدخل حدود الأرض ثم اضغط حساب التقسيم.</div>
@@ -1611,15 +1612,27 @@ function landBuildPieceInputs(){
  }
  landUpdateSummary();
 }
+function landUpdateOptionalChords(){
+ const x=Number(document.getElementById('landChordX')?.value),y=Number(document.getElementById('landChordY')?.value);
+ const hasX=Number.isFinite(x)&&x>0,hasY=Number.isFinite(y)&&y>0;
+ ['landChordXPath','landChordXLabel'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=hasX?'':'none';});
+ ['landChordYPath','landChordYLabel'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display=hasY?'':'none';});
+}
 function landUpdateSummary(){
  const pts=landReadPoints(),area=pts.length>=3?landPolyArea(pts):0,n=Math.max(2,Math.min(50,Math.floor(Number(document.getElementById('landPartsCount')?.value)||2)));
  const totalEl=document.getElementById('landTotalArea');if(!totalEl)return;
  totalEl.textContent=area?area.toFixed(2):'—';
+ const a=Number(document.getElementById('landSideA')?.value),b=Number(document.getElementById('landSideB')?.value),c=Number(document.getElementById('landSideC')?.value),d=Number(document.getElementById('landSideD')?.value);
+ const dimsValid=[a,b,c,d].every(v=>Number.isFinite(v)&&v>0)&&Math.abs(a-c)<=Math.max(.02,a*.001)&&Math.abs(b-d)<=Math.max(.02,b*.001);
+ const rectArea=area>0?area:(dimsValid?a*b:0);
+ const preview=document.getElementById('landPreviewArea');if(preview)preview.textContent=rectArea?rectArea.toFixed(2)+' م²':'— م²';
+ const finalArea=document.getElementById('landRectangleFinalArea');if(finalArea)finalArea.textContent=rectArea?rectArea.toFixed(2)+' م²':'—';
  let allocated=0;for(let i=0;i<n;i++){const el=document.getElementById('landPieceArea'+i);allocated+=el&&el.value!==''?Math.max(0,Number(el.value)||0):0;}
  document.getElementById('landAllocatedArea').textContent=allocated?allocated.toFixed(2):'—';
- document.getElementById('landRemainingArea').textContent=area?(area-allocated).toFixed(2):'—';
+ document.getElementById('landRemainingArea').textContent=rectArea?(rectArea-allocated).toFixed(2):'—';
  const fronts=Array.from({length:n},(_,i)=>Number(document.getElementById('landPieceFront'+i)?.value)||0).reduce((a,b)=>a+b,0);
  document.getElementById('landTotalFrontage').textContent=fronts?fronts.toFixed(2):'—';
+ landUpdateOptionalChords();
 }
 function landDraw(){
  const status=document.getElementById('landCalcStatus'),n=Number(document.getElementById('landPartsCount').value),mode=document.getElementById('landSplitMode').value,side=Number(document.getElementById('landFrontSide').value),pts=landReadPoints();
@@ -1673,6 +1686,9 @@ function landRender(){
 document.getElementById('landBuildPieces')?.addEventListener('click',()=>{landBuildPieceInputs();landDivisionState=null;});
 document.getElementById('landPartsCount')?.addEventListener('change',()=>{landBuildPieceInputs();landDivisionState=null;});
 document.getElementById('landBoundaryPoints')?.addEventListener('input',landUpdateSummary);
+document.getElementById('landChordX')?.addEventListener('input',landUpdateOptionalChords);
+document.getElementById('landChordY')?.addEventListener('input',landUpdateOptionalChords);
+['landSideA','landSideB','landSideC','landSideD'].forEach(id=>document.getElementById(id)?.addEventListener('input',landUpdateSummary));
 document.getElementById('landCalculateBtn')?.addEventListener('click',()=>{landDivisionState=null;landDraw();});
 document.getElementById('landStartDrawing')?.addEventListener('click',()=>{if(landDraw())landRender();});
 document.getElementById('landClearDrawing')?.addEventListener('click',()=>{
