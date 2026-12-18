@@ -3907,4 +3907,30 @@ maptilersdk.config.session = false;
 #arkanMap .arkan-location-controls .arkan-map-compass.arkan-map-3d-active svg{transform:rotate(45deg) scale(.92)}
 #arkanMap .arkan-location-controls .arkan-map-locate{display:none!important}
 </style>
+
+<style id="ARKAN_REMOVE_RED_UI_ACCENTS_V1">
+/* Remove red/maroon decorative treatment from buttons, icon tiles and field highlights. */
+:root{--blue:#66717e!important;--blue2:#7b8794!important;--green:#66717e!important;--amber:#9aa4ae!important;--red:#87919c!important}
+html body button,html body .btn,html body .nav button.active,
+html body .tag,html body .badge,html body .chip,html body .layer-tag,
+html body .language-switch,html body .logo,html body .road-section-toggle,
+html body .arkan-red-map-btn,html body #pipeManholeTable button,
+html body .arkan-sewer-module,html body #roads .roads-stack>article:first-child{
+ background:#343a40!important;color:#f1f3f5!important;
+ border-color:#626b75!important;box-shadow:none!important
+}
+html body button[class*="icon"],html body [class*="icon-box"],
+html body [class*="icon-tile"],html body [class*="tool-icon"]{
+ background:transparent!important;border-color:#626b75!important;color:#e1e5e9!important
+}
+html body .road-icon,html body .arkan-map-quick-btn .arkan-quick-icon{stroke:#d0d5da!important}
+html body .field input:focus,html body .field select:focus,
+html body input:focus,html body select:focus,html body textarea:focus{
+ border-color:#87919c!important;box-shadow:0 0 0 2px #87919c33!important
+}
+html body .map-layer-bar button.active,html body #mainNav button.active{
+ background:#4a535d!important;border-color:#87919c!important;color:#fff!important
+}
+</style>
+
 </body></html>
