@@ -935,7 +935,7 @@ table td,table th{border-color:#4a4a4a!important}
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة الكلية</span><strong id="landTotalArea">— م²</strong></div>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة الموزعة</span><strong id="landAllocatedArea">— م²</strong></div>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المساحة المتبقية</span><strong id="landRemainingArea">— م²</strong></div>
-   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span>• المسافة الكلية للواجهات</span><strong id="landTotalFrontage">— م</strong></div>
+   <div id="landFrontageSummaryRow" style="display:none;align-items:center;justify-content:space-between;gap:12px"><span>• مساحة الواجهة</span><strong id="landTotalFrontage">— م</strong></div>
   </div>
   <div id="landPieceCards" class="grid"></div>
   <div class="inline no-print" style="margin-top:12px"><button class="btn btn-ghost" id="landBuildPieces" type="button">تحديث عدد القطع</button><button class="btn btn-primary" id="landCalculateBtn" type="button">حساب التقسيم</button><button class="btn btn-ghost" id="landClearDrawing" type="button">مسح الكل</button></div>
@@ -1611,6 +1611,11 @@ function landBuildPieceInputs(){
  }
  landUpdateSummary();
 }
+function landUpdateFrontageVisibility(){
+ const show=document.getElementById('landSplitMode')?.value==='frontage';
+ const row=document.getElementById('landFrontageSummaryRow');if(row)row.style.display=show?'flex':'none';
+ document.querySelectorAll('[id^="landPieceFront"]').forEach(el=>{const field=el.closest('.field');if(field)field.style.display=show?'':'none';});
+}
 function landUpdateOptionalChords(){
  const x=document.getElementById('landChordX')?.value?.trim()||'',y=document.getElementById('landChordY')?.value?.trim()||'';
  const xLabel=document.getElementById('landChordXLabel'),yLabel=document.getElementById('landChordYLabel');
@@ -1685,9 +1690,11 @@ function landRender(){
  const fa=pts[side],fb=pts[(side+1)%pts.length];ctx.strokeStyle='#d89a16';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(X(fa.x),Y(fa.y));ctx.lineTo(X(fb.x),Y(fb.y));ctx.stroke();
  document.getElementById('landDivisionResults').textContent='تم إنشاء '+parts.length+' قطع هندسية بطريقة '+(mode==='parallel'?'متوازي':'الاحتفاظ بالواجهة')+'. المساحة الكلية: '+parts.reduce((v,p)=>v+landPolyArea(p),0).toFixed(2)+' م².';
 }
-document.getElementById('landBuildPieces')?.addEventListener('click',()=>{landBuildPieceInputs();landDivisionState=null;});
+document.getElementById('landBuildPieces')?.addEventListener('click',()=>{landBuildPieceInputs();
+landUpdateFrontageVisibility();landDivisionState=null;});
 document.getElementById('landPartsCount')?.addEventListener('change',()=>{landBuildPieceInputs();landDivisionState=null;});
 document.getElementById('landBoundaryPoints')?.addEventListener('input',landUpdateSummary);
+document.getElementById('landSplitMode')?.addEventListener('change',landUpdateFrontageVisibility);
 document.getElementById('landChordX')?.addEventListener('input',landUpdateOptionalChords);
 document.getElementById('landChordY')?.addEventListener('input',landUpdateOptionalChords);
 ['landSideA','landSideB','landSideC','landSideD'].forEach(id=>document.getElementById(id)?.addEventListener('input',landUpdateSummary));
