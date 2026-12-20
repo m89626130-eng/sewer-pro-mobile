@@ -1701,7 +1701,17 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   if([a,b,c,d].some(v=>v===null||v<=0))return{error:'أدخل أطوال الأضلاع الأربعة A وB وC وD.'};
   if(x!==null&&x>0){const A={x:0,y:0},B={x:a,y:0},C=cross(A,x,B,b,1);if(!C)return{error:'الأطوال A وB والوتر X غير متوافقة.'};const D=cross(A,d,C,c,-1);if(!D)return{error:'الأطوال C وD والوتر X غير متوافقة.'};if(y!==null&&y>0&&Math.abs(dist(B,D)-y)>Math.max(.02,y*.002))return{error:'الوتر Y لا يتوافق مع بقية القياسات.'};return{points:[A,B,C,D],source:'التثليث من الوتر X'};}
   if(y!==null&&y>0){const B={x:0,y:0},A={x:a,y:0},D=cross(B,y,A,d,1);if(!D)return{error:'الأطوال A وD والوتر Y غير متوافقة.'};const C=cross(B,b,D,c,-1);if(!C)return{error:'الأطوال B وC والوتر Y غير متوافقة.'};return{points:[A,B,C,D],source:'التثليث من الوتر Y'};}
-  return{error:'الأضلاع الأربعة وحدها لا تحدد مساحة أو شكلاً رباعياً وحيداً. أدخل X أو Y، أو أدخل إحداثيات A وB وC وD.'};
+  // Auto-preview when only the four side lengths are supplied:
+  // assume a cyclic quadrilateral to derive a consistent provisional diagonal.
+  // Explicit X/Y or surveyed coordinates always take precedence above.
+  const denom=a*d+b*c, numerator=(a*c+b*d)*(a*b+c*d);
+  if(denom<=0||numerator<=0)return{error:'تعذر تكوين رسم من الأضلاع المدخلة.'};
+  const autoX=Math.sqrt(numerator/denom);
+  const A={x:0,y:0},B={x:a,y:0},C=cross(A,autoX,B,b,1);
+  if(!C)return{error:'الأضلاع المدخلة لا تكوّن شكلاً رباعياً صالحاً.'};
+  const D=cross(A,d,C,c,-1);
+  if(!D)return{error:'الأضلاع المدخلة لا تكوّن شكلاً رباعياً صالحاً.'};
+  return{points:[A,B,C,D],source:'رسم تلقائي تقديري بافتراض أن الأرض رباعية دائرية؛ أدخل X أو Y أو الإحداثيات للحصول على الشكل المساحي الدقيق.'};
  }
  function parcelValues(){return Array.from({length:Math.max(1,Math.min(30,Number($('landParcelCount')?.value)||1))},(_,i)=>{const e=$('landParcelArea'+(i+1));return e&&e.value.trim()!==''?Number(e.value):0;});}
  function renderParcelFields(preserve=true){const host=$('landParcelFields'),countEl=$('landParcelCount');if(!host||!countEl)return;const old=preserve?Array.from(host.querySelectorAll('input[data-parcel-index]')).map(e=>e.value):[];let n=Math.floor(Number(countEl.value));if(!Number.isFinite(n)||n<1)n=1;if(n>30)n=30;countEl.value=String(n);host.innerHTML=Array.from({length:n},(_,i)=>'<label class="ld-parcel-row"><strong>القطعة '+(i+1)+'</strong><input type="number" min="0" step="0.01" inputmode="decimal" data-parcel-index="'+i+'" id="landParcelArea'+(i+1)+'" placeholder="المساحة م²" value="'+(old[i]||'')+'"></label>').join('');host.querySelectorAll('input').forEach(e=>e.addEventListener('input',update));}
