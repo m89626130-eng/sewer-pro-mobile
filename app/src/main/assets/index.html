@@ -959,6 +959,15 @@ table td,table th{border-color:#4a4a4a!important}
 </section>
 <section class="page" id="landdivision">
   <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span></div>
+  <div class="land-geometry-guide" aria-label="قالب مخطط قطعة الأرض">
+ <svg viewBox="0 0 1000 620" role="img" aria-label="مضلع رباعي بأضلاع A وB وC وD وقطرين X وY">
+  <polygon points="190,90 810,90 810,510 190,510" fill="#f5f0e5" stroke="#e5e7eb" stroke-width="5"/>
+  <path d="M190 90 L810 510" fill="none" stroke="#e53935" stroke-width="5" stroke-dasharray="16 11"/>
+  <path d="M810 90 L190 510" fill="none" stroke="#ffd21f" stroke-width="5" stroke-dasharray="16 11"/>
+  <g class="land-guide-label"><text x="500" y="68">A</text><text x="850" y="310">B</text><text x="500" y="555">C</text><text x="150" y="310">D</text></g>
+  <g class="land-guide-axis"><text x="515" y="290" fill="#ff5b55">X</text><text x="485" y="335" fill="#ffd21f">Y</text></g>
+ </svg>
+</div>
   <article class="card full"><div class="card-head"><h3>أطوال الأضلاع والأوتار</h3><span class="tag">A / B / C / D · X / Y</span></div><div class="card-body">
    <div class="ld-new-fields">
     <div class="field"><label for="landNewA">A (m) — الضلع AB</label><input id="landNewA" type="number" min="0" step="0.001" placeholder="A"></div>
@@ -1650,13 +1659,14 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   if(y!==null&&y>0){const B={x:0,y:0},A={x:a,y:0},D=cross(B,y,A,d,1);if(!D)return{error:'الأطوال A وD والوتر Y غير متوافقة.'};const C=cross(B,b,D,c,-1);if(!C)return{error:'الأطوال B وC والوتر Y غير متوافقة.'};return{points:[A,B,C,D],source:'التثليث من الوتر Y'};}
   return{error:'الأضلاع الأربعة وحدها لا تحدد مساحة أو شكلاً رباعياً وحيداً. أدخل X أو Y، أو أدخل إحداثيات A وB وC وD.'};
  }
- function draw(p){const layer=$('landPlotLayer');if(!layer)return;if(!p){layer.innerHTML='<text x="500" y="300" text-anchor="middle" fill="#536273" font-size="25">أدخل القياسات لرسم قطعة الأرض</text>';return;}
+ function draw(p){const layer=$('landPlotLayer');if(!layer)return;
+  if(!p){layer.innerHTML='<g><polygon points="190,90 810,90 810,510 190,510" fill="#f5f0e5" stroke="#263746" stroke-width="4"/><path d="M190 90 L810 510" stroke="#e53935" stroke-width="4" stroke-dasharray="12 8" fill="none"/><path d="M810 90 L190 510" stroke="#ffd21f" stroke-width="4" stroke-dasharray="12 8" fill="none"/><g class="ld-side-label"><text x="500" y="72" text-anchor="middle">A</text><text x="835" y="305" text-anchor="middle">B</text><text x="500" y="545" text-anchor="middle">C</text><text x="165" y="305" text-anchor="middle">D</text></g><text x="515" y="285" fill="#e53935" font-size="24" font-weight="bold">X</text><text x="475" y="340" fill="#ffd21f" font-size="24" font-weight="bold">Y</text></g>';return;}
   const xs=p.map(v=>v.x),ys=p.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),sc=Math.min(650/Math.max(maxX-minX,.001),410/Math.max(maxY-minY,.001)),ox=500-(minX+maxX)/2*sc,oy=310+(minY+maxY)/2*sc;
   const q=p.map(v=>({x:ox+v.x*sc,y:oy-v.y*sc})),labels=['A','B','C','D'];let h='<g transform="translate(500 310) scale('+zoom+') rotate('+rotation+') translate(-500 -310)">';
   h+='<polygon points="'+q.map(v=>v.x+','+v.y).join(' ')+'" fill="#f5f0e5" stroke="#263746" stroke-width="4" vector-effect="non-scaling-stroke"/>';
-  q.forEach((v,i)=>{const w=q[(i+1)%4],mx=(v.x+w.x)/2,my=(v.y+w.y)/2,ln=num('landNew'+labels[i]);h+='<text x="'+mx+'" y="'+(my-12)+'" text-anchor="middle" class="ld-side-label">'+labels[i]+(ln!==null?' = '+ln.toFixed(2)+' m':'')+'</text><circle cx="'+v.x+'" cy="'+v.y+'" r="5" fill="#17283b"/><text x="'+(v.x+12)+'" y="'+(v.y-12)+'" font-size="20" font-weight="bold" fill="#17283b">'+labels[i]+'</text>';});
-  if(num('landNewX')>0){const mx=(q[0].x+q[2].x)/2,my=(q[0].y+q[2].y)/2;h+='<path d="M'+q[0].x+' '+q[0].y+' L'+q[2].x+' '+q[2].y+'" stroke="#c62828" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#c62828">X = '+num('landNewX').toFixed(2)+' m</text>';}
-  if(num('landNewY')>0){const mx=(q[1].x+q[3].x)/2,my=(q[1].y+q[3].y)/2;h+='<path d="M'+q[1].x+' '+q[1].y+' L'+q[3].x+' '+q[3].y+'" stroke="#1769aa" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#1769aa">Y = '+num('landNewY').toFixed(2)+' m</text>';}
+  q.forEach((v,i)=>{const w=q[(i+1)%4],mx=(v.x+w.x)/2,my=(v.y+w.y)/2,ln=num('landNew'+labels[i]);h+='<text x="'+mx+'" y="'+(my-12)+'" text-anchor="middle" class="ld-side-label">'+labels[i]+(ln!==null?' = '+ln.toFixed(2)+' m':'')+'</text><circle cx="'+v.x+'" cy="'+v.y+'" r="5" fill="#17283b"/>';});
+  {const mx=(q[0].x+q[2].x)/2,my=(q[0].y+q[2].y)/2,v=num('landNewX');h+='<path d="M'+q[0].x+' '+q[0].y+' L'+q[2].x+' '+q[2].y+'" stroke="#e53935" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#e53935">X'+(v!==null&&v>0?' = '+v.toFixed(2)+' m':'')+'</text>';}
+  {const mx=(q[1].x+q[3].x)/2,my=(q[1].y+q[3].y)/2,v=num('landNewY');h+='<path d="M'+q[1].x+' '+q[1].y+' L'+q[3].x+' '+q[3].y+'" stroke="#ffd21f" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#ffd21f">Y'+(v!==null&&v>0?' = '+v.toFixed(2)+' m':'')+'</text>';}
   h+='</g>';layer.innerHTML=h;
  }
  function update(){const cp=getCoords(),t=cp?{points:cp,source:'تم اعتماد الإحداثيات المدخلة.'}:getTriangulated(),p=t.points||null;let area=null,metrics='';
