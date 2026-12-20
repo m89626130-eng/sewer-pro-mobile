@@ -918,6 +918,15 @@ table td,table th{border-color:#4a4a4a!important}
 #landdrawing .ld-drawing-tools button{min-width:48px;font-size:22px}
 @media(max-width:650px){#landdivision .ld-new-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#landdivision .ld-coordinate{grid-template-columns:55px minmax(0,1fr) minmax(0,1fr);gap:6px;padding:8px}#landdivision .ld-coordinate input{min-height:50px;font-size:16px}}
 </style>
+
+<style id="land-live-preview-top">
+#landdivision .ld-live-preview{margin:10px 0 18px;padding:12px;border:1px solid #8b9aaa;border-radius:14px;background:#e8e1d2;color:#17283b}
+#landdivision .ld-live-preview .ld-drawing-tools{display:flex;justify-content:center;gap:8px;margin-bottom:8px}
+#landdivision .ld-live-preview .ld-drawing-tools .btn{min-width:46px;color:#17283b;background:#fff;border-color:#8b9aaa}
+#landdivision .ld-live-preview .ld-new-diagram-wrap{max-width:760px;margin:0 auto}
+#landdivision .ld-live-preview svg{display:block;width:100%;height:auto;max-height:48vh}
+#landdivision .ld-live-preview .ld-area-below{margin-top:8px;text-align:center;font-size:18px;font-weight:800;color:#17283b}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
@@ -972,15 +981,13 @@ table td,table th{border-color:#4a4a4a!important}
 </section>
 <section class="page" id="landdivision">
   <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span></div>
-  <div class="land-geometry-guide" aria-label="قالب مخطط قطعة الأرض">
- <svg viewBox="0 0 1000 620" role="img" aria-label="مضلع رباعي بأضلاع A وB وC وD وقطرين X وY">
-  <polygon points="190,90 810,90 810,510 190,510" fill="#f5f0e5" stroke="#e5e7eb" stroke-width="5"/>
-  <path d="M190 90 L810 510" fill="none" stroke="#e53935" stroke-width="5" stroke-dasharray="16 11"/>
-  <path d="M810 90 L190 510" fill="none" stroke="#ffd21f" stroke-width="5" stroke-dasharray="16 11"/>
-  <g class="land-guide-label"><text x="500" y="68">A</text><text x="850" y="310">B</text><text x="500" y="555">C</text><text x="150" y="310">D</text></g>
-  <g class="land-guide-axis"><text x="515" y="290" fill="#ff5b55">X</text><text x="485" y="335" fill="#ffd21f">Y</text></g>
- </svg>
-</div>
+   <div class="ld-live-preview" aria-label="المخطط الهندسي المباشر">
+    <div class="ld-drawing-tools no-print"><button class="btn btn-ghost" id="landZoomIn" type="button">＋</button><button class="btn btn-ghost" id="landZoomOut" type="button">−</button><button class="btn btn-ghost" id="landRotate" type="button">↻</button></div>
+    <div class="ld-new-diagram-wrap"><div class="ld-north-page">N <span>↑</span></div>
+     <svg id="landNewDiagram" viewBox="0 0 1000 620" role="img" aria-label="رسم هندسي مباشر لقطعة الأرض"><rect width="1000" height="620" fill="#e8e1d2"/><g id="landPlotLayer"></g></svg>
+    </div>
+    <div id="landNewArea" class="ld-area-below">المساحة الكلية: — m²</div>
+   </div>
   <article class="card full"><div class="card-head"><h3>أطوال الأضلاع والأوتار</h3><span class="tag">A / B / C / D · X / Y</span></div><div class="card-body">
    <div class="ld-new-fields">
     <div class="field"><label for="landNewA">A (m) — الضلع AB</label><input id="landNewA" type="number" min="0" step="0.001" placeholder="A"></div>
@@ -1019,11 +1026,6 @@ table td,table th{border-color:#4a4a4a!important}
  <section class="page" id="landdrawing">
   <div class="page-head"><div><h2>الرسم الهندسي</h2><p>مخطط قطعة الأرض والأبعاد والأوتار.</p></div><span class="tag">A / B / C / D</span></div>
   <article class="card full"><div class="card-body">
-   <div class="ld-drawing-tools no-print"><button class="btn btn-ghost" id="landZoomIn" type="button">＋</button><button class="btn btn-ghost" id="landZoomOut" type="button">−</button><button class="btn btn-ghost" id="landRotate" type="button">↻</button></div>
-   <div class="ld-new-diagram-wrap"><div class="ld-north-page">N <span>↑</span></div>
-    <svg id="landNewDiagram" viewBox="0 0 1000 620" role="img" aria-label="رسم هندسي آلي لقطعة الأرض"><rect width="1000" height="620" fill="#e8e1d2"/><g id="landPlotLayer"></g></svg>
-   </div>
-   <div id="landNewArea" class="ld-area-below">المساحة الكلية: — m²</div>
    <div class="inline no-print" style="margin-top:14px"><button class="btn btn-ghost" type="button" data-open-page="landdivision">رجوع إلى البيانات</button></div>
   </div></article>
  </section>
@@ -1736,7 +1738,7 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   status.textContent=total===null?'أدخل أبعاد الأرض أو إحداثياتها أولاً لحساب المساحة ورسم القطع.':allocated>total+0.005?'مجموع مساحات القطع يتجاوز المساحة الإجمالية بمقدار '+(allocated-total).toFixed(2)+' م². خفّض المساحات قبل اعتماد التقسيم.':allocated===0?'أدخل مساحة كل قطعة لتظهر حدودها على الرسم.':remaining>0.005?'تم توزيع '+allocated.toFixed(2)+' م²، والمتبقي '+remaining.toFixed(2)+' م² دون تخصيص.':'تم تخصيص كامل مساحة الأرض للقطع المدخلة.';
  }
  function draw(p){const layer=$('landPlotLayer');if(!layer)return;
-  if(!p){layer.innerHTML='<g><polygon points="190,90 810,90 810,510 190,510" fill="#f5f0e5" stroke="#263746" stroke-width="4"/><path d="M190 90 L810 510" stroke="#e53935" stroke-width="4" stroke-dasharray="12 8" fill="none"/><path d="M810 90 L190 510" stroke="#ffd21f" stroke-width="4" stroke-dasharray="12 8" fill="none"/><g class="ld-side-label"><text x="500" y="72" text-anchor="middle">A</text><text x="835" y="305" text-anchor="middle">B</text><text x="500" y="545" text-anchor="middle">C</text><text x="165" y="305" text-anchor="middle">D</text></g><text x="515" y="285" fill="#e53935" font-size="24" font-weight="bold">X</text><text x="475" y="340" fill="#ffd21f" font-size="24" font-weight="bold">Y</text></g>';return;}
+  if(!p){layer.innerHTML='<g><polygon points="190,90 810,90 810,510 190,510" fill="#f5f0e5" stroke="#263746" stroke-width="4"/><path d="M190 90 L810 510" stroke="#e53935" stroke-width="4" stroke-dasharray="12 8" fill="none"/><path d="M810 90 L190 510" stroke="#ffd21f" stroke-width="4" stroke-dasharray="12 8" fill="none"/><g class="ld-side-label"><text x="500" y="115" text-anchor="middle">A</text><text x="785" y="310" text-anchor="middle">B</text><text x="500" y="495" text-anchor="middle">C</text><text x="215" y="310" text-anchor="middle">D</text></g><text x="515" y="285" fill="#e53935" font-size="24" font-weight="bold">X</text><text x="475" y="340" fill="#ffd21f" font-size="24" font-weight="bold">Y</text></g>';return;}
   const xs=p.map(v=>v.x),ys=p.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),sc=Math.min(650/Math.max(maxX-minX,.001),410/Math.max(maxY-minY,.001)),ox=500-(minX+maxX)/2*sc,oy=310+(minY+maxY)/2*sc;
   const q=p.map(v=>({x:ox+v.x*sc,y:oy-v.y*sc})),labels=['A','B','C','D'];let h='<g transform="translate(500 310) scale('+zoom+') rotate('+rotation+') translate(-500 -310)">';
   h+='<polygon points="'+q.map(v=>v.x+','+v.y).join(' ')+'" fill="#f5f0e5" stroke="#263746" stroke-width="4" vector-effect="non-scaling-stroke"/>';
