@@ -1699,7 +1699,7 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   if(activeCount()>4)return{error:'للأرض ذات 5 أو 6 أضلاع، أدخل إحداثيات E وN لجميع النقاط A إلى '+(activeCount()===6?'F':'E')+' حتى يتحدد شكل المضلع بدقة.'};
   const [a,b,c,d,x,y]=[...sideIds.slice(0,4),...chordIds].map(num);
   if([a,b,c,d].some(v=>v===null||v<=0))return{error:'أدخل أطوال الأضلاع الأربعة A وB وC وD.'};
-  if(x!==null&&x>0){const A={x:0,y:0},B={x:a,y:0},C=cross(A,x,B,b,1);if(!C)return{error:'الأطوال A وB والوتر X غير متوافقة.'};const D=cross(A,d,C,c,-1);if(!D)return{error:'الأطوال C وD والوتر X غير متوافقة.'};if(y!==null&&y>0&&Math.abs(dist(B,D)-y)>Math.max(.02,y*.002))return{error:'الوتر Y لا يتوافق مع بقية القياسات.'};return{points:[A,B,C,D],source:'التثليث من الوتر X'};}
+  if(x!==null&&x>0){const A={x:0,y:0},B={x:a,y:0},C=cross(A,x,B,b,1);if(!C)return{error:'الأطوال A وB والوتر X غير متوافقة.'};const D=cross(A,d,C,c,1);if(!D)return{error:'الأطوال C وD والوتر X غير متوافقة.'};if(y!==null&&y>0&&Math.abs(dist(B,D)-y)>Math.max(.02,y*.002))return{error:'الوتر Y لا يتوافق مع بقية القياسات.'};return{points:[A,B,C,D],source:'التثليث من الوتر X'};}
   if(y!==null&&y>0){const B={x:0,y:0},A={x:a,y:0},D=cross(B,y,A,d,1);if(!D)return{error:'الأطوال A وD والوتر Y غير متوافقة.'};const C=cross(B,b,D,c,-1);if(!C)return{error:'الأطوال B وC والوتر Y غير متوافقة.'};return{points:[A,B,C,D],source:'التثليث من الوتر Y'};}
   // Auto-preview when only the four side lengths are supplied:
   // assume a cyclic quadrilateral to derive a consistent provisional diagonal.
