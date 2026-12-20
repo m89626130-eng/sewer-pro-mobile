@@ -992,10 +992,10 @@ table td,table th{border-color:#4a4a4a!important}
    </div>
    <h4 class="ld-section-label">إحداثيات نقاط الأرض — E / N</h4>
    <div class="ld-coord-grid">
-    <div class="ld-coordinate"><strong>النقطة A</strong><div class="field"><label for="landNewAE">E — Easting</label><input id="landNewAE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewAN">N — Northing</label><input id="landNewAN" type="number" step="0.001" placeholder="N"></div></div>
-    <div class="ld-coordinate"><strong>النقطة B</strong><div class="field"><label for="landNewBE">E — Easting</label><input id="landNewBE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewBN">N — Northing</label><input id="landNewBN" type="number" step="0.001" placeholder="N"></div></div>
-    <div class="ld-coordinate"><strong>النقطة C</strong><div class="field"><label for="landNewCE">E — Easting</label><input id="landNewCE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewCN">N — Northing</label><input id="landNewCN" type="number" step="0.001" placeholder="N"></div></div>
-    <div class="ld-coordinate"><strong>النقطة D</strong><div class="field"><label for="landNewDE">E — Easting</label><input id="landNewDE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewDN">N — Northing</label><input id="landNewDN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة A</strong><div class="field"><label for="landNewAE">E</label><input id="landNewAE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewAN">N</label><input id="landNewAN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة B</strong><div class="field"><label for="landNewBE">E</label><input id="landNewBE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewBN">N</label><input id="landNewBN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة C</strong><div class="field"><label for="landNewCE">E</label><input id="landNewCE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewCN">N</label><input id="landNewCN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة D</strong><div class="field"><label for="landNewDE">E</label><input id="landNewDE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewDN">N</label><input id="landNewDN" type="number" step="0.001" placeholder="N"></div></div>
    </div>
    <div class="ld-results" id="landNewMetrics"></div>
    <section class="ld-parcel-panel" aria-label="إعدادات تقسيم القطع">
@@ -2003,6 +2003,15 @@ $('roadExportPdf').addEventListener('click',()=>{
 #arkanMap .arkan-location-controls .arkan-map-locate{font-size:25px;color:transparent;-webkit-text-stroke:1.6px #ffd400;text-shadow:0 0 1px #ffd400}
 #arkanMap .arkan-location-controls button:active{background:#a90d27}
 #arkanMap .arkan-location-controls button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
+</style>
+
+<style id="land-coordinate-large-stacked">
+#landdivision .ld-coordinate{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:12px!important}
+#landdivision .ld-coordinate>strong{font-size:18px!important;align-self:flex-start!important;margin-bottom:2px}
+#landdivision .ld-coordinate .field{display:flex!important;flex-direction:column!important;gap:5px!important;width:100%!important;min-width:0!important}
+#landdivision .ld-coordinate label{font-size:15px!important;font-weight:800!important}
+#landdivision .ld-coordinate input{display:block!important;width:100%!important;min-height:52px!important;font-size:18px!important;padding:11px 12px!important;box-sizing:border-box!important}
+#landdivision .ld-coord-grid{gap:12px!important}
 </style>
 </body></html>`;
  const printWindow=window.open('','_blank');
