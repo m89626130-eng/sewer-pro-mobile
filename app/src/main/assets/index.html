@@ -927,6 +927,81 @@ table td,table th{border-color:#4a4a4a!important}
 #landdivision .ld-live-preview svg{display:block;width:100%;height:auto;max-height:48vh}
 #landdivision .ld-live-preview .ld-area-below{margin-top:8px;text-align:center;font-size:18px;font-weight:800;color:#17283b}
 </style>
+<style id="landdivision-coordinate-parcel-layout">
+/* Coordinate inputs: E above N, with full-size fields like parcel inputs. */
+#landdivision .ld-coord-grid{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:12px!important;
+}
+#landdivision .ld-coordinate{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:8px!important;
+ padding:12px!important;
+ min-width:0!important;
+}
+#landdivision .ld-coordinate>strong{
+ display:block!important;
+ width:100%!important;
+ font-size:14px!important;
+ margin:0 0 2px!important;
+}
+#landdivision .ld-coordinate .field{
+ display:flex!important;
+ flex-direction:column!important;
+ width:100%!important;
+ min-width:0!important;
+ gap:4px!important;
+ margin:0!important;
+}
+#landdivision .ld-coordinate label{
+ font-size:12px!important;
+ line-height:1.4!important;
+}
+#landdivision .ld-coordinate input{
+ display:block!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:52px!important;
+ box-sizing:border-box!important;
+ padding:11px 12px!important;
+ font-size:16px!important;
+}
+/* Parcel One, Parcel Two, etc. are stacked vertically with large input boxes. */
+#landdivision .ld-parcel-fields{
+ display:flex!important;
+ flex-direction:column!important;
+ gap:12px!important;
+}
+#landdivision .ld-parcel-row{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:7px!important;
+ width:100%!important;
+ box-sizing:border-box!important;
+ padding:12px!important;
+}
+#landdivision .ld-parcel-row strong{
+ display:block!important;
+ font-size:14px!important;
+}
+#landdivision .ld-parcel-row input{
+ display:block!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:52px!important;
+ box-sizing:border-box!important;
+ padding:11px 12px!important;
+ font-size:16px!important;
+}
+@media(max-width:600px){
+ #landdivision .ld-coord-grid{grid-template-columns:1fr!important}
+ #landdivision .ld-coordinate{padding:12px!important}
+}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
@@ -1700,7 +1775,7 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   const [a,b,c,d,x,y]=[...sideIds.slice(0,4),...chordIds].map(num);
   if([a,b,c,d].some(v=>v===null||v<=0))return{error:'أدخل أطوال الأضلاع الأربعة A وB وC وD.'};
   if(x!==null&&x>0){const A={x:0,y:0},B={x:a,y:0},C=cross(A,x,B,b,1);if(!C)return{error:'الأطوال A وB والوتر X غير متوافقة.'};const D=cross(A,d,C,c,1);if(!D)return{error:'الأطوال C وD والوتر X غير متوافقة.'};if(y!==null&&y>0&&Math.abs(dist(B,D)-y)>Math.max(.02,y*.002))return{error:'الوتر Y لا يتوافق مع بقية القياسات.'};return{points:[A,B,C,D],source:'التثليث من الوتر X'};}
-  if(y!==null&&y>0){const B={x:0,y:0},A={x:a,y:0},D=cross(B,y,A,d,1);if(!D)return{error:'الأطوال A وD والوتر Y غير متوافقة.'};const C=cross(B,b,D,c,-1);if(!C)return{error:'الأطوال B وC والوتر Y غير متوافقة.'};return{points:[A,B,C,D],source:'التثليث من الوتر Y'};}
+  if(y!==null&&y>0){const B={x:0,y:0},A={x:a,y:0},D=cross(B,y,A,d,1);if(!D)return{error:'الأطوال A وD والوتر Y غير متوافقة.'};const C=cross(B,b,D,c,1);if(!C)return{error:'الأطوال B وC والوتر Y غير متوافقة.'};return{points:[A,B,C,D],source:'التثليث من الوتر Y'};}
   // Auto-preview when only the four side lengths are supplied:
   // assume a cyclic quadrilateral to derive a consistent provisional diagonal.
   // Explicit X/Y or surveyed coordinates always take precedence above.
@@ -1709,7 +1784,7 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   const autoX=Math.sqrt(numerator/denom);
   const A={x:0,y:0},B={x:a,y:0},C=cross(A,autoX,B,b,1);
   if(!C)return{error:'الأضلاع المدخلة لا تكوّن شكلاً رباعياً صالحاً.'};
-  const D=cross(A,d,C,c,-1);
+  const D=cross(A,d,C,c,1);
   if(!D)return{error:'الأضلاع المدخلة لا تكوّن شكلاً رباعياً صالحاً.'};
   return{points:[A,B,C,D],source:'رسم تلقائي تقديري بافتراض أن الأرض رباعية دائرية؛ أدخل X أو Y أو الإحداثيات للحصول على الشكل المساحي الدقيق.'};
  }
@@ -4203,78 +4278,4 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
 
 </body></html>
 
-<style id="landdivision-coordinate-parcel-layout">
-/* Coordinate inputs: E above N, with full-size fields like parcel inputs. */
-#landdivision .ld-coord-grid{
- display:grid!important;
- grid-template-columns:repeat(2,minmax(0,1fr))!important;
- gap:12px!important;
-}
-#landdivision .ld-coordinate{
- display:flex!important;
- flex-direction:column!important;
- align-items:stretch!important;
- gap:8px!important;
- padding:12px!important;
- min-width:0!important;
-}
-#landdivision .ld-coordinate>strong{
- display:block!important;
- width:100%!important;
- font-size:14px!important;
- margin:0 0 2px!important;
-}
-#landdivision .ld-coordinate .field{
- display:flex!important;
- flex-direction:column!important;
- width:100%!important;
- min-width:0!important;
- gap:4px!important;
- margin:0!important;
-}
-#landdivision .ld-coordinate label{
- font-size:12px!important;
- line-height:1.4!important;
-}
-#landdivision .ld-coordinate input{
- display:block!important;
- width:100%!important;
- min-width:0!important;
- min-height:52px!important;
- box-sizing:border-box!important;
- padding:11px 12px!important;
- font-size:16px!important;
-}
-/* Parcel One, Parcel Two, etc. are stacked vertically with large input boxes. */
-#landdivision .ld-parcel-fields{
- display:flex!important;
- flex-direction:column!important;
- gap:12px!important;
-}
-#landdivision .ld-parcel-row{
- display:flex!important;
- flex-direction:column!important;
- align-items:stretch!important;
- gap:7px!important;
- width:100%!important;
- box-sizing:border-box!important;
- padding:12px!important;
-}
-#landdivision .ld-parcel-row strong{
- display:block!important;
- font-size:14px!important;
-}
-#landdivision .ld-parcel-row input{
- display:block!important;
- width:100%!important;
- min-width:0!important;
- min-height:52px!important;
- box-sizing:border-box!important;
- padding:11px 12px!important;
- font-size:16px!important;
-}
-@media(max-width:600px){
- #landdivision .ld-coord-grid{grid-template-columns:1fr!important}
- #landdivision .ld-coordinate{padding:12px!important}
-}
-</style>
+
