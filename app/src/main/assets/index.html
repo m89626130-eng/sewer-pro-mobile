@@ -4202,3 +4202,79 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
 </style>
 
 </body></html>
+
+<style id="landdivision-coordinate-parcel-layout">
+/* Coordinate inputs: E above N, with full-size fields like parcel inputs. */
+#landdivision .ld-coord-grid{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:12px!important;
+}
+#landdivision .ld-coordinate{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:8px!important;
+ padding:12px!important;
+ min-width:0!important;
+}
+#landdivision .ld-coordinate>strong{
+ display:block!important;
+ width:100%!important;
+ font-size:14px!important;
+ margin:0 0 2px!important;
+}
+#landdivision .ld-coordinate .field{
+ display:flex!important;
+ flex-direction:column!important;
+ width:100%!important;
+ min-width:0!important;
+ gap:4px!important;
+ margin:0!important;
+}
+#landdivision .ld-coordinate label{
+ font-size:12px!important;
+ line-height:1.4!important;
+}
+#landdivision .ld-coordinate input{
+ display:block!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:52px!important;
+ box-sizing:border-box!important;
+ padding:11px 12px!important;
+ font-size:16px!important;
+}
+/* Parcel One, Parcel Two, etc. are stacked vertically with large input boxes. */
+#landdivision .ld-parcel-fields{
+ display:flex!important;
+ flex-direction:column!important;
+ gap:12px!important;
+}
+#landdivision .ld-parcel-row{
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:stretch!important;
+ gap:7px!important;
+ width:100%!important;
+ box-sizing:border-box!important;
+ padding:12px!important;
+}
+#landdivision .ld-parcel-row strong{
+ display:block!important;
+ font-size:14px!important;
+}
+#landdivision .ld-parcel-row input{
+ display:block!important;
+ width:100%!important;
+ min-width:0!important;
+ min-height:52px!important;
+ box-sizing:border-box!important;
+ padding:11px 12px!important;
+ font-size:16px!important;
+}
+@media(max-width:600px){
+ #landdivision .ld-coord-grid{grid-template-columns:1fr!important}
+ #landdivision .ld-coordinate{padding:12px!important}
+}
+</style>
