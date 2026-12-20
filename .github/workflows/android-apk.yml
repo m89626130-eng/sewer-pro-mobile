@@ -1,5 +1,5 @@
 name: Build SEWER PRO Android APK
-# Build SEWER PRO with touch-only manual image positioning.
+# Build SEWER PRO with validated land-division script.
 
 on:
   push:
