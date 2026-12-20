@@ -891,6 +891,20 @@ table td,table th{border-color:#4a4a4a!important}
 @media(max-width:650px){#landdivision .ld-new-fields,#landdivision .ld-coord-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#landdivision .ld-coordinate{grid-template-columns:58px repeat(2,minmax(0,1fr));gap:6px;padding:8px}}
 @media print{#landdivision .ld-new-diagram-wrap{background:#e8e1d2!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
+<style id="landdivision-seven-ui-fixes">
+#landdivision .ld-new-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#landdivision .ld-coord-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#landdivision .ld-coordinate{grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+#landdivision .ld-coordinate input{min-height:48px;font-size:16px;padding:10px}
+#landdivision .ld-drawing-entry{justify-content:center;margin-top:18px}
+#landdrawing .ld-new-diagram-wrap{position:relative}
+#landdrawing .ld-north-page{position:absolute;right:18px;top:8px;z-index:2;display:flex;flex-direction:column;align-items:center;font-weight:900;font-size:20px;color:#17283b}
+#landdrawing .ld-north-page span{font-size:30px;line-height:1}
+#landdrawing .ld-area-below{text-align:right;font-weight:900;font-size:20px;color:#0b4e83;margin:10px 4px 0}
+#landdrawing .ld-drawing-tools{display:flex;gap:8px;justify-content:center;margin:0 0 10px}
+#landdrawing .ld-drawing-tools button{min-width:48px;font-size:22px}
+@media(max-width:650px){#landdivision .ld-new-fields{grid-template-columns:repeat(2,minmax(0,1fr))}#landdivision .ld-coordinate{grid-template-columns:55px minmax(0,1fr) minmax(0,1fr);gap:6px;padding:8px}#landdivision .ld-coordinate input{min-height:50px;font-size:16px}}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
@@ -944,33 +958,40 @@ table td,table th{border-color:#4a4a4a!important}
  </div></article>
 </section>
 <section class="page" id="landdivision">
- <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>رسم هندسي آلي وحساب المساحة والأبعاد والزوايا.</p></div><span class="tag">LAND DIVISION</span></div>
- <article class="card full"><div class="card-head"><h3>الرسم الهندسي المباشر</h3><span class="tag">A / B / C / D · X / Y</span></div><div class="card-body">
-  <div class="ld-new-diagram-wrap"><div class="ld-drawing-tools no-print"><button class="btn btn-ghost" id="landZoomIn" type="button">تكبير +</button><button class="btn btn-ghost" id="landZoomOut" type="button">تصغير −</button><button class="btn btn-ghost" id="landRotate" type="button">تدوير ↻</button><button class="btn btn-ghost" id="landResetView" type="button">إعادة الضبط</button></div>
-   <svg id="landNewDiagram" viewBox="0 0 1000 620" role="img" aria-label="رسم هندسي آلي لقطعة الأرض"><rect width="1000" height="620" fill="#e8e1d2"/><g id="landPlotLayer"></g><g id="landNorthArrow"><path d="M920 92 L920 42 M906 58 L920 40 L934 58" fill="none" stroke="#17283b" stroke-width="5"/><text x="920" y="28" text-anchor="middle" font-size="22" font-weight="bold" fill="#17283b">N</text></g><text id="landNewArea" x="830" y="570" text-anchor="end" class="ld-area-value">المساحة الكلية: — m²</text></svg>
-  </div>
-  <h4 class="ld-section-label">أطوال الأضلاع والأوتار (m)</h4>
-  <div class="ld-new-fields">
-   <div class="field"><label for="landNewA">A (m) — الضلع AB</label><input id="landNewA" type="number" min="0" step="0.001" placeholder="A"></div>
-   <div class="field"><label for="landNewB">B (m) — الضلع BC</label><input id="landNewB" type="number" min="0" step="0.001" placeholder="B"></div>
-   <div class="field"><label for="landNewC">C (m) — الضلع CD</label><input id="landNewC" type="number" min="0" step="0.001" placeholder="C"></div>
-   <div class="field"><label for="landNewD">D (m) — الضلع DA</label><input id="landNewD" type="number" min="0" step="0.001" placeholder="D"></div>
-   <div class="field"><label for="landNewX">X (m) — الوتر AC (اختياري)</label><input id="landNewX" type="number" min="0" step="0.001" placeholder="اختياري"></div>
-   <div class="field"><label for="landNewY">Y (m) — الوتر BD (اختياري)</label><input id="landNewY" type="number" min="0" step="0.001" placeholder="اختياري"></div>
-  </div>
-  <h4 class="ld-section-label">إحداثيات نقاط الأرض — E / N</h4>
-  <div class="ld-coord-grid">
-   <div class="ld-coordinate"><strong>النقطة A</strong><div class="field"><label for="landNewAE">E — Easting</label><input id="landNewAE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewAN">N — Northing</label><input id="landNewAN" type="number" step="0.001" placeholder="N"></div></div>
-   <div class="ld-coordinate"><strong>النقطة B</strong><div class="field"><label for="landNewBE">E — Easting</label><input id="landNewBE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewBN">N — Northing</label><input id="landNewBN" type="number" step="0.001" placeholder="N"></div></div>
-   <div class="ld-coordinate"><strong>النقطة C</strong><div class="field"><label for="landNewCE">E — Easting</label><input id="landNewCE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewCN">N — Northing</label><input id="landNewCN" type="number" step="0.001" placeholder="N"></div></div>
-   <div class="ld-coordinate"><strong>النقطة D</strong><div class="field"><label for="landNewDE">E — Easting</label><input id="landNewDE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewDN">N — Northing</label><input id="landNewDN" type="number" step="0.001" placeholder="N"></div></div>
-  </div>
-  <div class="ld-results" id="landNewMetrics"></div>
-  <div class="inline no-print" style="margin-top:14px"><button class="btn btn-ghost" id="landNewClear" type="button">مسح البيانات</button><button class="btn btn-primary" id="landExportPdf" type="button">تصدير PDF</button></div>
-  <div class="status" id="landNewStatus" aria-live="polite">أدخل الإحداثيات الأربعة، أو أطوال الأضلاع مع أحد الوترين X أو Y لإنشاء رسم هندسي دقيق.</div>
- </div></article>
-</section>
-<section class="page" id="notes">
+  <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span></div>
+  <article class="card full"><div class="card-head"><h3>أطوال الأضلاع والأوتار</h3><span class="tag">A / B / C / D · X / Y</span></div><div class="card-body">
+   <div class="ld-new-fields">
+    <div class="field"><label for="landNewA">A (m) — الضلع AB</label><input id="landNewA" type="number" min="0" step="0.001" placeholder="A"></div>
+    <div class="field"><label for="landNewB">B (m) — الضلع BC</label><input id="landNewB" type="number" min="0" step="0.001" placeholder="B"></div>
+    <div class="field"><label for="landNewC">C (m) — الضلع CD</label><input id="landNewC" type="number" min="0" step="0.001" placeholder="C"></div>
+    <div class="field"><label for="landNewD">D (m) — الضلع DA</label><input id="landNewD" type="number" min="0" step="0.001" placeholder="D"></div>
+    <div class="field"><label for="landNewX">X (m) — الوتر AC (اختياري)</label><input id="landNewX" type="number" min="0" step="0.001" placeholder="اختياري"></div>
+    <div class="field"><label for="landNewY">Y (m) — الوتر BD (اختياري)</label><input id="landNewY" type="number" min="0" step="0.001" placeholder="اختياري"></div>
+   </div>
+   <h4 class="ld-section-label">إحداثيات نقاط الأرض — E / N</h4>
+   <div class="ld-coord-grid">
+    <div class="ld-coordinate"><strong>النقطة A</strong><div class="field"><label for="landNewAE">E — Easting</label><input id="landNewAE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewAN">N — Northing</label><input id="landNewAN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة B</strong><div class="field"><label for="landNewBE">E — Easting</label><input id="landNewBE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewBN">N — Northing</label><input id="landNewBN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة C</strong><div class="field"><label for="landNewCE">E — Easting</label><input id="landNewCE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewCN">N — Northing</label><input id="landNewCN" type="number" step="0.001" placeholder="N"></div></div>
+    <div class="ld-coordinate"><strong>النقطة D</strong><div class="field"><label for="landNewDE">E — Easting</label><input id="landNewDE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewDN">N — Northing</label><input id="landNewDN" type="number" step="0.001" placeholder="N"></div></div>
+   </div>
+   <div class="ld-results" id="landNewMetrics"></div>
+   <div class="status" id="landNewStatus" aria-live="polite">أدخل الإحداثيات الأربعة، أو أطوال الأضلاع مع أحد الوترين X أو Y لإنشاء رسم هندسي دقيق.</div>
+   <div class="inline no-print ld-drawing-entry"><button class="btn btn-primary" type="button" data-open-page="landdrawing">الرسم الهندسي</button><button class="btn btn-ghost" id="landNewClear" type="button">مسح البيانات</button><button class="btn btn-primary" id="landExportPdf" type="button">تصدير PDF</button></div>
+  </div></article>
+ </section>
+ <section class="page" id="landdrawing">
+  <div class="page-head"><div><h2>الرسم الهندسي</h2><p>مخطط قطعة الأرض والأبعاد والأوتار.</p></div><span class="tag">A / B / C / D</span></div>
+  <article class="card full"><div class="card-body">
+   <div class="ld-drawing-tools no-print"><button class="btn btn-ghost" id="landZoomIn" type="button">＋</button><button class="btn btn-ghost" id="landZoomOut" type="button">−</button><button class="btn btn-ghost" id="landRotate" type="button">↻</button></div>
+   <div class="ld-new-diagram-wrap"><div class="ld-north-page">N <span>↑</span></div>
+    <svg id="landNewDiagram" viewBox="0 0 1000 620" role="img" aria-label="رسم هندسي آلي لقطعة الأرض"><rect width="1000" height="620" fill="#e8e1d2"/><g id="landPlotLayer"></g></svg>
+   </div>
+   <div id="landNewArea" class="ld-area-below">المساحة الكلية: — m²</div>
+   <div class="inline no-print" style="margin-top:14px"><button class="btn btn-ghost" type="button" data-open-page="landdivision">رجوع إلى البيانات</button></div>
+  </div></article>
+ </section>
+ <section class="page" id="notes">
  <div class="page-head"><div><h2>الملاحظات</h2><p>اكتب ملاحظاتك واحفظها على هذا الجهاز للرجوع إليها لاحقاً.</p></div><span class="tag">دفتر الملاحظات</span></div>
  <article class="card full notes-card"><div class="card-head"><h3>📝 ورقة الملاحظات</h3><span class="tag">حفظ تلقائي عند الضغط على حفظ</span></div><div class="card-body">
   <div class="field"><label for="noteTitle">عنوان الملاحظة</label><input id="noteTitle" type="text" maxlength="100" placeholder="اكتب عنواناً للملاحظة (اختياري)"></div>
@@ -1634,8 +1655,8 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   const q=p.map(v=>({x:ox+v.x*sc,y:oy-v.y*sc})),labels=['A','B','C','D'];let h='<g transform="translate(500 310) scale('+zoom+') rotate('+rotation+') translate(-500 -310)">';
   h+='<polygon points="'+q.map(v=>v.x+','+v.y).join(' ')+'" fill="#f5f0e5" stroke="#263746" stroke-width="4" vector-effect="non-scaling-stroke"/>';
   q.forEach((v,i)=>{const w=q[(i+1)%4],mx=(v.x+w.x)/2,my=(v.y+w.y)/2,ln=num('landNew'+labels[i]);h+='<text x="'+mx+'" y="'+(my-12)+'" text-anchor="middle" class="ld-side-label">'+labels[i]+(ln!==null?' = '+ln.toFixed(2)+' m':'')+'</text><circle cx="'+v.x+'" cy="'+v.y+'" r="5" fill="#17283b"/><text x="'+(v.x+12)+'" y="'+(v.y-12)+'" font-size="20" font-weight="bold" fill="#17283b">'+labels[i]+'</text>';});
-  if(num('landNewX')>0)h+='<path d="M'+q[0].x+' '+q[0].y+' L'+q[2].x+' '+q[2].y+'" stroke="#c62828" stroke-width="3" stroke-dasharray="10 7"/>';
-  if(num('landNewY')>0)h+='<path d="M'+q[1].x+' '+q[1].y+' L'+q[3].x+' '+q[3].y+'" stroke="#1769aa" stroke-width="3" stroke-dasharray="10 7"/>';
+  if(num('landNewX')>0){const mx=(q[0].x+q[2].x)/2,my=(q[0].y+q[2].y)/2;h+='<path d="M'+q[0].x+' '+q[0].y+' L'+q[2].x+' '+q[2].y+'" stroke="#c62828" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#c62828">X = '+num('landNewX').toFixed(2)+' m</text>';}
+  if(num('landNewY')>0){const mx=(q[1].x+q[3].x)/2,my=(q[1].y+q[3].y)/2;h+='<path d="M'+q[1].x+' '+q[1].y+' L'+q[3].x+' '+q[3].y+'" stroke="#1769aa" stroke-width="3" stroke-dasharray="10 7"/><text x="'+(mx+12)+'" y="'+(my-10)+'" class="ld-chord-label" fill="#1769aa">Y = '+num('landNewY').toFixed(2)+' m</text>';}
   h+='</g>';layer.innerHTML=h;
  }
  function update(){const cp=getCoords(),t=cp?{points:cp,source:'تم اعتماد الإحداثيات المدخلة.'}:getTriangulated(),p=t.points||null;let area=null,metrics='';
