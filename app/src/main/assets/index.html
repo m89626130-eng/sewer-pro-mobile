@@ -1044,7 +1044,7 @@ table td,table th{border-color:#4a4a4a!important}
     <div class="field"><label for="landNewX">X (m) — الوتر AC (اختياري)</label><input id="landNewX" type="number" min="0" step="0.001" placeholder="اختياري"></div>
     <div class="field"><label for="landNewY">Y (m) — الوتر BD (اختياري)</label><input id="landNewY" type="number" min="0" step="0.001" placeholder="اختياري"></div>
    </div>
-   <button class="btn btn-ghost no-print" id="landExtraSidesToggle" type="button" aria-expanded="false" style="margin-top:10px">＋ إظهار الضلعين الإضافيين (E وF)</button>
+
    <div id="landExtraSidesFields" hidden>
     <h4 class="ld-section-label">الأضلاع الإضافية</h4>
     <div class="ld-new-fields">
@@ -1052,7 +1052,7 @@ table td,table th{border-color:#4a4a4a!important}
      <div class="field"><label for="landNewF">F (m) — الضلع FA</label><input id="landNewF" type="number" min="0" step="0.001" placeholder="F"></div>
     </div>
    </div>
-   <h4 class="ld-section-label">إحداثيات نقاط الأرض — E / N</h4>
+   <h4 class="ld-section-label">إحداثيات نقاط الأرض — UTM (E / N)</h4>
    <div class="ld-coord-grid">
     <div class="ld-coordinate"><strong>النقطة A</strong><div class="field"><label for="landNewAE">E</label><input id="landNewAE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewAN">N</label><input id="landNewAN" type="number" step="0.001" placeholder="N"></div></div>
     <div class="ld-coordinate"><strong>النقطة B</strong><div class="field"><label for="landNewBE">E</label><input id="landNewBE" type="number" step="0.001" placeholder="E"></div><div class="field"><label for="landNewBN">N</label><input id="landNewBN" type="number" step="0.001" placeholder="N"></div></div>
@@ -2021,13 +2021,14 @@ $('roadExportPdf').addEventListener('click',()=>{
 #arkanMap .arkan-location-controls button:focus-visible{outline:2px solid #ffd400;outline-offset:2px}
 </style>
 
-<style id="land-coordinate-large-stacked">
-#landdivision .ld-coordinate{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:9px!important;padding:12px!important}
-#landdivision .ld-coordinate>strong{font-size:18px!important;align-self:flex-start!important;margin-bottom:2px}
-#landdivision .ld-coordinate .field{display:flex!important;flex-direction:column!important;gap:5px!important;width:100%!important;min-width:0!important}
-#landdivision .ld-coordinate label{font-size:15px!important;font-weight:800!important}
-#landdivision .ld-coordinate input{display:block!important;width:100%!important;min-height:52px!important;font-size:18px!important;padding:11px 12px!important;box-sizing:border-box!important}
-#landdivision .ld-coord-grid{gap:12px!important}
+<style id="land-coordinate-medium-size">
+/* Match land-point E/N inputs to the compact parcel-area input sizing. */
+#landdivision .ld-coordinate{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:6px!important;padding:9px!important}
+#landdivision .ld-coordinate>strong{font-size:14px!important;align-self:flex-start!important;margin-bottom:1px}
+#landdivision .ld-coordinate .field{display:flex!important;flex-direction:column!important;gap:3px!important;width:100%!important;min-width:0!important}
+#landdivision .ld-coordinate label{font-size:12px!important;font-weight:700!important}
+#landdivision .ld-coordinate input{display:block!important;width:100%!important;min-height:36px!important;height:36px!important;font-size:14px!important;padding:6px 8px!important;box-sizing:border-box!important}
+#landdivision .ld-coord-grid{gap:10px!important}
 </style>
 </body></html>`;
  const printWindow=window.open('','_blank');
