@@ -3,7 +3,7 @@ name: Build SEWER PRO Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/arcore-landdivision ]
   workflow_dispatch:
 
 permissions:
