@@ -1,15 +1,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
         android:allowBackup="true"
         android:label="Survey AR"
         android:icon="@drawable/arkan_launcher"
         android:roundIcon="@drawable/arkan_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
+        <activity android:name=".ArLandActivity" android:screenOrientation="fullSensor" android:exported="false" />
         <activity android:name=".OfflineMapsActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
