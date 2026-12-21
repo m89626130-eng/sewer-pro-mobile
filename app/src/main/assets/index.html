@@ -1028,7 +1028,7 @@ table td,table th{border-color:#4a4a4a!important}
 </section>
 <section class="page" id="landdivision">
   <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span></div>
-   <div class="ld-drawing-tools no-print" style="justify-content:flex-start"><button type="button" class="btn btn-primary" id="landShowOnAerialBtn">إسقاط التقسيم على الصورة الجوية</button><span id="landAerialStatus" class="help">بعد تحديد الأرض وتقسيمها، اعرض القطع على الخريطة.</span></div>
+   <div class="ld-drawing-tools no-print" style="justify-content:flex-start"><button type="button" class="btn btn-primary" id="landShowOnAerialBtn" title="إسقاط القطع على الصورة الجوية من Esri">إسقاط</button><span id="landAerialStatus" class="help">بعد تحديد الأرض وتقسيمها، اعرض القطع على الخريطة.</span></div>
   <div class="ld-live-preview" aria-label="المخطط الهندسي المباشر">
     <div class="ld-new-diagram-wrap"><div class="ld-north-page">N <span>↑</span></div>
      <svg id="landNewDiagram" viewBox="0 0 1000 620" role="img" aria-label="رسم هندسي مباشر لقطعة الأرض"><rect width="1000" height="620" fill="#e8e1d2"/><g id="landPlotLayer"></g></svg>
@@ -1285,7 +1285,7 @@ table td,table th{border-color:#4a4a4a!important}
     <button type="button" data-map-style="ESRI_AERIAL" title="Esri صور جوية" aria-label="Esri صور جوية"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="m5 22 7-8 5 5 4-4 6 7M11 11h.1"/><circle cx="11" cy="11" r="2"/></svg><span>Esri</span></button>
    </div>
    <div class="arkan-map-stage">
-   <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div><div id="landGpsCapturePanel" class="no-print" style="position:absolute;z-index:30;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:260px"><button type="button" id="landGpsCaptureBtn" class="btn btn-primary">تحديد أرض من الصورة الجوية</button><button type="button" id="landGpsCaptureCancel" class="btn btn-ghost" hidden>إلغاء</button><div id="landGpsCaptureStatus" style="width:100%;padding:6px 9px;border-radius:7px;background:#fff;color:#17283b;font-size:12px">حدد أربع نقاط A وB وC وD على الخريطة.</div></div>
+   <div id="arkanMap" aria-label="خريطة ARKAN التفاعلية"></div><div id="landGpsCapturePanel" class="no-print" style="position:absolute;z-index:30;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:260px"><button type="button" id="landGpsCaptureBtn" class="btn btn-primary" title="تحديد أربع نقاط GPS على الصورة الجوية من Esri">GPS</button><button type="button" id="landGpsCaptureCancel" class="btn btn-ghost" hidden>إلغاء</button><div id="landGpsCaptureStatus" style="width:100%;padding:6px 9px;border-radius:7px;background:#fff;color:#17283b;font-size:12px">حدد أربع نقاط A وB وC وD على الخريطة.</div></div>
    <button type="button" id="arkanHistoryLauncher" class="arkan-history-launch" aria-label="مقارنة الصور التاريخية" title="مقارنة الصور التاريخية">
     <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="13" cy="15" r="8.5"/><path d="M13 10v5l3.5 2M5.4 8.2A10.7 10.7 0 0 1 23 7.5M22.8 3.8v4.1h-4.1"/></svg>
     <span class="history-caption">المقارنة</span><span id="arkanHistoryYearBadge" class="arkan-history-year-badge">—</span>
