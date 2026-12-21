@@ -246,8 +246,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
             if (activityResumed) resumeArSession();
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
-                 UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException |
-                 CameraNotAvailableException e) {
+                 UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException e) {
             showError("تعذر تشغيل ARCore: " + e.getMessage());
         } catch (Exception e) {
             showError("فشل تهيئة الواقع المعزز: " + e.getMessage());
