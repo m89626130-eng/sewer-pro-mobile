@@ -34,7 +34,6 @@ import com.google.ar.core.Frame;
 import com.google.ar.core.Plane;
 import com.google.ar.core.Session;
 import com.google.ar.core.TrackingState;
-import com.google.ar.core.exceptions.ArCoreApkException;
 import com.google.ar.core.exceptions.CameraNotAvailableException;
 import com.google.ar.core.exceptions.UnavailableApkTooOldException;
 import com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException;
@@ -248,7 +247,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             if (activityResumed) resumeArSession();
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
                  UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException |
-                 ArCoreApkException | CameraNotAvailableException e) {
+                 CameraNotAvailableException e) {
             showError("تعذر تشغيل ARCore: " + e.getMessage());
         } catch (Exception e) {
             showError("فشل تهيئة الواقع المعزز: " + e.getMessage());
