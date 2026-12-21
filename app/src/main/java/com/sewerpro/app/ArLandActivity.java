@@ -95,14 +95,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private TextView headingText;
     private static final String PREFS = "arkan_ar_north";
     private static final String PREF_HEADING = "true_north_heading";
-    private SensorManager sensorManager;
-    private Sensor rotationSensor;
-    private volatile float trueAzimuth = Float.NaN;
     private volatile float calibratedTrueAzimuth = Float.NaN;
-    private volatile boolean northCalibrated;
-    private TextView headingText;
-    private static final String PREFS = "arkan_ar_north";
-    private static final String PREF_HEADING = "true_north_heading";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
