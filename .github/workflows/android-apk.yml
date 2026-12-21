@@ -1,5 +1,5 @@
 name: Build SEWER PRO Android APK
-# Build SEWER PRO with validated land-division script (syntax fix 9302545).
+# Build SEWER PRO with compact projected-parcel delete icon (86bb748).
 
 on:
   push:
