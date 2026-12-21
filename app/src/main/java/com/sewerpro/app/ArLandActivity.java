@@ -9,6 +9,14 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Bundle;
+import android.content.Context;
+import android.location.Location;
+import android.location.LocationManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.hardware.GeomagneticField;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -50,7 +58,7 @@ import javax.microedition.khronos.opengles.GL10;
  * UTM deltas are displayed in a local east/up/north frame; compass alignment
  * is deliberately not implied because E/N coordinates alone do not calibrate heading.
  */
-public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
+public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, SensorEventListener {
     private static final int CAMERA_REQUEST = 8801;
     private GLSurfaceView surface;
     private TextView status;
@@ -78,6 +86,14 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
     private int viewportWidth = 1, viewportHeight = 1;
     private volatile boolean planeReady;
     private boolean activityResumed;
+    private SensorManager sensorManager;
+    private Sensor rotationSensor;
+    private volatile float trueAzimuth = Float.NaN;
+    private volatile float calibratedTrueAzimuth = Float.NaN;
+    private volatile boolean northCalibrated;
+    private TextView headingText;
+    private static final String PREFS = "arkan_ar_north";
+    private static final String PREF_HEADING = "true_north_heading";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -114,11 +130,26 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
         status.setTextSize(15);
         status.setText("وجّه الكاميرا نحو الأرض وحرك الهاتف ببطء لاكتشاف سطح مستوٍ.");
         panel.addView(status);
-        TextView note = new TextView(this);
-        note.setTextColor(0xFFFFD54F);
-        note.setTextSize(12);
-        note.setText("ملاحظة: اتجاه E/N محلي بالنسبة إلى نقطة التثبيت؛ لم تتم معايرة الشمال المغناطيسي.");
-        panel.addView(note);
+        headingText = new TextView(this);
+        headingText.setTextColor(0xFFFFD54F);
+        headingText.setTextSize(14);
+        headingText.setText("وجّه الهاتف نحو الشمال الجغرافي");
+        panel.addView(headingText);
+        Button calibrate = new Button(this);
+        calibrate.setText("معايرة الشمال");
+        calibrate.setTextColor(0xFF111111);
+        calibrate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFC107));
+        calibrate.setOnClickListener(v -> calibrateNorth());
+        panel.addView(calibrate);
+        Button resetNorth = new Button(this);
+        resetNorth.setText("إعادة ضبط المعايرة");
+        resetNorth.setOnClickListener(v -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_HEADING).apply();
+            calibratedTrueAzimuth = Float.NaN;
+            northCalibrated = false;
+            updateStatus("تمت إعادة ضبط الشمال. وجّه الهاتف نحو الشمال الجغرافي ثم عاير من جديد.");
+        });
+        panel.addView(resetNorth);
         Button close = new Button(this);
         close.setText("إنهاء AR");
         close.setOnClickListener(v -> finish());
@@ -126,6 +157,14 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         root.addView(panel, panelParams);
         setContentView(root);
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        rotationSensor = sensorManager == null ? null : sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        float saved = getSharedPreferences(PREFS, MODE_PRIVATE).getFloat(PREF_HEADING, Float.NaN);
+        if (!Float.isNaN(saved)) {
+            calibratedTrueAzimuth = saved;
+            northCalibrated = true;
+            headingText.setText("تم تحميل معايرة الشمال الجغرافي المحفوظة");
+        }
 
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
