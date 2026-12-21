@@ -2212,6 +2212,13 @@ $('roadExportPdf').addEventListener('click',()=>{
   popup=new maptilersdk.Popup({closeButton:true,closeOnClick:true,maxWidth:'280px',className:'arkan-land-delete-popup'}).setLngLat(lngLat).setDOMContent(box).addTo(m);
   cancel.addEventListener('click',()=>popup?.remove());
   del.addEventListener('click',()=>{
+   if(props.sourceType==='original'){
+    ['arkanGpsCaptureLine','arkanGpsCaptureFill'].forEach(layer=>{if(m.getLayer(layer))m.removeLayer(layer);});
+    if(m.getSource('arkanGpsCaptureSource'))m.removeSource('arkanGpsCaptureSource');
+    try{localStorage.removeItem('arkan_land_gps_points');}catch(_){}
+    setStatus('تم مسح حدود الأرض الأصلية المحددة من الصورة الجوية. المخططات المقسمة الأخرى لم تتغير.');
+    popup?.remove();return;
+   }
    const fc=window.__arkanLandDivisionFC;
    if(!fc)return;
    const before=fc.features.length;
@@ -2219,8 +2226,9 @@ $('roadExportPdf').addEventListener('click',()=>{
    if(fc.features.length===before){popup?.remove();return;}
    const src=m.getSource('arkanLandDivisionSource');
    if(src)src.setData(fc);
+   window.__arkanLandDivisionFC=fc;
    popup?.remove();
-   setStatus('تم مسح '+(props.label||'الشكل المحدد')+' من الصورة الجوية فقط. بقية القطع بقيت كما هي.');
+   setStatus('تم مسح '+(props.label||'الشكل المحدد')+' فقط من الصورة الجوية. بقية القطع والمخططات بقيت كما هي.');
   });
  }
  function attachMapEvents(){
@@ -2228,12 +2236,15 @@ $('roadExportPdf').addEventListener('click',()=>{
   m.__arkanLandDeleteClickBound=true;
   m.on('style.load',()=>{ensureOverlay();});
   m.on('click',e=>{
-   if(!m.getLayer('arkanLandDivisionFill'))return;
-   const found=m.queryRenderedFeatures(e.point,{layers:['arkanLandDivisionFill']});
+   const layers=['arkanLandDivisionFill','arkanGpsCaptureFill'].filter(id=>m.getLayer(id));
+   if(!layers.length)return;
+   const found=m.queryRenderedFeatures(e.point,{layers});
    if(found&&found.length)showDeleteCard(found[0],e.lngLat);
   });
-  m.on('mouseenter','arkanLandDivisionFill',()=>{m.getCanvas().style.cursor='pointer';});
-  m.on('mouseleave','arkanLandDivisionFill',()=>{m.getCanvas().style.cursor='';});
+  ['arkanLandDivisionFill','arkanGpsCaptureFill'].forEach(layer=>{
+   m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});
+   m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor='';});
+  });
  }
  function startCaptureAfterEsri(){
   const m=getMap();if(!m)return;
@@ -4518,7 +4529,7 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
  $('landGpsAcceptBtn')?.addEventListener('click',()=>{if(points.length!==4)return;setLandInputs();window.showPage?.('landdivision');$('landGpsLivePanel').hidden=true;$('landGpsClearBtn').hidden=true;status('تم اعتماد إحداثيات وأبعاد ومساحة الأرض في قسم الأراضي.');});
  $('landGpsClearBtn')?.addEventListener('click',()=>{active=false;const m=map();if(m)m.getCanvas().style.cursor='';clearPins();clearCaptureOverlay();points=[];if($('landGpsLiveText'))$('landGpsLiveText').textContent='تم مسح التحديد. اضغط GPS لبدء قطعة جديدة.';$('landGpsLivePanel').hidden=true;$('landGpsAcceptBtn').hidden=true;$('landGpsClearBtn').hidden=true;$('landGpsCaptureCancel').hidden=true;status('تم مسح النقاط والحدود والقياسات من الصورة. بيانات قسم الأراضي السابقة لم تتغير.');});
  $('landGpsCaptureCancel')?.addEventListener('click',()=>{active=false;map()?.getCanvas().style&&(map().getCanvas().style.cursor='');$('landGpsCaptureCancel').hidden=true;status('تم إلغاء تحديد الأرض.');});
- const m=map();if(m)m.on('click',e=>{if(!active)return;const p={lat:e.lngLat.lat,lon:e.lngLat.lng};points.push(p);const label=['A','B','C','D'][points.length-1],node=document.createElement('div');node.style.cssText='width:27px;height:27px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008';node.textContent=label;pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));const calc=areaAndLengths();if(points.length<4){const side=calc.edges[calc.edges.length-1]||'';const msg='تم تحديد '+label+(side?' — '+side:'')+'؛ حدد النقطة '+['','B','C','D'][points.length]+'.';status(msg);$('landGpsLiveText').textContent=msg;return;}active=false;m.getCanvas().style.cursor='';$('landGpsCaptureCancel').hidden=true;const ring=points.map(p=>[p.lon,p.lat]);ring.push(ring[0]);addCaptureOverlay({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{}}]});const summary=calc.edges.join(' | ')+' — المساحة داخل التحديد: '+calc.area.toFixed(2)+' م²';status('اكتمل التحديد. '+summary);$('landGpsLiveText').textContent=summary;$('landGpsLivePanel').hidden=false;$('landGpsAcceptBtn').hidden=false;$('landGpsClearBtn').hidden=false;$('landAerialStatus').textContent=summary;});
+ const m=map();if(m)m.on('click',e=>{if(!active)return;const p={lat:e.lngLat.lat,lon:e.lngLat.lng};points.push(p);const label=['A','B','C','D'][points.length-1],node=document.createElement('div');node.style.cssText='width:27px;height:27px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008';node.textContent=label;pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));const calc=areaAndLengths();if(points.length<4){const side=calc.edges[calc.edges.length-1]||'';const msg='تم تحديد '+label+(side?' — '+side:'')+'؛ حدد النقطة '+['','B','C','D'][points.length]+'.';status(msg);$('landGpsLiveText').textContent=msg;return;}active=false;m.getCanvas().style.cursor='';$('landGpsCaptureCancel').hidden=true;const ring=points.map(p=>[p.lon,p.lat]);ring.push(ring[0]);addCaptureOverlay({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{parcelId:'arkan-original-land-boundary',sourceType:'original',label:'حدود الأرض الأصلية',area:calc.area}}]});const summary=calc.edges.join(' | ')+' — المساحة داخل التحديد: '+calc.area.toFixed(2)+' م²';status('اكتمل التحديد. '+summary);$('landGpsLiveText').textContent=summary;$('landGpsLivePanel').hidden=false;$('landGpsAcceptBtn').hidden=false;$('landGpsClearBtn').hidden=false;$('landAerialStatus').textContent=summary;});
  $('landShowOnAerialBtn')?.addEventListener('click',()=>{const fc=window.landSubdivisionGetMapGeoJSON?.();if(!fc||!fc.features?.length){$('landAerialStatus').textContent='أدخل أو استورد نقاط الأرض وحدد مساحات القطع أولاً.';return;}addMapOverlay(fc);$('landAerialStatus').textContent='تم إسقاط حدود القطع والمتبقي على الصورة الجوية بإحداثيات GPS.';window.showPage?.('map');});
 })();
 </script>
