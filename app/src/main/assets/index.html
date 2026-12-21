@@ -2415,7 +2415,7 @@ const obs=new MutationObserver(()=>{if(!map&&window.arkanSurveyMap){start();}});
 obs.observe(document.documentElement,{childList:true,subtree:true});
 const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',()=>setTimeout(()=>{if(!map)map=window.arkanSurveyMap;refreshParcels();},500));
 })();
-</script>
+<\/script>
 
 window.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};
 </body></html>`;
