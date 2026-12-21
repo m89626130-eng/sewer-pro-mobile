@@ -77,6 +77,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
     private final float[] identity = new float[16];
     private int viewportWidth = 1, viewportHeight = 1;
     private volatile boolean planeReady;
+    private boolean activityResumed;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -178,8 +179,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
             sessionConfigured = true;
             if (cameraTexture >= 0) surface.queueEvent(() -> session.setCameraTextureName(cameraTexture));
             status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
-            surface.onResume();
-            session.resume();
+            if (activityResumed) resumeArSession();
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
                  UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException |
                  ArCoreApkException | CameraNotAvailableException e) {
@@ -204,17 +204,20 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
 
     @Override protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if (surface != null) surface.onResume();
-        if (session != null) {
-            try {
-                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) session.resume();
-            } catch (CameraNotAvailableException e) {
-                showError("كاميرا الهاتف غير متاحة حالياً.");
-            }
-        }
+        if (session == null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) initializeAr();
+        else resumeArSession();
+    }
+
+    private void resumeArSession() {
+        if (session == null || !activityResumed) return;
+        try { session.resume(); }
+        catch (CameraNotAvailableException e) { showError("كاميرا الهاتف غير متاحة حالياً."); }
     }
 
     @Override protected void onPause() {
+        activityResumed = false;
         if (session != null) session.pause();
         if (surface != null) surface.onPause();
         super.onPause();
@@ -341,7 +344,11 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
             perimeter[i*3+1] = 0.04f;
             perimeter[i*3+2] = p[2];
         }
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        drawLines(perimeter, GLES20.GL_TRIANGLE_FAN, 0.08f, 0.72f, 0.32f, 0.22f, 1f);
         drawLines(perimeter, GLES20.GL_LINE_LOOP, 0.12f, 1.0f, 0.18f, 1f, 3.5f);
+        GLES20.glDisable(GLES20.GL_BLEND);
 
         // Diagonal reference and corner ticks make the quadrilateral legible in the camera view.
         float[] diagonal = new float[]{localPoints.get(0)[0],0.045f,localPoints.get(0)[2],
