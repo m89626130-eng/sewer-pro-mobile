@@ -89,6 +89,15 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private SensorManager sensorManager;
     private Sensor rotationSensor;
     private volatile float trueAzimuth = Float.NaN;
+    private volatile float arCameraYaw = Float.NaN;
+    private volatile float northYaw = Float.NaN;
+    private volatile boolean northCalibrated;
+    private TextView headingText;
+    private static final String PREFS = "arkan_ar_north";
+    private static final String PREF_HEADING = "true_north_heading";
+    private SensorManager sensorManager;
+    private Sensor rotationSensor;
+    private volatile float trueAzimuth = Float.NaN;
     private volatile float calibratedTrueAzimuth = Float.NaN;
     private volatile boolean northCalibrated;
     private TextView headingText;
@@ -338,6 +347,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             }
             frame.getCamera().getProjectionMatrix(projectionMatrix, 0, 0.1f, 100f);
             frame.getCamera().getViewMatrix(viewMatrix, 0);
+            float[] q = frame.getCamera().getPose().getRotationQuaternion();
+            arCameraYaw = (float)Math.atan2(2.0 * (q[3]*q[1] + q[0]*q[2]), 1.0 - 2.0 * (q[1]*q[1] + q[2]*q[2]));
+            if (northCalibrated && !Float.isNaN(trueAzimuth)) northYaw = arCameraYaw - (float)Math.toRadians(trueAzimuth);
             processTap(frame);
             drawLandGeometry();
             if (originAnchor == null) updateStatus(northCalibrated ? "ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A." : "وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
@@ -399,20 +411,25 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (originAnchor == null || originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 3) return;
         float[] anchorPose = new float[16];
         originAnchor.getPose().toMatrix(anchorPose, 0);
-        Matrix.multiplyMM(modelMatrix, 0, anchorPose, 0, identity, 0);
+        Matrix.setIdentityM(modelMatrix, 0);
+        Matrix.translateM(modelMatrix, 0, anchorPose[12], anchorPose[13], anchorPose[14]);
+        float angle = northCalibrated && !Float.isNaN(northYaw) ? northYaw : 0f;
+        Matrix.rotateM(modelMatrix, 0, (float)Math.toDegrees(angle), 0f, 1f, 0f);
         Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
         Matrix.multiplyMM(mvpMatrix, 0, mvpMatrix, 0, modelMatrix, 0);
 
         float[] perimeter = new float[localPoints.size() * 3];
         for (int i = 0; i < localPoints.size(); i++) {
             float[] p = localPoints.get(i);
-            perimeter[i*3] = p[0];
-            perimeter[i*3+1] = 0.04f;
-            perimeter[i*3+2] = p[2];
+            perimeter[i*3] = p[0]; perimeter[i*3+1] = 0.04f; perimeter[i*3+2] = p[2];
         }
+        float[] fill = new float[(localPoints.size()+2)*3];
+        fill[0] = 0f; fill[1] = 0.04f; fill[2] = 0f;
+        System.arraycopy(perimeter, 0, fill, 3, perimeter.length);
+        System.arraycopy(perimeter, 0, fill, 3 + perimeter.length, 3);
         GLES20.glEnable(GLES20.GL_BLEND);
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
-        drawLines(perimeter, GLES20.GL_TRIANGLE_FAN, 0.08f, 0.72f, 0.32f, 0.22f, 1f);
+        drawLines(fill, GLES20.GL_TRIANGLE_FAN, 0.08f, 0.72f, 0.32f, 0.22f, 1f);
         drawLines(perimeter, GLES20.GL_LINE_LOOP, 0.12f, 1.0f, 0.18f, 1f, 3.5f);
         GLES20.glDisable(GLES20.GL_BLEND);
 
