@@ -2310,7 +2310,7 @@ let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
 const types=[['light','أعمدة إنارة','💡'],['net','أعمدة نت','📡'],['lighting','أعمدة ضوئية','🔆']];
 const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['manual','يدوي']];
 function ensurePanel(){
- const host=$('map')||$('mapPage')||document.querySelector('[data-page="map"]');
+ const mapEl=$('map');const host=mapEl?.parentElement||$('mapPage')||document.querySelector('[data-page="map"]');
  if(!host||$('arkanParcelDistribution'))return;
  const box=document.createElement('section');box.id='arkanParcelDistribution';box.innerHTML=
  '<h3>توزيع العناصر داخل القطعة</h3><div class="apd-grid">'+
@@ -2322,7 +2322,7 @@ function ensurePanel(){
  '<label>البعد عن حافة الحدود (م)<input id="apdInset" type="number" min="0" step="0.1" value="2"></label>'+
  '</div><div class="apd-actions"><button type="button" id="apdGenerate">حساب وتوزيع</button><button type="button" id="apdManual">تحديد يدوي</button><button type="button" id="apdClear">مسح العلامات</button></div>'+
  '<div class="apd-status" id="apdStatus">اختر القطعة بعد إسقاط التقسيم، ثم حدد نوع العنصر وطريقة النشر والمسافات.</div>';
- host.appendChild(box);
+ if(mapEl&&mapEl.parentElement===host)mapEl.insertAdjacentElement('afterend',box);else host.appendChild(box);
  $('apdGenerate').addEventListener('click',generate);
  $('apdManual').addEventListener('click',()=>{if(!choosePolygon())return;manualMode=true;$('apdStatus').textContent='انقر داخل حدود القطعة على الصورة الجوية لإضافة المواقع يدوياً. اضغط زر تحديد يدوي مرة أخرى لإنهاء الوضع.';map.getCanvas().style.cursor='crosshair';});
  $('apdClear').addEventListener('click',clearMarkers);
