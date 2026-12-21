@@ -1059,6 +1059,7 @@ a{color:#f0a0ae}
 </section>
 <section class="page" id="landdivision">
   <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span><button type="button" id="mapGpsGuideBtn" class="arkan-map-tool-icon landdivision-gps-button" title="التوجيه إلى نقطة الهدف GPS" aria-label="التوجيه GPS"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-13a7 7 0 1 0-14 0c0 6.8 7 13 7 13Z"/><circle cx="12" cy="9" r="2.5"/><path d="M12 2V0M22 9h2"/></svg></button></div>
+   <div class="ld-drawing-tools no-print" style="display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="landArLaunchBtn" class="btn" style="background:#ffd22e;color:#111;border:2px solid #111;font-weight:900;min-width:92px" title="عرض حدود الأرض في الواقع المعزز">AR</button><span id="landArStatus" class="help">وجّه الكاميرا نحو الأرض ثم المس سطحاً مستوياً لتثبيت حدود القطعة.</span></div>
    <div class="ld-drawing-tools no-print" style="justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="landGpsCaptureBtn" class="btn btn-primary" title="تحديد أركان الأرض على الصورة الجوية">GPS</button><button type="button" id="landGpsCaptureCancel" class="btn btn-ghost" hidden>إلغاء</button><span id="landGpsCaptureStatus" class="help">اضغط GPS لتحديد أركان الأرض A وB وC وD من صورة Esri.</span></div>
    <div class="ld-drawing-tools no-print" style="justify-content:flex-start"><button type="button" class="btn btn-primary" id="landShowOnAerialBtn" title="إسقاط القطع على الصورة الجوية من Esri">إسقاط</button><span id="landAerialStatus" class="help">بعد تحديد الأرض وتقسيمها، اعرض القطع على الخريطة.</span></div>
   <div class="ld-live-preview" aria-label="المخطط الهندسي المباشر">
@@ -2418,6 +2419,26 @@ const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',
 <\/script>
 
 window.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};
+<script>
+(function(){
+  function val(id){var e=document.getElementById(id);return e?Number(String(e.value||'').replace(/,/g,'')):NaN;}
+  function launchLandAR(){
+    var ids=[['A','landNewAE','landNewAN'],['B','landNewBE','landNewBN'],['C','landNewCE','landNewCN'],['D','landNewDE','landNewDN']];
+    var pts=[];
+    for(var i=0;i<ids.length;i++){
+      var E=val(ids[i][1]),N=val(ids[i][2]);
+      if(!Number.isFinite(E)||!Number.isFinite(N)){var s=document.getElementById('landArStatus');if(s)s.textContent='أدخل إحداثيات E وN للنقاط A وB وC وD أولاً.';return;}
+      pts.push({name:ids[i][0],e:E,n:N});
+    }
+    if(!window.SewerNative||!window.SewerNative.openLandAr){alert('ميزة AR تتطلب إصدار التطبيق الذي يدعم ARCore.');return;}
+    var btn=document.getElementById('landArLaunchBtn');if(btn)btn.disabled=true;
+    try{window.SewerNative.openLandAr(JSON.stringify({points:pts}));}
+    catch(e){var s=document.getElementById('landArStatus');if(s)s.textContent='تعذر إرسال إحداثيات الأرض إلى AR.';}
+    finally{if(btn)btn.disabled=false;}
+  }
+  document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('landArLaunchBtn');if(b)b.addEventListener('click',launchLandAR);});
+})();
+</script>
 </body></html>`;
  const printWindow=window.open('','_blank');
  if(!printWindow){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
