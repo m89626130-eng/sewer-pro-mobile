@@ -1836,14 +1836,14 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
    const chordTable=diags.length?table(['الوتر','الطول (m)'],['<tr><td>X — AC</td><td>'+fmt(diags[0])+'</td></tr>','<tr><td>Y — BD</td><td>'+fmt(diags[1])+'</td></tr>']):'<p>الأوتار غير معرفة لهذا الشكل.</p>';
    const angleRows=landAngles(p).map((v,i)=>'<tr><td>'+names[i]+'</td><td>'+fmt(v)+'°</td></tr>');
    const angleTable=table(['الرأس','الزاوية الداخلية'],angleRows);
-   const makeSvg=(poly,kind='parcel')=>{
+   const makeSvg=(poly,kind='parcel',areaOverride=null)=>{
     if(!poly||poly.length<3)return '<p>لا تتوفر حدود هندسية كافية للرسم.</p>';
     const xs=poly.map(v=>v.x),ys=poly.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),w=760,h=500,pad=72,sc=Math.min((w-2*pad)/Math.max(maxX-minX,.001),(h-2*pad)/Math.max(maxY-minY,.001)),pts=poly.map(v=>({x:pad+(v.x-minX)*sc,y:h-pad-(v.y-minY)*sc}));
     let crossSum=0,cx=0,cy=0;for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],cr=a.x*b.y-b.x*a.y;crossSum+=cr;cx+=(a.x+b.x)*cr;cy+=(a.y+b.y)*cr;}
     const centroid=Math.abs(crossSum)>1e-10?{x:cx/(3*crossSum),y:cy/(3*crossSum)}:{x:poly.reduce((v,p)=>v+p.x,0)/poly.length,y:poly.reduce((v,p)=>v+p.y,0)/poly.length};
     const center={x:pad+(centroid.x-minX)*sc,y:h-pad-(centroid.y-minY)*sc},signed=poly.reduce((v,a,i)=>v+a.x*poly[(i+1)%poly.length].y-poly[(i+1)%poly.length].x*a.y,0),orientation=signed>=0?1:-1;
     const labels=pts.map((v,i)=>{const q=pts[(i+1)%pts.length],dx=q.x-v.x,dy=q.y-v.y,len=Math.hypot(dx,dy)||1,angle=Math.atan2(dy,dx)*180/Math.PI,rotation=(angle>90||angle< -90)?angle+180:angle,nx=orientation*dy/len,ny=-orientation*dx/len,mx=(v.x+q.x)/2+nx*18,my=(v.y+q.y)/2+ny*18;return '<circle cx="'+v.x+'" cy="'+v.y+'" r="4" fill="#17283b"/><text x="'+v.x+'" y="'+(v.y-12)+'" text-anchor="middle" font-weight="700">'+(names[i]||('P'+(i+1)))+'</text><text x="'+mx+'" y="'+my+'" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="700" fill="#10243a" stroke="#fff" stroke-width="4" paint-order="stroke" transform="rotate('+rotation+' '+mx+' '+my+')">'+fmt(dist(poly[i],poly[(i+1)%poly.length]))+' m</text>';}).join('');
-    const fill=kind==='remainder'?'#f6d28b':'#dcebdc',area=fmt(areaOf(poly))+' m²';
+    const fill=kind==='remainder'?'#bfc3c9':'#dcebdc',area=fmt(areaOverride==null?areaOf(poly):areaOverride)+' m²';
     return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="مخطط مستقل '+(kind==='remainder'?'للمتبقي':'للقطعة')+'" xmlns="http://www.w3.org/2000/svg"><rect width="'+w+'" height="'+h+'" fill="#fff"/><polygon points="'+pts.map(v=>v.x+','+v.y).join(' ')+'" fill="'+fill+'" stroke="#26384a" stroke-width="3"/>'+labels+'<g text-anchor="middle"><rect x="'+(center.x-82)+'" y="'+(center.y-24)+'" width="164" height="48" rx="8" fill="#fff" fill-opacity=".9" stroke="#526174"/><text x="'+center.x+'" y="'+(center.y+7)+'" font-size="20" font-weight="900" fill="#10243a">'+area+'</text></g></svg>';
    };
    const parcelAreas=parcelValues().map(v=>Math.max(0,Number(v)||0)).filter(v=>v>0);
@@ -1874,7 +1874,7 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
    let remHtml='';
    if(remainder&&remainder.length>=3&&left>.005){
     const lengths=remainder.map((v,i)=>dist(v,remainder[(i+1)%remainder.length])),angles=landAngles(remainder);
-    remHtml='<section class="piece remainder"><h3>المساحة المتبقية</h3><div class="drawing">'+makeSvg(remainder,'remainder')+'</div><p class="metricline">المساحة: <b>'+fmt(left)+' م²</b>　|　المحيط: <b>'+fmt(lengths.reduce((x,y)=>x+y,0))+' م</b></p>'+
+    remHtml='<section class="piece remainder"><h3>المساحة المتبقية</h3><div class="drawing">'+makeSvg(remainder,'remainder',left)+'</div><p class="metricline">المساحة: <b>'+fmt(left)+' م²</b>　|　المحيط: <b>'+fmt(lengths.reduce((x,y)=>x+y,0))+' م</b></p>'+
       table(['الضلع','الطول (m)'],lengths.map((v,j)=>'<tr><td>ضلع '+(j+1)+'</td><td>'+fmt(v)+'</td></tr>'))+
       table(['الرأس','الزاوية الداخلية'],angles.map((v,j)=>'<tr><td>رأس '+(j+1)+'</td><td>'+fmt(v)+'°</td></tr>'))+'</section>';
    }else if(left>.005)remHtml='<p class="note">المتبقي: '+fmt(left)+' م². تعذر استخراج حدوده الهندسية من بيانات التقسيم الحالية، لذلك لم تُنشأ أبعاد أو زوايا تقديرية.</p>';
