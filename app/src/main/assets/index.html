@@ -2154,6 +2154,129 @@ $('roadExportPdf').addEventListener('click',()=>{
 </style>
 
 <style id="land-division-bottom-controls-v1">#landdivision .ld-drawing-tools-bottom{margin:10px auto 8px!important;justify-content:center!important}#landdivision .ld-live-preview{display:flex;flex-direction:column}#landdivision .ld-new-diagram-wrap{order:1}#landdivision .ld-drawing-tools-bottom{order:2}#landdivision .ld-area-below{order:3}@media print{#landReportOverlay{color:#17283b!important}}</style>
+
+<script id="LAND_AERIAL_PARCEL_DELETE_V1">
+(function(){
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const getMap=()=>window.arkanSurveyMap;
+ let replayGpsClick=false, popup=null;
+ const colors=['#f4b942','#4aa3df','#65b879','#c58bd5','#ef9b63','#55b8b0','#d77da5','#9caa55','#8e9ce0','#c2a06a'];
+ function setStatus(msg){const n=$('landAerialStatus');if(n)n.textContent=msg;}
+ function decorate(fc){
+  if(!fc||!Array.isArray(fc.features))return fc;
+  fc.features.forEach((f,i)=>{
+   const p=f.properties||(f.properties={});
+   p.parcelId=p.parcelId||('arkan-land-parcel-'+(i+1));
+   p.color=p.color||colors[i%colors.length];
+   p.kind=p.kind||(String(p.label||'').indexOf('المتبقي')>=0?'remaining':'parcel');
+  });
+  window.__arkanLandDivisionFC=fc;
+  return fc;
+ }
+ const originalGeoJSON=window.landSubdivisionGetMapGeoJSON;
+ if(typeof originalGeoJSON==='function'){
+  window.landSubdivisionGetMapGeoJSON=function(){return decorate(originalGeoJSON.apply(this,arguments));};
+ }
+ function ensureOverlay(){
+  const m=getMap(),fc=window.__arkanLandDivisionFC;
+  if(!m||!fc||!m.isStyleLoaded())return;
+  try{
+   if(!m.getSource('arkanLandDivisionSource'))m.addSource('arkanLandDivisionSource',{type:'geojson',data:fc});
+   else m.getSource('arkanLandDivisionSource').setData(fc);
+   if(!m.getLayer('arkanLandDivisionFill'))m.addLayer({id:'arkanLandDivisionFill',type:'fill',source:'arkanLandDivisionSource',paint:{'fill-color':['get','color'],'fill-opacity':.34}});
+   if(!m.getLayer('arkanLandDivisionLine'))m.addLayer({id:'arkanLandDivisionLine',type:'line',source:'arkanLandDivisionSource',paint:{'line-color':'#17283b','line-width':3}});
+   if(!m.getLayer('arkanLandDivisionLabels'))m.addLayer({id:'arkanLandDivisionLabels',type:'symbol',source:'arkanLandDivisionSource',layout:{'text-field':['concat',['get','label'],'\\n',['to-string',['round',['get','area']]],' م²'],'text-size':13,'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':true},paint:{'text-color':'#14202d','text-halo-color':'#fff','text-halo-width':2}});
+  }catch(e){console.warn('تعذر استعادة طبقة تقسيم الأراضي',e);}
+ }
+ function showDeleteCard(feature,lngLat){
+  const m=getMap();if(!m||!feature||!feature.properties)return;
+  const props=feature.properties,id=String(props.parcelId||'');
+  if(!id)return;
+  popup?.remove();
+  const box=document.createElement('div');
+  box.dir='rtl';
+  box.style.cssText='min-width:190px;padding:5px 2px;color:#17283b;font-family:Tahoma,Arial,sans-serif';
+  const title=document.createElement('div');
+  title.textContent=(props.label||'القطعة المحددة')+' — '+(Number(props.area)||0).toFixed(2)+' م²';
+  title.style.cssText='font-weight:800;margin-bottom:9px;font-size:13px';
+  const note=document.createElement('div');
+  note.textContent='هل تريد مسح هذا الشكل من الصورة الجوية؟';
+  note.style.cssText='font-size:12px;margin-bottom:10px';
+  const actions=document.createElement('div');
+  actions.style.cssText='display:flex;gap:7px';
+  const del=document.createElement('button');
+  del.type='button';del.textContent='مسح القطعة';
+  del.style.cssText='background:#b42332;color:#fff;border:0;border-radius:7px;padding:8px 11px;font-weight:800;cursor:pointer';
+  const cancel=document.createElement('button');
+  cancel.type='button';cancel.textContent='إلغاء';
+  cancel.style.cssText='background:#e8edf2;color:#26384a;border:1px solid #cbd5df;border-radius:7px;padding:8px 11px;font-weight:700;cursor:pointer';
+  actions.append(del,cancel);box.append(title,note,actions);
+  popup=new maptilersdk.Popup({closeButton:true,closeOnClick:true,maxWidth:'280px',className:'arkan-land-delete-popup'}).setLngLat(lngLat).setDOMContent(box).addTo(m);
+  cancel.addEventListener('click',()=>popup?.remove());
+  del.addEventListener('click',()=>{
+   const fc=window.__arkanLandDivisionFC;
+   if(!fc)return;
+   const before=fc.features.length;
+   fc.features=fc.features.filter(f=>String(f.properties?.parcelId||'')!==id);
+   if(fc.features.length===before){popup?.remove();return;}
+   const src=m.getSource('arkanLandDivisionSource');
+   if(src)src.setData(fc);
+   popup?.remove();
+   setStatus('تم مسح '+(props.label||'الشكل المحدد')+' من الصورة الجوية فقط. بقية القطع بقيت كما هي.');
+  });
+ }
+ function attachMapEvents(){
+  const m=getMap();if(!m||m.__arkanLandDeleteClickBound)return;
+  m.__arkanLandDeleteClickBound=true;
+  m.on('style.load',()=>{ensureOverlay();});
+  m.on('click',e=>{
+   if(!m.getLayer('arkanLandDivisionFill'))return;
+   const found=m.queryRenderedFeatures(e.point,{layers:['arkanLandDivisionFill']});
+   if(found&&found.length)showDeleteCard(found[0],e.lngLat);
+  });
+  m.on('mouseenter','arkanLandDivisionFill',()=>{m.getCanvas().style.cursor='pointer';});
+  m.on('mouseleave','arkanLandDivisionFill',()=>{m.getCanvas().style.cursor='';});
+ }
+ function startCaptureAfterEsri(){
+  const m=getMap();if(!m)return;
+  const esriButton=document.querySelector('[data-map-style="ESRI_AERIAL"]');
+  const isEsri=(()=>{try{return Object.values(m.getStyle().sources||{}).some(src=>(src.tiles||[]).some(t=>String(t).includes('World_Imagery')));}catch(_){return false;}})();
+  if(isEsri){$('landGpsCaptureBtn')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));return;}
+  if(esriButton){
+   const once=()=>{m.off('style.load',once);$('landGpsCaptureBtn')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));};
+   m.once('style.load',once);esriButton.click();
+  }else $('landGpsCaptureBtn')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+ }
+ const gps=$('landGpsCaptureBtn');
+ if(gps){
+  gps.addEventListener('click',e=>{
+   if(replayGpsClick){replayGpsClick=false;return;}
+   e.preventDefault();e.stopImmediatePropagation();
+   window.showPage?.('map');
+   const m=getMap();if(!m){setStatus('الخريطة غير جاهزة بعد.');return;}
+   const esriButton=document.querySelector('[data-map-style="ESRI_AERIAL"]');
+   const isEsri=(()=>{try{return Object.values(m.getStyle().sources||{}).some(src=>(src.tiles||[]).some(t=>String(t).includes('World_Imagery')));}catch(_){return false;}})();
+   const activate=()=>{
+    replayGpsClick=true;
+    gps.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+   };
+   if(isEsri){activate();return;}
+   if(esriButton){m.once('style.load',activate);esriButton.click();}
+   else activate();
+  },true);
+ }
+ const m=getMap();
+ if(m){attachMapEvents();m.on('style.load',()=>{if(window.__arkanLandDivisionFC)ensureOverlay();});}
+ const project=$('landShowOnAerialBtn');
+ if(project)project.addEventListener('click',()=>{
+  const fc=window.__arkanLandDivisionFC||window.landSubdivisionGetMapGeoJSON?.();
+  if(fc&&fc.features?.length)decorate(fc);
+  setTimeout(()=>{const map=getMap();if(map){attachMapEvents();ensureOverlay();}},250);
+ });
+})();
+</script>
+
 </body></html>`;
  const printWindow=window.open('','_blank');
  if(!printWindow){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
