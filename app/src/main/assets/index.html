@@ -2236,12 +2236,17 @@ $('roadExportPdf').addEventListener('click',()=>{
   m.__arkanLandDeleteClickBound=true;
   m.on('style.load',()=>{ensureOverlay();});
   m.on('click',e=>{
-   const layers=['arkanLandDivisionFill','arkanGpsCaptureFill'].filter(id=>m.getLayer(id));
+   // Query fills and outlines so taps on projected boundaries are selectable too.
+   const layers=['arkanLandDivisionFill','arkanLandDivisionLine','arkanGpsCaptureFill','arkanGpsCaptureLine'].filter(id=>m.getLayer(id));
    if(!layers.length)return;
    const found=m.queryRenderedFeatures(e.point,{layers});
-   if(found&&found.length)showDeleteCard(found[0],e.lngLat);
+   if(found&&found.length){
+    // Prefer projected parcels when their boundary overlaps the original GPS lift.
+    const picked=found.find(f=>f.source==='arkanLandDivisionSource')||found.find(f=>f.source==='arkanGpsCaptureSource')||found[0];
+    showDeleteCard(picked,e.lngLat);
+   }
   });
-  ['arkanLandDivisionFill','arkanGpsCaptureFill'].forEach(layer=>{
+  ['arkanLandDivisionFill','arkanLandDivisionLine','arkanGpsCaptureFill','arkanGpsCaptureLine'].forEach(layer=>{
    m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});
    m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor='';});
   });
