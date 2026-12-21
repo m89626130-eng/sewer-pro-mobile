@@ -2289,6 +2289,105 @@ $('roadExportPdf').addEventListener('click',()=>{
 })();
 <\/script>
 
+
+<!-- ARKAN PARCEL DISTRIBUTION V1 -->
+<style id="arkan-parcel-distribution-style">
+#arkanParcelDistribution{margin:12px 0;padding:14px;border:1px solid #64748b;border-radius:12px;background:#1b2633;color:#f1f5f9}
+#arkanParcelDistribution h3{margin:0 0 10px;font-size:17px}
+#arkanParcelDistribution .apd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#arkanParcelDistribution label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#d8e2ee}
+#arkanParcelDistribution input,#arkanParcelDistribution select{width:100%;min-height:42px;padding:8px;border-radius:8px;border:1px solid #657487;background:#263443;color:#fff;font:inherit}
+#arkanParcelDistribution .apd-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+#arkanParcelDistribution .apd-actions button{background:#46586b;color:white;border:1px solid #8392a3}
+#arkanParcelDistribution .apd-status{margin-top:9px;font-size:12px;line-height:1.7;color:#dce8f5}
+@media(max-width:600px){#arkanParcelDistribution .apd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script id="arkan-parcel-distribution-v1">
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
+const types=[['light','أعمدة إنارة','💡'],['net','أعمدة نت','📡'],['lighting','أعمدة ضوئية','🔆']];
+const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['manual','يدوي']];
+function ensurePanel(){
+ const host=$('map')||$('mapPage')||document.querySelector('[data-page="map"]');
+ if(!host||$('arkanParcelDistribution'))return;
+ const box=document.createElement('section');box.id='arkanParcelDistribution';box.innerHTML=
+ '<h3>توزيع العناصر داخل القطعة</h3><div class="apd-grid">'+
+ '<label>اختيار القطعة<select id="apdParcel"><option value="">اضغط إسقاط أولاً</option></select></label>'+
+ '<label>نوع العنصر<select id="apdType">'+types.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label>'+
+ '<label>طريقة النشر<select id="apdMethod">'+methods.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label>'+
+ '<label>المسافة بين الأعمدة (م)<input id="apdSpacing" type="number" min="0.1" step="0.1" value="20"></label>'+
+ '<label>المسافة بين الصفوف (م)<input id="apdRows" type="number" min="0.1" step="0.1" value="20"></label>'+
+ '<label>البعد عن حافة الحدود (م)<input id="apdInset" type="number" min="0" step="0.1" value="2"></label>'+
+ '</div><div class="apd-actions"><button type="button" id="apdGenerate">حساب وتوزيع</button><button type="button" id="apdManual">تحديد يدوي</button><button type="button" id="apdClear">مسح العلامات</button></div>'+
+ '<div class="apd-status" id="apdStatus">اختر القطعة بعد إسقاط التقسيم، ثم حدد نوع العنصر وطريقة النشر والمسافات.</div>';
+ host.appendChild(box);
+ $('apdGenerate').addEventListener('click',generate);
+ $('apdManual').addEventListener('click',()=>{if(!choosePolygon())return;manualMode=true;$('apdStatus').textContent='انقر داخل حدود القطعة على الصورة الجوية لإضافة المواقع يدوياً. اضغط زر تحديد يدوي مرة أخرى لإنهاء الوضع.';map.getCanvas().style.cursor='crosshair';});
+ $('apdClear').addEventListener('click',clearMarkers);
+ $('apdParcel').addEventListener('change',()=>choosePolygon());
+ $('apdMethod').addEventListener('change',()=>{if($('apdMethod').value==='manual')$('apdStatus').textContent='استخدم زر تحديد يدوي ثم انقر على الخريطة.';});
+}
+function getFeatures(){try{return window.landSubdivisionGetMapGeoJSON?.()?.features||[];}catch(e){return[];}}
+function refreshParcels(){
+ const sel=$('apdParcel');if(!sel)return;const old=sel.value,features=getFeatures().filter(f=>f.geometry?.type==='Polygon'&&f.properties?.label!=='المتبقي');
+ sel.innerHTML='<option value="">اختر القطعة</option>'+features.map((f,i)=>'<option value="'+i+'">'+(f.properties?.label||('القطعة '+(i+1)))+'</option>').join('');
+ if(old!==''&&features[Number(old)])sel.value=old;
+}
+function choosePolygon(){
+ refreshParcels();const i=Number($('apdParcel')?.value);const f=getFeatures().filter(x=>x.geometry?.type==='Polygon'&&x.properties?.label!=='المتبقي')[i];
+ if(!f){$('apdStatus').textContent='لم يتم العثور على القطعة. ارجع إلى قسم الأراضي واضغط إسقاط أولاً.';return false;}
+ activePoly=f.geometry.coordinates[0].slice(0,-1);activeProps=f.properties||{};return true;
+}
+function clearMarkers(){markers.forEach(m=>m.remove());markers=[];if($('apdStatus'))$('apdStatus').textContent='تم مسح مواقع العناصر من الخريطة.';}
+function localize(ring){
+ const lat0=ring.reduce((a,p)=>a+p[1],0)/ring.length,lon0=ring.reduce((a,p)=>a+p[0],0)/ring.length,cos=Math.cos(lat0*Math.PI/180);
+ return {to:p=>({x:(p[0]-lon0)*111320*cos,y:(p[1]-lat0)*110540}),from:p=>[lon0+p.x/(111320*cos),lat0+p.y/110540]};
+}
+function inside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))c=!c;}return c;}
+function segDist(a,b){return Math.hypot(b.x-a.x,b.y-a.y);}
+function pointSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
+function insetInside(p,poly,d){if(!inside(p,poly))return false;for(let i=0;i<poly.length;i++)if(pointSeg(p,poly[i],poly[(i+1)%poly.length])<d)return false;return true;}
+function makePoints(poly,method,spacing,rowSpacing,inset){
+ const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),out=[];
+ const add=p=>{if(out.length<1500&&insetInside(p,poly,inset))out.push(p);};
+ if(method==='boundary'){
+  for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],len=segDist(a,b),n=Math.max(1,Math.floor(len/spacing));for(let j=0;j<n;j++){const t=j/n;add({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}
+ }else if(method==='path'){
+  const y=(minY+maxY)/2;for(let x=minX;x<=maxX;x+=spacing)add({x,y});
+ }else if(method==='circular'){
+  const cx=poly.reduce((a,p)=>a+p.x,0)/poly.length,cy=poly.reduce((a,p)=>a+p.y,0)/poly.length,r=Math.max(spacing,rowSpacing);for(let rad=r;rad<Math.max(maxX-minX,maxY-minY);rad+=rowSpacing){const n=Math.max(8,Math.ceil(2*Math.PI*rad/spacing));for(let j=0;j<n;j++){const t=2*Math.PI*j/n;add({x:cx+rad*Math.cos(t),y:cy+rad*Math.sin(t)});}}
+  add({x:cx,y:cy});
+ }else{
+  const dx=method==='square'?spacing:spacing,dy=method==='square'?spacing:rowSpacing;
+  let row=0;for(let y=minY+inset;y<=maxY-inset;y+=dy,row++){for(let x=minX+inset+(method==='staggered'&&row%2?dx/2:0);x<=maxX-inset;x+=dx){let p={x,y};if(method==='triangle'){const rel=((Math.floor((y-(minY+inset))/dy)%2)?dx/2:0);p.x=x+rel;}add(p);}}
+ }
+ return out;
+}
+function place(p){
+ const kind=$('apdType').value,def=types.find(x=>x[0]===kind)||types[0],el=document.createElement('div');el.textContent=def[2];el.title=def[1];el.style.cssText='width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #27384a;box-shadow:0 1px 5px #0009;font-size:17px;';const m=new maptilersdk.Marker({element:el,anchor:'center'}).setLngLat(p).addTo(map);markers.push(m);
+}
+function generate(){
+ if(!map){$('apdStatus').textContent='الخريطة غير جاهزة.';return;}if(!choosePolygon())return;
+ const spacing=Math.max(.1,Number($('apdSpacing').value)||20),rows=Math.max(.1,Number($('apdRows').value)||20),inset=Math.max(0,Number($('apdInset').value)||0),method=$('apdMethod').value;
+ if(method==='manual'){$('apdStatus').textContent='اختر تحديد يدوي ثم انقر على الخريطة.';return;}
+ const tr=localize(activePoly),poly=activePoly.map(tr.to),pts=makePoints(poly,method,spacing,rows,inset);
+ if(!pts.length){$('apdStatus').textContent='لم تنتج الطريقة مواقع داخل القطعة. قلل المسافات أو البعد عن الحدود.';return;}
+ clearMarkers();pts.forEach(p=>place(tr.from(p)));$('apdStatus').textContent='تم توزيع '+pts.length+' عنصر داخل '+(activeProps.label||'القطعة المحددة')+'.';
+}
+function start(){
+ map=window.arkanSurveyMap||null;ensurePanel();
+ if(map&&!map.__arkanParcelDistributionBound){map.__arkanParcelDistributionBound=true;map.on('click',e=>{if(!manualMode)return;if(!activePoly||!activePoly.length)return;const tr=localize(activePoly),poly=activePoly.map(tr.to),p=tr.to([e.lngLat.lng,e.lngLat.lat]);if(!inside(p,poly)){$('apdStatus').textContent='النقطة خارج حدود القطعة المحددة.';return;}place([e.lngLat.lng,e.lngLat.lat]);$('apdStatus').textContent='تمت إضافة موقع يدوي. العدد الحالي: '+markers.length;});}
+ const btn=$('apdManual');if(btn&&!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',()=>{if(manualMode){manualMode=false;if(map)map.getCanvas().style.cursor='';$('apdStatus').textContent='انتهى التحديد اليدوي. العدد: '+markers.length;}});}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+const obs=new MutationObserver(()=>{if(!map&&window.arkanSurveyMap){start();}});
+obs.observe(document.documentElement,{childList:true,subtree:true});
+const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',()=>setTimeout(()=>{if(!map)map=window.arkanSurveyMap;refreshParcels();},500));
+})();
+</script>
+
 </body></html>`;
  const printWindow=window.open('','_blank');
  if(!printWindow){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
