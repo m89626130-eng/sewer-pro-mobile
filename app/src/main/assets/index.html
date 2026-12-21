@@ -1578,14 +1578,12 @@ function buildUnifiedSewerScreen(){
     return 'ARKAN SURVEY\\nشبكة الصرف الصحي\\nتاريخ التصدير: '+new Date().toLocaleString()+'\\n\\n'+(root.innerText||'')+'\\n\\nالمدخلات:\\n'+values.join('\\n');
    };
    share.addEventListener('click',()=>{
-    const data=sectionData(),bytes=new TextEncoder().encode(data);let binary='';
-    for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
     try{
-     if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile('Sewer_Network_Data.txt','text/plain',btoa(binary));
-     else if(navigator.share)navigator.share({title:'بيانات شبكة الصرف الصحي',text:data}).catch(()=>{});
-     else{const url=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='Sewer_Network_Data.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
-     status.textContent='تم تجهيز بيانات شبكة الصرف الصحي للمشاركة.';
-    }catch(e){status.textContent='تعذرت المشاركة: '+(e.message||e);}
+     if(window.SewerNative&&typeof SewerNative.sharePageAsPdf==='function'){
+      document.body.classList.add('sewer-pipe-print');window.arkanPdfShareCleanup=()=>document.body.classList.remove('sewer-pipe-print');
+      status.textContent='جارٍ إنشاء ملف PDF...';SewerNative.sharePageAsPdf('Sewer_Network_Report.pdf');
+     }else{document.body.classList.add('sewer-pipe-print');window.print();setTimeout(()=>document.body.classList.remove('sewer-pipe-print'),1500);}
+    }catch(e){document.body.classList.remove('sewer-pipe-print');status.textContent='تعذرت مشاركة PDF: '+(e.message||e);}
    });
    pdf.addEventListener('click',()=>{
     document.body.classList.add('sewer-pipe-print');
@@ -2419,6 +2417,7 @@ const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',
 })();
 </script>
 
+window.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};
 </body></html>`;
  const printWindow=window.open('','_blank');
  if(!printWindow){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
@@ -4555,13 +4554,13 @@ maptilersdk.config.session = false;
   const dunam=byId('landDunamAuto')?.value||'—';
   const sahm=byId('landSahmAuto')?.value||'—';
   if(area==='—'){setStatus(byId('landAreaShareStatus'),'أدخل بيانات الأرض واحسب المساحة أولاً.');return;}
-  const report='ARKAN — ملخص مساحة الأرض\\nالمساحة الكلية: '+area+' م²\\nالدونم: '+dunam+'\\nالسهم: '+sahm+'\\nأساس الحساب: الدونم 2500 م²، والدونم 24 سهماً.';
   try{
-   if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile('ARKAN_land_area.txt','text/plain',toBase64Utf8(report));
-   else if(navigator.share)await navigator.share({title:'مساحة الأرض',text:report});
-   else fallbackDownload('ARKAN_land_area.txt',report);
-   setStatus(byId('landAreaShareStatus'),'تم تجهيز ملخص المساحة للمشاركة.');
-  }catch(e){if(e.name!=='AbortError')setStatus(byId('landAreaShareStatus'),'تعذرت المشاركة: '+(e.message||e));}
+   if(window.SewerNative&&typeof SewerNative.sharePageAsPdf==='function'){
+    document.body.classList.add('single-section-print');document.body.dataset.printTarget='geometry';
+    window.arkanPdfShareCleanup=()=>{document.body.classList.remove('single-section-print');delete document.body.dataset.printTarget;};
+    setStatus(byId('landAreaShareStatus'),'جارٍ إنشاء ملف PDF...');SewerNative.sharePageAsPdf('ARKAN_Land_Area.pdf');
+   }else{document.body.classList.add('single-section-print');document.body.dataset.printTarget='geometry';window.print();setTimeout(()=>{document.body.classList.remove('single-section-print');delete document.body.dataset.printTarget;},1500);}
+  }catch(e){document.body.classList.remove('single-section-print');delete document.body.dataset.printTarget;setStatus(byId('landAreaShareStatus'),'تعذرت مشاركة PDF: '+(e.message||e));}
  });
  sections.forEach(cfg=>{
   // Infrastructure has dedicated PDF/share actions inside the Sewer Networks report; do not add duplicate section-level buttons here.
@@ -4575,13 +4574,13 @@ maptilersdk.config.session = false;
   const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
   bar.append(share,pdf,status);page.appendChild(bar);
   share.addEventListener('click',()=>{
-   const report=sectionReport(cfg),filename='ARKAN_'+cfg.id+'_report.txt';
    try{
-    if(window.SewerNative&&typeof SewerNative.shareFile==='function')SewerNative.shareFile(filename,'text/plain',toBase64Utf8(report));
-    else if(navigator.share)navigator.share({title:cfg.title,text:report}).catch(()=>{});
-    else fallbackDownload(filename,report);
-    setStatus(status,'تم تجهيز بيانات القسم للمشاركة.');
-   }catch(e){setStatus(status,'تعذرت المشاركة: '+(e.message||e));}
+    if(window.SewerNative&&typeof SewerNative.sharePageAsPdf==='function'){
+     document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');
+     window.arkanPdfShareCleanup=()=>{document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;};
+     setStatus(status,'جارٍ إنشاء ملف PDF...');SewerNative.sharePageAsPdf('ARKAN_'+cfg.id+'_report.pdf');
+    }else{document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');window.print();setTimeout(()=>{document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;},1500);}
+   }catch(e){document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;setStatus(status,'تعذرت مشاركة PDF: '+(e.message||e));}
   });
   pdf.addEventListener('click',()=>{
    document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');
