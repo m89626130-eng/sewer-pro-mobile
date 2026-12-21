@@ -1,0 +1,427 @@
+package com.sewerpro.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.pm.PackageManager;
+import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.Matrix;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.Surface;
+import android.view.View;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.ar.core.Anchor;
+import com.google.ar.core.ArCoreApk;
+import com.google.ar.core.Config;
+import com.google.ar.core.Frame;
+import com.google.ar.core.Plane;
+import com.google.ar.core.Session;
+import com.google.ar.core.TrackingState;
+import com.google.ar.core.exceptions.ArCoreApkException;
+import com.google.ar.core.exceptions.CameraNotAvailableException;
+import com.google.ar.core.exceptions.UnavailableApkTooOldException;
+import com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException;
+import com.google.ar.core.exceptions.UnavailableSdkTooOldException;
+import com.google.ar.core.exceptions.UnavailableDeviceNotCompatibleException;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/**
+ * ARCore field viewer. The first horizontal-plane tap anchors point A.
+ * UTM deltas are displayed in a local east/up/north frame; compass alignment
+ * is deliberately not implied because E/N coordinates alone do not calibrate heading.
+ */
+public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
+    private static final int CAMERA_REQUEST = 8801;
+    private GLSurfaceView surface;
+    private TextView status;
+    private Session session;
+    private boolean installRequested;
+    private boolean sessionConfigured;
+    private String geometryJson = "{}";
+    private final List<float[]> localPoints = new ArrayList<>();
+    private final List<String> pointNames = new ArrayList<>();
+    private final Object tapLock = new Object();
+    private float tapX, tapY;
+    private boolean tapPending;
+    private Anchor originAnchor;
+    private int cameraTexture = -1;
+    private int cameraProgram, lineProgram;
+    private int cameraPosition, cameraUv, cameraSampler;
+    private int linePosition, lineMvp, lineColor;
+    private FloatBuffer cameraVertices, cameraUvs;
+    private FloatBuffer lineVertices;
+    private final float[] viewMatrix = new float[16];
+    private final float[] projectionMatrix = new float[16];
+    private final float[] modelMatrix = new float[16];
+    private final float[] mvpMatrix = new float[16];
+    private final float[] identity = new float[16];
+    private int viewportWidth = 1, viewportHeight = 1;
+    private volatile boolean planeReady;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        geometryJson = getIntent().getStringExtra("geometry");
+        if (geometryJson == null) geometryJson = "{}";
+        parseGeometry();
+        Matrix.setIdentityM(identity, 0);
+
+        FrameLayout root = new FrameLayout(this);
+        surface = new GLSurfaceView(this);
+        surface.setEGLContextClientVersion(2);
+        surface.setPreserveEGLContextOnPause(true);
+        surface.setRenderer(this);
+        surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+        surface.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                synchronized (tapLock) {
+                    tapX = event.getX();
+                    tapY = event.getY();
+                    tapPending = true;
+                }
+                return true;
+            }
+            return true;
+        });
+        root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(18, 14, 18, 14);
+        panel.setBackgroundColor(0xCC08264B);
+        status = new TextView(this);
+        status.setTextColor(0xFFFFFFFF);
+        status.setTextSize(15);
+        status.setText("وجّه الكاميرا نحو الأرض وحرك الهاتف ببطء لاكتشاف سطح مستوٍ.");
+        panel.addView(status);
+        TextView note = new TextView(this);
+        note.setTextColor(0xFFFFD54F);
+        note.setTextSize(12);
+        note.setText("ملاحظة: اتجاه E/N محلي بالنسبة إلى نقطة التثبيت؛ لم تتم معايرة الشمال المغناطيسي.");
+        panel.addView(note);
+        Button close = new Button(this);
+        close.setText("إنهاء AR");
+        close.setOnClickListener(v -> finish());
+        panel.addView(close);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        root.addView(panel, panelParams);
+        setContentView(root);
+
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
+        } else {
+            initializeAr();
+        }
+    }
+
+    private void parseGeometry() {
+        try {
+            JSONObject root = new JSONObject(geometryJson);
+            JSONArray points = root.optJSONArray("points");
+            if (points == null || points.length() < 3) throw new IllegalArgumentException("أدخل إحداثيات ثلاث نقاط على الأقل.");
+            double e0 = points.getJSONObject(0).getDouble("e");
+            double n0 = points.getJSONObject(0).getDouble("n");
+            for (int i = 0; i < points.length(); i++) {
+                JSONObject p = points.getJSONObject(i);
+                double east = p.getDouble("e") - e0;
+                double north = p.getDouble("n") - n0;
+                if (Math.abs(east) > 10000 || Math.abs(north) > 10000) throw new IllegalArgumentException("الإحداثيات غير متجانسة أو ليست بالمتر.");
+                localPoints.add(new float[]{(float)east, 0f, (float)-north});
+                pointNames.add(p.optString("name", "P" + (i + 1)));
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, e.getMessage() == null ? "تعذر قراءة الإحداثيات" : e.getMessage(), Toast.LENGTH_LONG).show();
+            finish();
+        }
+    }
+
+    private void initializeAr() {
+        try {
+            ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
+            if (availability.isTransient()) {
+                status.setText("جارٍ التحقق من دعم ARCore...");
+                status.postDelayed(this::initializeAr, 800);
+                return;
+            }
+            if (!availability.isSupported()) {
+                showError("هذا الجهاز لا يدعم ARCore.");
+                return;
+            }
+            ArCoreApk.InstallStatus installStatus = ArCoreApk.getInstance().requestInstall(this, !installRequested);
+            if (installStatus == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
+                installRequested = true;
+                return;
+            }
+            session = new Session(this);
+            Config config = new Config(session);
+            config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL);
+            session.configure(config);
+            sessionConfigured = true;
+            status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
+            surface.onResume();
+            session.resume();
+        } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
+                 UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException |
+                 ArCoreApkException | CameraNotAvailableException e) {
+            showError("تعذر تشغيل ARCore: " + e.getMessage());
+        } catch (Exception e) {
+            showError("فشل تهيئة الواقع المعزز: " + e.getMessage());
+        }
+    }
+
+    private void showError(String message) {
+        new AlertDialog.Builder(this).setTitle("الواقع المعزز").setMessage(message)
+                .setPositiveButton("رجوع", (d, w) -> finish()).show();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == CAMERA_REQUEST) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) initializeAr();
+            else showError("يلزم السماح باستخدام الكاميرا لتشغيل AR.");
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (surface != null) surface.onResume();
+        if (session != null) {
+            try {
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) session.resume();
+            } catch (CameraNotAvailableException e) {
+                showError("كاميرا الهاتف غير متاحة حالياً.");
+            }
+        }
+    }
+
+    @Override protected void onPause() {
+        if (session != null) session.pause();
+        if (surface != null) surface.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        if (originAnchor != null) originAnchor.detach();
+        if (session != null) {
+            session.close();
+            session = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+        GLES20.glClearColor(0f, 0f, 0f, 1f);
+        cameraProgram = createProgram(CAMERA_VERTEX, CAMERA_FRAGMENT);
+        lineProgram = createProgram(LINE_VERTEX, LINE_FRAGMENT);
+        cameraPosition = GLES20.glGetAttribLocation(cameraProgram, "aPosition");
+        cameraUv = GLES20.glGetAttribLocation(cameraProgram, "aTexCoord");
+        cameraSampler = GLES20.glGetUniformLocation(cameraProgram, "sTexture");
+        linePosition = GLES20.glGetAttribLocation(lineProgram, "aPosition");
+        lineMvp = GLES20.glGetUniformLocation(lineProgram, "uMvp");
+        lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
+        cameraTexture = createCameraTexture();
+        float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
+        float[] uv = {0,1, 1,1, 0,0, 1,0};
+        cameraVertices = buffer(quad);
+        cameraUvs = buffer(uv);
+        if (session != null) session.setCameraTextureName(cameraTexture);
+    }
+
+    @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
+        viewportWidth = width;
+        viewportHeight = height;
+        GLES20.glViewport(0, 0, width, height);
+        if (session != null) {
+            int rotation = getWindowManager().getDefaultDisplay().getRotation();
+            session.setDisplayGeometry(rotation, width, height);
+        }
+    }
+
+    @Override public void onDrawFrame(GL10 gl) {
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        if (session == null) return;
+        try {
+            Frame frame = session.update();
+            drawCamera(frame);
+            if (frame.getCamera().getTrackingState() != TrackingState.TRACKING) {
+                updateStatus("جارٍ تتبع الكاميرا... حرّك الهاتف ببطء.");
+                return;
+            }
+            frame.getCamera().getProjectionMatrix(projectionMatrix, 0, 0.1f, 100f);
+            frame.getCamera().getViewMatrix(viewMatrix, 0);
+            processTap(frame);
+            drawLandGeometry();
+            if (originAnchor == null) updateStatus("ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A.");
+        } catch (Throwable t) {
+            android.util.Log.e("SEWER_AR", "AR frame failed", t);
+        }
+    }
+
+    private void processTap(Frame frame) {
+        float x, y;
+        synchronized (tapLock) {
+            if (!tapPending) return;
+            x = tapX; y = tapY; tapPending = false;
+        }
+        if (originAnchor != null) {
+            updateStatus("تم تثبيت القطعة. أعد فتح AR لإعادة اختيار نقطة A.");
+            return;
+        }
+        try {
+            for (com.google.ar.core.HitResult hit : frame.hitTest(x, y)) {
+                if (hit.getTrackable() instanceof Plane) {
+                    Plane plane = (Plane) hit.getTrackable();
+                    if (plane.getTrackingState() == TrackingState.TRACKING && plane.isPoseInPolygon(hit.getHitPose())) {
+                        originAnchor = hit.createAnchor();
+                        planeReady = true;
+                        updateStatus("تم تثبيت A. تُعرض حدود الأرض بمقياس إحداثيات E/N.");
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            updateStatus("لم يتم التقاط السطح؛ وجّه الكاميرا إلى الأرض وحاول مجدداً.");
+        }
+    }
+
+    private void drawCamera(Frame frame) {
+        if (cameraTexture < 0) return;
+        float[] transformed = new float[8];
+        float[] base = {0,1, 1,1, 0,0, 1,0};
+        frame.transformDisplayUvCoords(buffer(base), buffer(transformed));
+        cameraUvs = buffer(transformed);
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        GLES20.glUseProgram(cameraProgram);
+        cameraVertices.position(0); cameraUvs.position(0);
+        GLES20.glEnableVertexAttribArray(cameraPosition);
+        GLES20.glVertexAttribPointer(cameraPosition, 2, GLES20.GL_FLOAT, false, 0, cameraVertices);
+        GLES20.glEnableVertexAttribArray(cameraUv);
+        GLES20.glVertexAttribPointer(cameraUv, 2, GLES20.GL_FLOAT, false, 0, cameraUvs);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture);
+        GLES20.glUniform1i(cameraSampler, 0);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glDisableVertexAttribArray(cameraPosition);
+        GLES20.glDisableVertexAttribArray(cameraUv);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+
+    private void drawLandGeometry() {
+        if (originAnchor == null || originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 3) return;
+        float[] anchorPose = new float[16];
+        originAnchor.getPose().toMatrix(anchorPose, 0);
+        Matrix.multiplyMM(modelMatrix, 0, anchorPose, 0, identity, 0);
+        Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
+        Matrix.multiplyMM(mvpMatrix, 0, mvpMatrix, 0, modelMatrix, 0);
+
+        float[] perimeter = new float[localPoints.size() * 3];
+        for (int i = 0; i < localPoints.size(); i++) {
+            float[] p = localPoints.get(i);
+            perimeter[i*3] = p[0];
+            perimeter[i*3+1] = 0.04f;
+            perimeter[i*3+2] = p[2];
+        }
+        drawLines(perimeter, GLES20.GL_LINE_LOOP, 0.12f, 1.0f, 0.18f, 1f, 3.5f);
+
+        // Diagonal reference and corner ticks make the quadrilateral legible in the camera view.
+        float[] diagonal = new float[]{localPoints.get(0)[0],0.045f,localPoints.get(0)[2],
+                localPoints.get(2)[0],0.045f,localPoints.get(2)[2]};
+        drawLines(diagonal, GLES20.GL_LINES, 1f, 0.78f, 0.08f, 1f, 2.2f);
+        for (int i = 0; i < localPoints.size(); i++) {
+            float[] p = localPoints.get(i);
+            float d = 0.22f;
+            float[] cross = {p[0]-d,0.06f,p[2], p[0]+d,0.06f,p[2],
+                    p[0],0.06f,p[2]-d, p[0],0.06f,p[2]+d};
+            drawLines(cross, GLES20.GL_LINES, 1f, 0.9f, 0.15f, 1f, 4f);
+        }
+    }
+
+    private void drawLines(float[] vertices, int mode, float r, float g, float b, float a, float width) {
+        lineVertices = buffer(vertices);
+        GLES20.glUseProgram(lineProgram);
+        lineVertices.position(0);
+        GLES20.glEnableVertexAttribArray(linePosition);
+        GLES20.glVertexAttribPointer(linePosition, 3, GLES20.GL_FLOAT, false, 0, lineVertices);
+        GLES20.glUniformMatrix4fv(lineMvp, 1, false, mvpMatrix, 0);
+        GLES20.glUniform4f(lineColor, r, g, b, a);
+        GLES20.glLineWidth(width);
+        GLES20.glDrawArrays(mode, 0, vertices.length / 3);
+        GLES20.glDisableVertexAttribArray(linePosition);
+    }
+
+    private void updateStatus(String message) {
+        runOnUiThread(() -> { if (status != null && !message.contentEquals(status.getText())) status.setText(message); });
+    }
+
+    private static FloatBuffer buffer(float[] data) {
+        FloatBuffer b = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        b.put(data).position(0);
+        return b;
+    }
+
+    private int createCameraTexture() {
+        int[] textures = new int[1];
+        GLES20.glGenTextures(1, textures, 0);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textures[0]);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        return textures[0];
+    }
+
+    private static int createProgram(String vertex, String fragment) {
+        int vs = compileShader(GLES20.GL_VERTEX_SHADER, vertex);
+        int fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fragment);
+        int program = GLES20.glCreateProgram();
+        GLES20.glAttachShader(program, vs);
+        GLES20.glAttachShader(program, fs);
+        GLES20.glLinkProgram(program);
+        int[] status = new int[1];
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0);
+        if (status[0] == 0) throw new RuntimeException("OpenGL program link failed: " + GLES20.glGetProgramInfoLog(program));
+        GLES20.glDeleteShader(vs); GLES20.glDeleteShader(fs);
+        return program;
+    }
+
+    private static int compileShader(int type, String source) {
+        int shader = GLES20.glCreateShader(type);
+        GLES20.glShaderSource(shader, source);
+        GLES20.glCompileShader(shader);
+        int[] status = new int[1];
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0);
+        if (status[0] == 0) throw new RuntimeException("OpenGL shader compile failed: " + GLES20.glGetShaderInfoLog(shader));
+        return shader;
+    }
+
+    private static final String CAMERA_VERTEX =
+            "attribute vec4 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;" +
+            "void main(){ gl_Position=aPosition; vTexCoord=aTexCoord; }";
+    private static final String CAMERA_FRAGMENT =
+            "#extension GL_OES_EGL_image_external : require\nprecision mediump float;" +
+            "uniform samplerExternalOES sTexture; varying vec2 vTexCoord;" +
+            "void main(){ gl_FragColor=texture2D(sTexture,vTexCoord); }";
+    private static final String LINE_VERTEX =
+            "attribute vec4 aPosition; uniform mat4 uMvp; void main(){ gl_Position=uMvp*aPosition; }";
+    private static final String LINE_FRAGMENT =
+            "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }";
+}
