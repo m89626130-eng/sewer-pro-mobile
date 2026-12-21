@@ -1,5 +1,6 @@
 name: Build SEWER PRO Android APK
 # Build SEWER PRO APK including ARCore true-north land survey.
+# Rebuild after correcting ARCore checked-exception handling.
 
 on:
   push:
