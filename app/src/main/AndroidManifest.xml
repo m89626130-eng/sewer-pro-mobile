@@ -7,13 +7,13 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
-        <meta-data android:name="com.google.ar.core" android:value="optional" />
         android:allowBackup="true"
         android:label="Survey AR"
         android:icon="@drawable/arkan_launcher"
         android:roundIcon="@drawable/arkan_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
         <activity android:name=".ArLandActivity" android:screenOrientation="fullSensor" android:exported="false" />
         <activity android:name=".OfflineMapsActivity" android:exported="false" />
         <activity
