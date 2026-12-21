@@ -468,6 +468,18 @@ public class MainActivity extends Activity {
     }
 
     private class SewerNativeBridge {
+        @JavascriptInterface public void openLandAr(String geometryJson) {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(MainActivity.this, ArLandActivity.class);
+                    intent.putExtra("geometry", geometryJson == null ? "{}" : geometryJson);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح الواقع المعزز", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void startSpeechRecognition(String language) {
             runOnUiThread(() -> {
                 pendingSpeechLanguage = (language == null || language.isEmpty()) ? "ar-IQ" : language;
