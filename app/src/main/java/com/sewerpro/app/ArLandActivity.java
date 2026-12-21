@@ -176,6 +176,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer {
             config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL);
             session.configure(config);
             sessionConfigured = true;
+            if (cameraTexture >= 0) surface.queueEvent(() -> session.setCameraTextureName(cameraTexture));
             status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
             surface.onResume();
             session.resume();
