@@ -11,6 +11,11 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PageRange;
+import android.os.CancellationSignal;
+import android.os.ParcelFileDescriptor;
 import android.util.Base64;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -683,6 +688,73 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(MainActivity.this, OfflineMapsActivity.class));
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "تعذر فتح شاشة الخرائط دون إنترنت", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void sharePageAsPdf(String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    java.io.File dir = new java.io.File(getCacheDir(), "shared_exports");
+                    if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create PDF folder");
+                    String safeName = (fileName == null || fileName.trim().isEmpty() ? "ARKAN_Report.pdf" : fileName)
+                            .replaceAll("[^A-Za-z0-9._-]", "_");
+                    if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) safeName += ".pdf";
+                    java.io.File pdfFile = new java.io.File(dir, safeName);
+                    PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(safeName);
+                    PrintAttributes attributes = new PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                            .setResolution(new PrintAttributes.Resolution("arkan_pdf", "ARKAN PDF", 300, 300))
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                            .build();
+                    adapter.onLayout(null, attributes, new CancellationSignal(),
+                            new PrintDocumentAdapter.LayoutResultCallback() {
+                        @Override public void onLayoutFinished(PrintDocumentInfo info, boolean changed) {
+                            try {
+                                ParcelFileDescriptor pfd = ParcelFileDescriptor.open(pdfFile,
+                                        ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE | ParcelFileDescriptor.MODE_READ_WRITE);
+                                adapter.onWrite(new PageRange[]{PageRange.ALL_PAGES}, pfd, new CancellationSignal(),
+                                        new PrintDocumentAdapter.WriteResultCallback() {
+                                    @Override public void onWriteFinished(PageRange[] pages) {
+                                        try {
+                                            pfd.close();
+                                            Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+                                            Intent send = new Intent(Intent.ACTION_SEND);
+                                            send.setType("application/pdf");
+                                            send.putExtra(Intent.EXTRA_STREAM, uri);
+                                            send.putExtra(Intent.EXTRA_SUBJECT, "تقرير ARKAN SURVEY");
+                                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                            startActivity(Intent.createChooser(send, "مشاركة ملف PDF"));
+                                            webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(true)", null);
+                                        } catch (Exception e) {
+                                            Log.e("ARKAN_PDF", "PDF share failed", e);
+                                            webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
+                                            Toast.makeText(MainActivity.this, "تعذرت مشاركة ملف PDF", Toast.LENGTH_LONG).show();
+                                        }
+                                    }
+                                    @Override public void onWriteFailed(CharSequence error) {
+                                        try { pfd.close(); } catch (Exception ignored) {}
+                                        Log.e("ARKAN_PDF", "PDF write failed: " + error);
+                                        webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
+                                        Toast.makeText(MainActivity.this, "تعذر إنشاء ملف PDF", Toast.LENGTH_LONG).show();
+                                    }
+                                });
+                            } catch (Exception e) {
+                                Log.e("ARKAN_PDF", "PDF output failed", e);
+                                webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
+                                Toast.makeText(MainActivity.this, "تعذر إنشاء ملف PDF", Toast.LENGTH_LONG).show();
+                            }
+                        }
+                        @Override public void onLayoutFailed(CharSequence error) {
+                            Log.e("ARKAN_PDF", "PDF layout failed: " + error);
+                            webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
+                            Toast.makeText(MainActivity.this, "تعذر تجهيز التقرير بصيغة PDF", Toast.LENGTH_LONG).show();
+                        }
+                    }, null);
+                } catch (Exception e) {
+                    Log.e("ARKAN_PDF", "PDF preparation failed", e);
+                    webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
+                    Toast.makeText(MainActivity.this, "تعذرت مشاركة ملف PDF", Toast.LENGTH_LONG).show();
                 }
             });
         }
