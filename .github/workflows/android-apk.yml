@@ -1,5 +1,5 @@
 name: Build SEWER PRO Android APK
-# Build SEWER PRO with compact projected-parcel delete icon (86bb748).
+# Build SEWER PRO with land area, dunam, sahm and share summary (cd1fad6).
 
 on:
   push:
