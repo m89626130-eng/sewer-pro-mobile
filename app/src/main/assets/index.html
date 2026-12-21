@@ -2189,38 +2189,21 @@ $('roadExportPdf').addEventListener('click',()=>{
  function showDeleteCard(feature,lngLat){
   const m=getMap();if(!m||!feature||!feature.properties)return;
   const props=feature.properties,id=String(props.parcelId||'');
-  if(!id)return;
+  // Only projected subdivision parcels can be deleted from this map tap.
+  // GPS capture/lift outlines must remain selectable for drawing without UI obstruction.
+  if(!id||feature.source!=='arkanLandDivisionSource')return;
   popup?.remove();
-  const box=document.createElement('div');
-  box.dir='rtl';
-  box.style.cssText='min-width:190px;padding:5px 2px;color:#17283b;font-family:Tahoma,Arial,sans-serif';
-  const title=document.createElement('div');
-  title.textContent=(props.label||'القطعة المحددة')+' — '+(Number(props.area)||0).toFixed(2)+' م²';
-  title.style.cssText='font-weight:800;margin-bottom:9px;font-size:13px';
-  const note=document.createElement('div');
-  note.textContent='هل تريد مسح هذا الشكل من الصورة الجوية؟';
-  note.style.cssText='font-size:12px;margin-bottom:10px';
-  const actions=document.createElement('div');
-  actions.style.cssText='display:flex;gap:7px';
   const del=document.createElement('button');
-  del.type='button';del.textContent='مسح القطعة';
-  del.style.cssText='background:#b42332;color:#fff;border:0;border-radius:7px;padding:8px 11px;font-weight:800;cursor:pointer';
-  const cancel=document.createElement('button');
-  cancel.type='button';cancel.textContent='إلغاء';
-  cancel.style.cssText='background:#e8edf2;color:#26384a;border:1px solid #cbd5df;border-radius:7px;padding:8px 11px;font-weight:700;cursor:pointer';
-  actions.append(del,cancel);box.append(title,note,actions);
-  popup=new maptilersdk.Popup({closeButton:true,closeOnClick:true,maxWidth:'280px',className:'arkan-land-delete-popup'}).setLngLat(lngLat).setDOMContent(box).addTo(m);
-  cancel.addEventListener('click',()=>popup?.remove());
-  del.addEventListener('click',()=>{
-   if(props.sourceType==='original'){
-    ['arkanGpsCaptureLine','arkanGpsCaptureFill'].forEach(layer=>{if(m.getLayer(layer))m.removeLayer(layer);});
-    if(m.getSource('arkanGpsCaptureSource'))m.removeSource('arkanGpsCaptureSource');
-    try{localStorage.removeItem('arkan_land_gps_points');}catch(_){}
-    setStatus('تم مسح حدود الأرض الأصلية المحددة من الصورة الجوية. المخططات المقسمة الأخرى لم تتغير.');
-    popup?.remove();return;
-   }
+  del.type='button';
+  del.title='مسح القطعة المحددة';
+  del.setAttribute('aria-label','مسح القطعة المحددة');
+  del.textContent='🗑';
+  del.style.cssText='width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#c8102e;color:#fff;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 9px #0008;font-size:22px;cursor:pointer;padding:0';
+  popup=new maptilersdk.Popup({closeButton:false,closeOnClick:true,maxWidth:'54px',className:'arkan-land-delete-popup'}).setLngLat(lngLat).setDOMContent(del).addTo(m);
+  del.addEventListener('click',ev=>{
+   ev.preventDefault();ev.stopPropagation();
    const fc=window.__arkanLandDivisionFC;
-   if(!fc)return;
+   if(!fc){popup?.remove();return;}
    const before=fc.features.length;
    fc.features=fc.features.filter(f=>String(f.properties?.parcelId||'')!==id);
    if(fc.features.length===before){popup?.remove();return;}
@@ -2228,7 +2211,7 @@ $('roadExportPdf').addEventListener('click',()=>{
    if(src)src.setData(fc);
    window.__arkanLandDivisionFC=fc;
    popup?.remove();
-   setStatus('تم مسح '+(props.label||'الشكل المحدد')+' فقط من الصورة الجوية. بقية القطع والمخططات بقيت كما هي.');
+   setStatus('تم مسح '+(props.label||'القطعة المحددة')+' فقط. بقية القطع بقيت كما هي.');
   });
  }
  function attachMapEvents(){
@@ -2237,16 +2220,15 @@ $('roadExportPdf').addEventListener('click',()=>{
   m.on('style.load',()=>{ensureOverlay();});
   m.on('click',e=>{
    // Query fills and outlines so taps on projected boundaries are selectable too.
-   const layers=['arkanLandDivisionFill','arkanLandDivisionLine','arkanGpsCaptureFill','arkanGpsCaptureLine'].filter(id=>m.getLayer(id));
+   // Deletion is enabled only after subdivision projection; GPS capture outlines
+   // are intentionally ignored so this control never covers the location/drawing UI.
+   const layers=['arkanLandDivisionFill','arkanLandDivisionLine'].filter(id=>m.getLayer(id));
    if(!layers.length)return;
    const found=m.queryRenderedFeatures(e.point,{layers});
-   if(found&&found.length){
-    // Prefer projected parcels when their boundary overlaps the original GPS lift.
-    const picked=found.find(f=>f.source==='arkanLandDivisionSource')||found.find(f=>f.source==='arkanGpsCaptureSource')||found[0];
-    showDeleteCard(picked,e.lngLat);
-   }
+   const picked=found&&found.find(f=>f.source==='arkanLandDivisionSource');
+   if(picked)showDeleteCard(picked,e.lngLat);
   });
-  ['arkanLandDivisionFill','arkanLandDivisionLine','arkanGpsCaptureFill','arkanGpsCaptureLine'].forEach(layer=>{
+  ['arkanLandDivisionFill','arkanLandDivisionLine'].forEach(layer=>{
    m.on('mouseenter',layer,()=>{m.getCanvas().style.cursor='pointer';});
    m.on('mouseleave',layer,()=>{m.getCanvas().style.cursor='';});
   });
