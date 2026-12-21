@@ -1,5 +1,5 @@
 name: Build SEWER PRO Android APK
-# Build SEWER PRO with validated land-division script.
+# Build SEWER PRO with validated land-division script (syntax fix 9302545).
 
 on:
   push:
