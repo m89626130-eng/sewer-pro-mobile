@@ -4697,8 +4697,8 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
      ev.preventDefault();ev.stopPropagation();
      const src=m.getSource('arkanGpsCaptureSource');
      if(src&&selectedCaptureFeature){
-      const data=src._data;
-      if(data&&Array.isArray(data.features)){
+      const data=src._data&&Array.isArray(src._data.features)?src._data:{type:'FeatureCollection',features:savedCaptureFeatures};
+      if(Array.isArray(data.features)){
        const props=selectedCaptureFeature.properties||{},pid=props.parcelId,cid=props.captureId,geom=JSON.stringify(selectedCaptureFeature.geometry||{});
        const next={type:'FeatureCollection',features:data.features.filter(x=>{
         const xp=x.properties||{};
@@ -4721,6 +4721,7 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
   };
   if(m.isStyleLoaded())bind();else m.once('style.load',bind);
  }
+ const restoreCaptureTimer=setInterval(()=>{const m=map();if(m&&m.isStyleLoaded()){if(savedCaptureFeatures.length)addCaptureOverlay({type:'FeatureCollection',features:[]});clearInterval(restoreCaptureTimer);}},500);setTimeout(()=>clearInterval(restoreCaptureTimer),20000);
  function clearCaptureOverlay(){const m=map();if(!m)return;try{if(m.getLayer('arkanGpsCaptureLine'))m.removeLayer('arkanGpsCaptureLine');if(m.getLayer('arkanGpsCaptureFill'))m.removeLayer('arkanGpsCaptureFill');if(m.getSource('arkanGpsCaptureSource'))m.removeSource('arkanGpsCaptureSource');}catch(e){console.warn('clear GPS overlay',e);}}
  function addMapOverlay(fc){const m=map();if(!m)return;const apply=()=>{try{if(!m.getSource('arkanLandDivisionSource'))m.addSource('arkanLandDivisionSource',{type:'geojson',data:fc});else m.getSource('arkanLandDivisionSource').setData(fc);if(!m.getLayer('arkanLandDivisionFill'))m.addLayer({id:'arkanLandDivisionFill',type:'fill',source:'arkanLandDivisionSource',paint:{'fill-color':['get','color'],'fill-opacity':.34}});if(!m.getLayer('arkanLandDivisionLine'))m.addLayer({id:'arkanLandDivisionLine',type:'line',source:'arkanLandDivisionSource',paint:{'line-color':'#17283b','line-width':3}});if(!m.getLayer('arkanLandDivisionLabels'))m.addLayer({id:'arkanLandDivisionLabels',type:'symbol',source:'arkanLandDivisionSource',layout:{'text-field':['concat',['get','label'],'\\n', ['to-string',['round',['get','area']]],' م²'],'text-size':13,'text-font':['Open Sans Bold','Arial Unicode MS Bold'],'text-allow-overlap':true},paint:{'text-color':'#14202d','text-halo-color':'#fff','text-halo-width':2}});const coords=fc.features.flatMap(f=>f.geometry.coordinates[0]);if(coords.length)m.fitBounds(coords.reduce((b,c)=>b.extend(c),new maptilersdk.LngLatBounds(coords[0],coords[0])),{padding:60,duration:700});}catch(e){console.warn('land overlay',e);}};if(m.isStyleLoaded())apply();else m.once('style.load',apply);}
  $('landGpsCaptureBtn')?.addEventListener('click',()=>{window.showPage?.('map');const m=map();if(!m){status('الخريطة غير جاهزة بعد.');return;}active=true;points=[];clearPins();$('landGpsLivePanel').hidden=false;$('landGpsFinishBar').hidden=false;$('landGpsLiveText').textContent='حدد النقطة A على الصورة الجوية، ثم أكمل النقاط واضغط ✓ عند الانتهاء.';$('landGpsAcceptBtn').hidden=false;$('landGpsClearBtn').hidden=false;$('landGpsCaptureCancel').hidden=false;status('أضف نقاط الحدود بالتتابع؛ لا يُغلق المضلع تلقائياً.');m.getCanvas().style.cursor='crosshair';});
