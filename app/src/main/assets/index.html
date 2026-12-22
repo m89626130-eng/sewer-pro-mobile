@@ -1313,11 +1313,6 @@ a{color:#f0a0ae}
  <div class="page-head"><div><h2>MAP — الخرائط</h2><p>خريطة مباشرة، تحديد الموقع الحالي، وإحداثيات UTM Zone 38N.</p></div><span class="tag">MAP · GPS · UTM</span></div>
  <article class="card full"><div class="card-head"><h3>الخريطة المباشرة</h3><span class="tag" id="mapStatus">بانتظار تحديد الموقع</span></div><div class="card-body">
   <div class="map-toolbar">
-   <div class="map-search" role="search" aria-label="البحث بالإحداثيات">
-    <input id="mapSearchLat" type="number" step="any" placeholder="Latitude" aria-label="Latitude">
-    <input id="mapSearchLon" type="number" step="any" placeholder="Longitude" aria-label="Longitude">
-    <button type="button" id="mapSearchBtn" title="بحث عن الإحداثيات" aria-label="بحث">⌕</button>
-   </div>
    <div class="map-layer-menu" id="mapLayerMenu" style="position:absolute;z-index:12;right:10px;bottom:12px;display:flex;flex-direction:column;align-items:flex-end"><button type="button" id="mapLayerToggle" aria-expanded="false" style="width:42px;height:42px;border-radius:10px;background:#172536;color:#fff;border:1px solid #8ba0b7;font-size:20px">▾</button><div class="map-layer-bar" role="group" aria-label="أنواع الخرائط" id="mapLayerOptions" hidden style="position:absolute;right:0;bottom:48px;top:auto;display:flex;flex-direction:column;gap:5px;background:#172536eF;padding:7px;border-radius:10px">
     <button type="button" data-map-style="STREETS"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27 10 5m12 22L27 5M3 12h26M2 21h28M14 5l-2 22m8-22 2 22"/><path d="M16 7v4m0 5v4m0 5v2" stroke-dasharray="2 2"/></svg><span>شوارع</span></button>
     <button type="button" data-map-style="SATELLITE" class="active"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5"/><path d="m11 11-5-5 4-4 5 5m6 14 5 5-4 4-5-5M5 15 2 12l4-4 4 4m12 12 4 4 4-4-4-4M13 13l-8-8m14 14 8 8"/></svg><span>أقمار صناعية</span></button>
@@ -4393,12 +4388,6 @@ maptilersdk.config.session = false;
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
   map.once('style.load',()=>{renderSaved();refreshSavedMeasurements();});
  }));
- el('mapSearchBtn')?.addEventListener('click',()=>{
-  const lat=Number(el('mapSearchLat')?.value),lon=Number(el('mapSearchLon')?.value);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||el('mapSearchLat').value.trim()===''||el('mapSearchLon').value.trim()===''||lat < -90||lat > 90||lon < -180||lon > 180){status('أدخل خط عرض بين -90 و90 وخط طول بين -180 و180',true);return;}
-  showOnMap(lat,lon,17);
- });
- ['mapSearchLat','mapSearchLon'].forEach(id=>el(id)?.addEventListener('keydown',e=>{if(e.key==='Enter')el('mapSearchBtn')?.click();}));
  el('mapLocateBtn')?.addEventListener('click',()=>{
   if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}
   status('جارٍ تحديد الموقع…');
