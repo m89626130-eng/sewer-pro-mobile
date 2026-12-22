@@ -40,4 +40,4 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Build trigger for manual geometry classification and open-polyline support.
+# Build trigger: restore map layer selector overlay at top of aerial map.
