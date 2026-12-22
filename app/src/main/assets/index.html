@@ -2424,7 +2424,7 @@ const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',
 })();
 </script>
 
-window.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};
+<script id="arkan-pdf-share-finished-fix">\nwindow.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};\n</script>
 
 
 
