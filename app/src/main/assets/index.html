@@ -2228,6 +2228,8 @@ $('roadExportPdf').addEventListener('click',()=>{
 #arkanParcelDistribution #apdTypeCurrent i[data-type="net"]{background:#9333ea!important}
 #arkanParcelDistribution #apdTypeChoices button[data-apd-type="lighting"] i,
 #arkanParcelDistribution #apdTypeCurrent i[data-type="lighting"]{background:#2563eb!important}
+#arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"] i,
+#arkanParcelDistribution #apdTypeCurrent i[data-type="mixed"]{background:#f97316!important}
 </style>
 
 <style id="land-gps-finish-buttons-bottom-center">
@@ -2486,7 +2488,7 @@ $('roadExportPdf').addEventListener('click',()=>{
 'use strict';
 const $=id=>document.getElementById(id);
 let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
-const types=[['light','عمود إنارة','#16a34a'],['net','عمود نت','#9333ea'],['lighting','عمود ضوئي','#2563eb']];
+const types=[['light','عمود إنارة','#16a34a'],['net','عمود نت','#9333ea'],['lighting','عمود ضوئي','#2563eb'],['mixed','متنوع','#f97316']];
 const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['line','خط'],['manual','يدوي']];
 function ensurePanel(){
  const mapEl=$('map');const host=mapEl?.parentElement||$('mapPage')||document.querySelector('[data-page="map"]');
