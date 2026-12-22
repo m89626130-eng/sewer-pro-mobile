@@ -757,12 +757,12 @@ a{color:#f0a0ae}
 </style>
 
 <style id="arkan-map-layer-buttons-fix">
-/* Keep the four map-type choices in a clear row ABOVE the map on phones. */
+/* Keep all five map-type choices in one horizontal row ABOVE the map. */
 .map-layer-bar{
  position:relative!important;inset:auto!important;top:auto!important;right:auto!important;left:auto!important;
- display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
  direction:rtl!important;justify-content:stretch!important;align-items:stretch!important;
- width:100%!important;gap:8px!important;margin:10px 0 12px!important;padding:0 2px!important;
+ width:100%!important;gap:6px!important;margin:0 0 10px!important;padding:0 2px!important;
  z-index:6!important;flex-wrap:nowrap!important;
 }
 .map-layer-bar button{
@@ -777,7 +777,7 @@ a{color:#f0a0ae}
 .map-layer-bar button span{display:block!important;font-size:clamp(9px,2.8vw,12px)!important;line-height:1.15!important}
 .map-layer-bar button.active{background:#a90d28!important;border:2px solid #ff9aaa!important;box-shadow:0 0 0 2px #c8102e55!important}
 .map-layer-bar button.active .map-type-icon{stroke:#fff!important}
-@media(max-width:360px){.map-layer-bar{gap:5px!important}.map-layer-bar button{font-size:10px!important;padding:7px 2px!important;min-height:44px!important}}
+@media(max-width:360px){.map-layer-bar{gap:3px!important}.map-layer-bar button{font-size:9px!important;padding:6px 1px!important;min-height:42px!important}}
 </style>
 
 
@@ -1314,7 +1314,7 @@ a{color:#f0a0ae}
  <div class="page-head"><div><h2>MAP — الخرائط</h2><p>خريطة مباشرة، تحديد الموقع الحالي، وإحداثيات UTM Zone 38N.</p></div><span class="tag">MAP · GPS · UTM</span></div>
  <article class="card full"><div class="card-head"><h3>الخريطة المباشرة</h3><span class="tag" id="mapStatus">بانتظار تحديد الموقع</span></div><div class="card-body">
   <div class="map-toolbar">
-   <div class="map-layer-menu" id="mapLayerMenu" style="position:absolute;z-index:12;right:10px;bottom:12px;display:flex;flex-direction:column;align-items:flex-end"><button type="button" id="mapLayerToggle" aria-expanded="false" style="width:42px;height:42px;border-radius:10px;background:#172536;color:#fff;border:1px solid #8ba0b7;font-size:20px">▾</button><div class="map-layer-bar" role="group" aria-label="أنواع الخرائط" id="mapLayerOptions" hidden style="position:absolute;right:0;bottom:48px;top:auto;display:flex;flex-direction:column;gap:5px;background:#172536eF;padding:7px;border-radius:10px">
+   <div class="map-layer-menu" id="mapLayerMenu" style="position:relative;z-index:12;width:100%;display:block;margin:0 0 10px 0"><div class="map-layer-bar" role="group" aria-label="أنواع الخرائط" id="mapLayerOptions" style="position:relative;right:auto;left:auto;top:auto;bottom:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:6px;background:transparent;padding:0;border-radius:0">
     <button type="button" data-map-style="STREETS"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27 10 5m12 22L27 5M3 12h26M2 21h28M14 5l-2 22m8-22 2 22"/><path d="M16 7v4m0 5v4m0 5v2" stroke-dasharray="2 2"/></svg><span>شوارع</span></button>
     <button type="button" data-map-style="SATELLITE" class="active"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5"/><path d="m11 11-5-5 4-4 5 5m6 14 5 5-4 4-5-5M5 15 2 12l4-4 4 4m12 12 4 4 4-4-4-4M13 13l-8-8m14 14 8 8"/></svg><span>أقمار صناعية</span></button>
     <button type="button" data-map-style="HYBRID"><svg class="map-type-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 13 7-13 7L3 10 16 3Z"/><path d="m3 16 13 7 13-7M3 22l13 7 13-7"/><path d="M16 3v14"/></svg><span>هجين</span></button>
