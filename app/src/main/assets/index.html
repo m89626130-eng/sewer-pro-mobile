@@ -4264,7 +4264,7 @@ maptilersdk.config.session = false;
  function arkanRenderShapeFields(){
   const type=el('arkanManualShapeType')?.value||'rectangle',box=el('arkanShapeDimensionFields'),coords=el('arkanShapeCoordinateFields');
   if(!box)return;
-  const labels={rectangle:['الطول','العرض'],square:['طول الضلع'],trapezoid:['القاعدة الكبرى','القاعدة الصغرى','الارتفاع','الضلع الجانبي الأول','الضلع الجانبي الثاني'],circle:['نصف القطر','القطر','المحيط','المساحة'],triangle:['الضلع الأول','الضلع الثاني','الضلع الثالث','الارتفاع','المساحة'],quadrilateral:['الضلع A-B','الضلع B-C','الضلع C-D','الضلع D-A','القطر A-C','القطر B-D','المساحة'],line:['طول الخط']};
+  const labels={rectangle:['الطول','العرض'],square:['طول الضلع'],trapezoid:['القاعدة الكبرى','القاعدة الصغرى','الارتفاع العمودي','الضلع الجانبي الأول','الضلع الجانبي الثاني'],circle:['نصف القطر','القطر'],triangle:['الضلع الأول','الضلع الثاني','الضلع الثالث','الارتفاع','المساحة'],quadrilateral:['الضلع A-B','الضلع B-C','الضلع C-D','الضلع D-A','القطر A-C','القطر B-D','المساحة'],line:['طول الخط']};
   box.innerHTML=(labels[type]||[]).map((v,i)=>'<label style="font-size:11px">'+v+'<input id="arkanDim'+i+'" readonly placeholder="يُحسب بعد الرسم" style="width:100%;padding:7px;background:#171a20;color:#fff;border:1px solid #64748b;border-radius:6px"></label>').join('');
   if(coords)coords.innerHTML=type==='line'?'<div style="font-size:12px;color:#cbd5e1">تُحفظ إحداثيات نقاط مسار الخط بالتسلسل دون إغلاقه.</div>':'<div style="font-size:12px;color:#cbd5e1">تظهر إحداثيات E وN تلقائياً لكل ركن بعد إنهاء الرسم.</div>';
   const nm=el('arkanManualLineName');if(nm&&nm.parentElement)nm.parentElement.hidden=type!=='line';
@@ -4277,13 +4277,13 @@ maptilersdk.config.session = false;
   let vals=[];
   if(type==='rectangle')vals=[side[0],side[1]];
   if(type==='square')vals=[side[0]];
-  if(type==='trapezoid')vals=[side[0],side[2],dist(p[0],p[2]),side[1],side[3]];
-  if(type==='circle'){const r=dist(p[0],p[1]);vals=[r,2*r,2*Math.PI*r,Math.PI*r*r];}
+  if(type==='trapezoid'){const a=p[0],b=p[1],c=p[2],d=p[3],baseLen=dist(a,b)||1;const height=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/baseLen*111319.49;vals=[side[0],side[2],height,side[1],side[3]];}
+  if(type==='circle'){const r=dist(p[0],p[1]);vals=[r,2*r];}
   if(type==='triangle'){const a=side[0],b=side[1],c=dist(p[2],p[0]),sp=(a+b+c)/2,A=Math.sqrt(Math.max(0,sp*(sp-a)*(sp-b)*(sp-c)));vals=[a,b,c,2*A/a,A];}
   if(type==='quadrilateral')vals=[...side,dist(p[0],p[2]),dist(p[1],p[3]),area()];
   if(type==='line')vals=[p.slice(1).reduce((t,v,i)=>t+dist(p[i],v),0)];
   vals.forEach((v,i)=>{const x=el('arkanDim'+i);if(x)x.value=Number(v).toFixed(2)+' m';});
-  const cb=el('arkanShapeCoordinateFields');if(cb&&closed){cb.innerHTML=p.map((pt,i)=>{let en=null;try{en=toUtm(pt[1],pt[0],zone());}catch(e){}return '<div style="padding:7px;border:1px solid #64748b;border-radius:6px"><b>'+(String.fromCharCode(65+i))+'</b><div dir="ltr">E: '+(en?Number(en.E??en.easting??en[0]).toFixed(3):'—')+'</div><div dir="ltr">N: '+(en?Number(en.N??en.northing??en[1]).toFixed(3):'—')+'</div></div>';}).join('');}
+  const cb=el('arkanShapeCoordinateFields');if(cb){cb.innerHTML=p.map((pt,i)=>{let en=null;try{en=toUtm(pt[1],pt[0],zone());}catch(e){}return '<div style="padding:7px;border:1px solid #64748b;border-radius:6px"><b>'+(type==='line'?'نقطة '+(i+1):String.fromCharCode(65+i))+'</b><div dir="ltr">E: '+(en?Number(en.E??en.easting??en[0]).toFixed(3):'—')+'</div><div dir="ltr">N: '+(en?Number(en.N??en.northing??en[1]).toFixed(3):'—')+'</div></div>';}).join('');}
  }
  function arkanStartExtract(kind){
   arkanRenderShapeFields();
