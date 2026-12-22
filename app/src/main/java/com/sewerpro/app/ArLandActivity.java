@@ -116,7 +116,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         FrameLayout root = new FrameLayout(this);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
-        surface.setPreserveEGLContextOnPause(true);
+        surface.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
+        surface.setPreserveEGLContextOnPause(false);
         surface.setRenderer(this);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         surface.setOnTouchListener((v, event) -> {
@@ -471,7 +472,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             cameraTextureReady = false;
             if (!cameraTextureCreated) throw new RuntimeException("تعذر إنشاء سطح بث الكاميرا");
             float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
-            float[] uv = {0,1, 1,1, 0,0, 1,0};
+            float[] uv = new float[8];
             cameraVertices = buffer(quad);
             cameraUvs = buffer(uv);
             int glError = GLES20.glGetError();
@@ -570,8 +571,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private void drawCamera(Frame frame) {
         if (cameraTexture < 0) return;
         float[] transformed = new float[8];
-        float[] base = {0,1, 1,1, 0,0, 1,0};
-        frame.transformDisplayUvCoords(buffer(base), buffer(transformed));
+        // ARCore expects normalized device coordinates here, not 0..1 texture UVs.
+        frame.transformDisplayUvCoords(buffer(new float[]{-1,-1, 1,-1, -1,1, 1,1}), buffer(transformed));
         cameraUvs = buffer(transformed);
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glUseProgram(cameraProgram);
