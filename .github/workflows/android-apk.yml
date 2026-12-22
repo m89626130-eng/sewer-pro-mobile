@@ -40,4 +40,4 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-# Camera lifecycle fix build trigger.
+# Build trigger for manual geometry classification and open-polyline support.
