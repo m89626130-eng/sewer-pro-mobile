@@ -59,11 +59,16 @@ import javax.microedition.khronos.opengles.GL10;
  */
 public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, SensorEventListener {
     private static final int CAMERA_REQUEST = 8801;
+    private static final int LOCATION_REQUEST = 8802;
     private GLSurfaceView surface;
     private TextView status;
     private Session session;
     private boolean installRequested;
     private boolean sessionConfigured;
+    private boolean initializing;
+    private volatile boolean northAligned;
+    private volatile float declinationDegrees = Float.NaN;
+    private volatile float calibrationBias = Float.NaN;
     private String geometryJson = "{}";
     private final List<float[]> localPoints = new ArrayList<>();
     private final List<String> pointNames = new ArrayList<>();
@@ -93,8 +98,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile boolean northCalibrated;
     private TextView headingText;
     private static final String PREFS = "arkan_ar_north";
-    private static final String PREF_HEADING = "true_north_heading";
-    private volatile float calibratedTrueAzimuth = Float.NaN;
+    private static final String PREF_HEADING = "true_north_sensor_bias";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -146,9 +150,12 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         resetNorth.setText("إعادة ضبط المعايرة");
         resetNorth.setOnClickListener(v -> {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_HEADING).apply();
-            calibratedTrueAzimuth = Float.NaN;
+            calibrationBias = Float.NaN;
             northCalibrated = false;
-            updateStatus("تمت إعادة ضبط الشمال. وجّه الهاتف نحو الشمال الجغرافي ثم عاير من جديد.");
+            northAligned = false;
+            northYaw = Float.NaN;
+            updateStatus("تمت إعادة ضبط المعايرة. وجّه الهاتف نحو الشمال الجغرافي ثم عاير من جديد.");
+            if (headingText != null) headingText.setText("وجّه الهاتف نحو الشمال الجغرافي");
         });
         panel.addView(resetNorth);
         Button close = new Button(this);
@@ -162,10 +169,11 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         rotationSensor = sensorManager == null ? null : sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         float saved = getSharedPreferences(PREFS, MODE_PRIVATE).getFloat(PREF_HEADING, Float.NaN);
         if (!Float.isNaN(saved)) {
-            calibratedTrueAzimuth = saved;
+            calibrationBias = saved;
             northCalibrated = true;
-            headingText.setText("تم تحميل معايرة الشمال الجغرافي المحفوظة");
+            headingText.setText("تم تحميل تصحيح البوصلة المحفوظ؛ جارٍ محاذاة جلسة AR");
         }
+        refreshDeclination();
 
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
@@ -196,45 +204,100 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     }
 
     private void calibrateNorth() {
-        if (Float.isNaN(trueAzimuth)) { updateStatus("قراءة البوصلة غير مستقرة. حرّك الهاتف بشكل رقم 8 ثم حاول مجدداً."); return; }
-        calibratedTrueAzimuth = trueAzimuth; northCalibrated = true;
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(PREF_HEADING, calibratedTrueAzimuth).apply();
-        if (headingText != null) headingText.setText("تمت معايرة الشمال الجغرافي وحفظ الاتجاه");
-        updateStatus("تم حفظ معايرة الشمال الجغرافي. ثبّت النقطة A على سطح الأرض.");
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+            updateStatus("اسمح بالوصول إلى الموقع لحساب تصحيح الانحراف المغناطيسي بدقة.");
+            return;
+        }
+        if (!refreshDeclination()) {
+            updateStatus("تعذر تحديد موقع حديث لحساب الشمال الجغرافي. فعّل GPS وانتظر تحديد الموقع ثم حاول مجدداً.");
+            return;
+        }
+        if (Float.isNaN(trueAzimuth)) {
+            updateStatus("قراءة البوصلة غير جاهزة. حرّك الهاتف بشكل رقم 8 ثم وجّهه نحو الشمال الجغرافي.");
+            return;
+        }
+        // The phone top edge must point to true north when the user taps calibrate.
+        calibrationBias = trueAzimuth;
+        northCalibrated = true;
+        northAligned = false;
+        northYaw = Float.NaN;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(PREF_HEADING, calibrationBias).apply();
+        if (headingText != null) headingText.setText("تم حفظ تصحيح البوصلة؛ جارٍ ربط اتجاه الرسم بالشمال");
+        updateStatus("تم حفظ المعايرة. أبقِ الهاتف باتجاه الشمال لحظة حتى تتم محاذاة الرسم، ثم ثبّت A.");
     }
-    private float getDeclination() {
+
+    private boolean refreshDeclination() {
         try {
-            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE); Location loc = null;
-            if (lm != null) { try { loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
-                if (loc == null) try { loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {} }
-            if (loc != null) return new GeomagneticField((float)loc.getLatitude(), (float)loc.getLongitude(), (float)loc.getAltitude(), System.currentTimeMillis()).getDeclination();
-        } catch (Exception ignored) {} return 0f;
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                    checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                declinationDegrees = Float.NaN;
+                return false;
+            }
+            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            Location loc = null;
+            if (lm != null) {
+                try { loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+                if (loc == null) try { loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Exception ignored) {}
+            }
+            if (loc == null || System.currentTimeMillis() - loc.getTime() > 7L * 24L * 60L * 60L * 1000L) {
+                declinationDegrees = Float.NaN;
+                return false;
+            }
+            declinationDegrees = new GeomagneticField((float)loc.getLatitude(), (float)loc.getLongitude(),
+                    (float)loc.getAltitude(), System.currentTimeMillis()).getDeclination();
+            return true;
+        } catch (Exception ignored) {
+            declinationDegrees = Float.NaN;
+            return false;
+        }
     }
+
+    private static float normalizeDegrees(float value) {
+        value %= 360f;
+        return value < 0f ? value + 360f : value;
+    }
+
     @Override public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR) return;
-        float[] rotation = new float[9], orientation = new float[3];
-        SensorManager.getRotationMatrixFromVector(rotation, event.values); SensorManager.getOrientation(rotation, orientation);
-        float magnetic = (float)Math.toDegrees(orientation[0]); if (magnetic < 0) magnetic += 360f;
-        trueAzimuth = (magnetic + getDeclination() + 360f) % 360f;
-        if (headingText != null && !northCalibrated) { final String reading = String.format(java.util.Locale.US, "وجّه الهاتف نحو الشمال الجغرافي — الاتجاه %.0f°", trueAzimuth);
-            runOnUiThread(() -> { if (headingText != null && !northCalibrated) headingText.setText(reading); }); }
+        if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR || Float.isNaN(declinationDegrees)) return;
+        float[] rotation = new float[9], adjusted = new float[9], orientation = new float[3];
+        SensorManager.getRotationMatrixFromVector(rotation, event.values);
+        int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
+        int axisX = SensorManager.AXIS_X, axisY = SensorManager.AXIS_Y;
+        if (displayRotation == Surface.ROTATION_90) { axisX = SensorManager.AXIS_Y; axisY = SensorManager.AXIS_MINUS_X; }
+        else if (displayRotation == Surface.ROTATION_180) { axisX = SensorManager.AXIS_MINUS_X; axisY = SensorManager.AXIS_MINUS_Y; }
+        else if (displayRotation == Surface.ROTATION_270) { axisX = SensorManager.AXIS_MINUS_Y; axisY = SensorManager.AXIS_X; }
+        SensorManager.remapCoordinateSystem(rotation, axisX, axisY, adjusted);
+        SensorManager.getOrientation(adjusted, orientation);
+        float magnetic = (float)Math.toDegrees(orientation[0]);
+        trueAzimuth = normalizeDegrees(magnetic + declinationDegrees);
+        if (headingText != null && !northCalibrated) {
+            final String reading = String.format(java.util.Locale.US, "وجّه الهاتف نحو الشمال الجغرافي — الاتجاه %.0f°", trueAzimuth);
+            runOnUiThread(() -> { if (headingText != null && !northCalibrated) headingText.setText(reading); });
+        }
     }
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     private void initializeAr() {
+        if (initializing || session != null || isFinishing()) return;
+        initializing = true;
         try {
             ArCoreApk.Availability availability = ArCoreApk.getInstance().checkAvailability(this);
             if (availability.isTransient()) {
+                initializing = false;
                 status.setText("جارٍ التحقق من دعم ARCore...");
                 status.postDelayed(this::initializeAr, 800);
                 return;
             }
             if (!availability.isSupported()) {
+                initializing = false;
                 showError("هذا الجهاز لا يدعم ARCore.");
                 return;
             }
             ArCoreApk.InstallStatus installStatus = ArCoreApk.getInstance().requestInstall(this, !installRequested);
             if (installStatus == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
                 installRequested = true;
+                initializing = false;
                 return;
             }
             session = new Session(this);
@@ -242,13 +305,16 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             config.setPlaneFindingMode(Config.PlaneFindingMode.HORIZONTAL);
             session.configure(config);
             sessionConfigured = true;
-            if (cameraTexture >= 0) surface.queueEvent(() -> session.setCameraTextureName(cameraTexture));
+            initializing = false;
+            if (cameraTexture >= 0) surface.queueEvent(() -> { if (session != null) session.setCameraTextureName(cameraTexture); });
             status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
             if (activityResumed) resumeArSession();
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
                  UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException e) {
+            initializing = false;
             showError("تعذر تشغيل ARCore: " + e.getMessage());
         } catch (Exception e) {
+            initializing = false;
             showError("فشل تهيئة الواقع المعزز: " + e.getMessage());
         }
     }
@@ -263,6 +329,12 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (requestCode == CAMERA_REQUEST) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) initializeAr();
             else showError("يلزم السماح باستخدام الكاميرا لتشغيل AR.");
+        } else if (requestCode == LOCATION_REQUEST) {
+            if (results.length > 0 && (results[0] == PackageManager.PERMISSION_GRANTED ||
+                    (results.length > 1 && results[1] == PackageManager.PERMISSION_GRANTED))) {
+                if (refreshDeclination()) updateStatus("تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
+                else updateStatus("لم يتوفر موقع حديث بعد. فعّل GPS وانتظر تثبيت الموقع.");
+            } else updateStatus("يلزم السماح بالموقع لحساب الشمال الجغرافي بصورة صحيحة.");
         }
     }
 
@@ -339,11 +411,19 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             frame.getCamera().getProjectionMatrix(projectionMatrix, 0, 0.1f, 100f);
             frame.getCamera().getViewMatrix(viewMatrix, 0);
             float[] q = frame.getCamera().getPose().getRotationQuaternion();
+            // Camera yaw in the ARCore world coordinate frame.
             arCameraYaw = (float)Math.atan2(2.0 * (q[3]*q[1] + q[0]*q[2]), 1.0 - 2.0 * (q[1]*q[1] + q[2]*q[2]));
-            if (northCalibrated && !Float.isNaN(trueAzimuth)) northYaw = arCameraYaw - (float)Math.toRadians(trueAzimuth);
+            if (northCalibrated && !northAligned && !Float.isNaN(trueAzimuth) && !Float.isNaN(calibrationBias)) {
+                float correctedHeading = normalizeDegrees(trueAzimuth - calibrationBias);
+                northYaw = arCameraYaw - (float)Math.toRadians(correctedHeading);
+                northAligned = true;
+                updateStatus("تم ربط اتجاه الرسم بالشمال الجغرافي. ابحث عن سطح أفقي ثم المسه لتثبيت A.");
+            }
             processTap(frame);
             drawLandGeometry();
-            if (originAnchor == null) updateStatus(northCalibrated ? "ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A." : "وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
+            if (originAnchor == null && !northCalibrated) updateStatus("وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
+            else if (originAnchor == null && !northAligned) updateStatus("جارٍ محاذاة اتجاه الشمال؛ أبقِ الهاتف ثابتاً لحظة.");
+            else if (originAnchor == null) updateStatus("ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A.");
         } catch (Throwable t) {
             android.util.Log.e("SEWER_AR", "AR frame failed", t);
         }
@@ -357,6 +437,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         }
         if (originAnchor != null) {
             updateStatus("تم تثبيت القطعة. أعد فتح AR لإعادة اختيار نقطة A.");
+            return;
+        }
+        if (!northCalibrated || !northAligned) {
+            updateStatus("عاير الشمال الجغرافي وانتظر محاذاة الاتجاه قبل تثبيت النقطة A.");
             return;
         }
         try {
@@ -402,9 +486,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (originAnchor == null || originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 3) return;
         float[] anchorPose = new float[16];
         originAnchor.getPose().toMatrix(anchorPose, 0);
+        // Place the geometry at A and rotate its E/N frame into ARCore world north.
         Matrix.setIdentityM(modelMatrix, 0);
         Matrix.translateM(modelMatrix, 0, anchorPose[12], anchorPose[13], anchorPose[14]);
-        float angle = northCalibrated && !Float.isNaN(northYaw) ? northYaw : 0f;
+        float angle = northAligned && !Float.isNaN(northYaw) ? -northYaw : 0f;
         Matrix.rotateM(modelMatrix, 0, (float)Math.toDegrees(angle), 0f, 1f, 0f);
         Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
         Matrix.multiplyMM(mvpMatrix, 0, mvpMatrix, 0, modelMatrix, 0);
