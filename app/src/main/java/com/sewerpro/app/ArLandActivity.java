@@ -211,7 +211,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             return;
         }
         if (!refreshDeclination()) {
-            updateStatus("تعذر تحديد موقع حديث لحساب الشمال الجغرافي. فعّل GPS وانتظر تحديد الموقع ثم حاول مجدداً.");
+            updateStatus("جارٍ طلب موقع حديث لحساب الشمال الجغرافي...");
+            requestFreshLocation();
             return;
         }
         if (Float.isNaN(trueAzimuth)) {
@@ -251,6 +252,44 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         } catch (Exception ignored) {
             declinationDegrees = Float.NaN;
             return false;
+        }
+    }
+
+    private void requestFreshLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (lm == null) { updateStatus("خدمة الموقع غير متاحة على الهاتف."); return; }
+        android.location.LocationListener listener = new android.location.LocationListener() {
+            @Override public void onLocationChanged(Location location) {
+                try {
+                    declinationDegrees = new GeomagneticField((float)location.getLatitude(),
+                            (float)location.getLongitude(), (float)location.getAltitude(),
+                            System.currentTimeMillis()).getDeclination();
+                    updateStatus("تم تحديد موقع حديث. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
+                } catch (Exception e) {
+                    declinationDegrees = Float.NaN;
+                    updateStatus("تعذر حساب الانحراف المغناطيسي من الموقع الحالي.");
+                } finally {
+                    try { lm.removeUpdates(this); } catch (Exception ignored) {}
+                }
+            }
+            @Override public void onProviderEnabled(String provider) {}
+            @Override public void onProviderDisabled(String provider) {}
+            @Override public void onStatusChanged(String provider, int status, android.os.Bundle extras) {}
+        };
+        try {
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, getMainLooper());
+            } else if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, listener, getMainLooper());
+            } else {
+                updateStatus("فعّل GPS أو خدمة الموقع ثم حاول معايرة الشمال.");
+            }
+        } catch (SecurityException e) {
+            updateStatus("اسمح بصلاحية الموقع لحساب الشمال الجغرافي.");
+        } catch (Exception e) {
+            updateStatus("تعذر طلب الموقع الحالي. تحقق من تفعيل GPS.");
         }
     }
 
@@ -307,6 +346,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             sessionConfigured = true;
             initializing = false;
             if (cameraTexture >= 0) surface.queueEvent(() -> { if (session != null) session.setCameraTextureName(cameraTexture); });
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                    checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+            } else if (!refreshDeclination()) requestFreshLocation();
             status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
             if (activityResumed) resumeArSession();
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
@@ -332,8 +375,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         } else if (requestCode == LOCATION_REQUEST) {
             if (results.length > 0 && (results[0] == PackageManager.PERMISSION_GRANTED ||
                     (results.length > 1 && results[1] == PackageManager.PERMISSION_GRANTED))) {
-                if (refreshDeclination()) updateStatus("تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
-                else updateStatus("لم يتوفر موقع حديث بعد. فعّل GPS وانتظر تثبيت الموقع.");
+                if (!refreshDeclination()) requestFreshLocation();
+                else updateStatus("تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
             } else updateStatus("يلزم السماح بالموقع لحساب الشمال الجغرافي بصورة صحيحة.");
         }
     }
