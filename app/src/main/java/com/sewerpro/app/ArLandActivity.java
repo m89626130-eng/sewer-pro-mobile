@@ -456,26 +456,31 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     }
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        GLES20.glClearColor(0f, 0f, 0f, 1f);
-        cameraProgram = createProgram(CAMERA_VERTEX, CAMERA_FRAGMENT);
-        lineProgram = createProgram(LINE_VERTEX, LINE_FRAGMENT);
-        cameraPosition = GLES20.glGetAttribLocation(cameraProgram, "aPosition");
-        cameraUv = GLES20.glGetAttribLocation(cameraProgram, "aTexCoord");
-        cameraSampler = GLES20.glGetUniformLocation(cameraProgram, "sTexture");
-        linePosition = GLES20.glGetAttribLocation(lineProgram, "aPosition");
-        lineMvp = GLES20.glGetUniformLocation(lineProgram, "uMvp");
-        lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
-        cameraTexture = createCameraTexture();
-        cameraTextureCreated = cameraTexture >= 0;
-        cameraTextureReady = false;
-        float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
-        float[] uv = {0,1, 1,1, 0,0, 1,0};
-        cameraVertices = buffer(quad);
-        cameraUvs = buffer(uv);
-        if (session != null) {
-            configureCameraTextureAndResume();
-        } else {
-            updateStatus("تم تجهيز سطح الكاميرا؛ جارٍ تهيئة ARCore...");
+        try {
+            GLES20.glClearColor(0f, 0f, 0f, 1f);
+            cameraProgram = createProgram(CAMERA_VERTEX, CAMERA_FRAGMENT);
+            lineProgram = createProgram(LINE_VERTEX, LINE_FRAGMENT);
+            cameraPosition = GLES20.glGetAttribLocation(cameraProgram, "aPosition");
+            cameraUv = GLES20.glGetAttribLocation(cameraProgram, "aTexCoord");
+            cameraSampler = GLES20.glGetUniformLocation(cameraProgram, "sTexture");
+            linePosition = GLES20.glGetAttribLocation(lineProgram, "aPosition");
+            lineMvp = GLES20.glGetUniformLocation(lineProgram, "uMvp");
+            lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
+            cameraTexture = createCameraTexture();
+            cameraTextureCreated = cameraTexture >= 0;
+            cameraTextureReady = false;
+            if (!cameraTextureCreated) throw new RuntimeException("تعذر إنشاء سطح بث الكاميرا");
+            float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
+            float[] uv = {0,1, 1,1, 0,0, 1,0};
+            cameraVertices = buffer(quad);
+            cameraUvs = buffer(uv);
+            int glError = GLES20.glGetError();
+            if (glError != GLES20.GL_NO_ERROR) throw new RuntimeException("OpenGL error 0x" + Integer.toHexString(glError));
+            updateStatus("تم إنشاء سطح عرض الكاميرا؛ جارٍ ربطه بـ ARCore...");
+            if (session != null) configureCameraTextureAndResume();
+        } catch (Throwable t) {
+            android.util.Log.e("SEWER_AR", "OpenGL surface initialization failed", t);
+            updateStatus("تعذر تهيئة عرض الكاميرا: " + t.getClass().getSimpleName() + " — " + String.valueOf(t.getMessage()));
         }
     }
 
@@ -492,7 +497,12 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
 
     @Override public void onDrawFrame(GL10 gl) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-        if (session == null || !sessionRunning) return;
+        if (session == null || !sessionRunning) {
+            if (session == null) updateStatus("بانتظار إنشاء جلسة ARCore...");
+            else if (!cameraTextureCreated) updateStatus("بانتظار إنشاء سطح بث الكاميرا...");
+            else updateStatus("جلسة ARCore غير مشغّلة؛ جارٍ انتظار ربط الكاميرا...");
+            return;
+        }
         try {
             Frame frame = session.update();
             drawCamera(frame);
