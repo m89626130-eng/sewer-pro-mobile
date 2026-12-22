@@ -4227,6 +4227,7 @@ maptilersdk.config.session = false;
  function arkanExtractFC(){return {type:'FeatureCollection',features:arkanExtractItems()};}
  function arkanEnsureExtractLayers(){
   if(!map||!map.isStyleLoaded())return;
+  arkanBindExtractSelection();
   if(!map.getSource('arkanManualExtract'))map.addSource('arkanManualExtract',{type:'geojson',data:arkanExtractFC()});
   if(!map.getLayer('arkanManualExtractFill'))map.addLayer({id:'arkanManualExtractFill',type:'fill',source:'arkanManualExtract',filter:['==','$type','Polygon'],paint:{'fill-color':'#f59e0b','fill-opacity':0.22}});
   if(!map.getLayer('arkanManualExtractLine'))map.addLayer({id:'arkanManualExtractLine',type:'line',source:'arkanManualExtract',paint:{'line-color':'#e00016','line-width':4,'line-opacity':0.98}});
@@ -4381,6 +4382,59 @@ maptilersdk.config.session = false;
  el('arkanExportExtractGeoJSON')?.addEventListener('click',arkanExportExtract);
  el('arkanExportVisibleRegion')?.addEventListener('click',async()=>{const st=el('arkanExtractStatus');if(st)st.textContent='جارٍ تحديث بيانات المنطقة الظاهرة قبل التصدير...';const ok=await arkanLoadOsmOverlays(true);if(ok)arkanAutoExtract();arkanExportExtract();});
  el('arkanClearExtract')?.addEventListener('click',()=>{arkanPersistExtractItems([]);arkanRefreshExtract();el('arkanExtractStatus').textContent='تم مسح العناصر المحددة يدوياً.';});
+
+ // Select and delete an individual main aerial drawing (polygon or open line).
+ let arkanSelectedExtractFeature=null, arkanExtractTrashMarker=null;
+ function arkanHideExtractSelection(){
+  if(arkanExtractTrashMarker){arkanExtractTrashMarker.remove();arkanExtractTrashMarker=null;}
+  arkanSelectedExtractFeature=null;
+  try{const src=map.getSource('arkanManualExtractSelected');if(src)src.setData({type:'FeatureCollection',features:[]});}catch(_){}
+ }
+ function arkanShowExtractSelection(feature,lngLat){
+  arkanHideExtractSelection();arkanSelectedExtractFeature=feature;
+  const selected={type:'FeatureCollection',features:[JSON.parse(JSON.stringify(feature))]};
+  try{
+   if(!map.getSource('arkanManualExtractSelected'))map.addSource('arkanManualExtractSelected',{type:'geojson',data:selected});
+   else map.getSource('arkanManualExtractSelected').setData(selected);
+   if(!map.getLayer('arkanManualExtractSelectedFill'))map.addLayer({id:'arkanManualExtractSelectedFill',type:'fill',source:'arkanManualExtractSelected',filter:['==','$type','Polygon'],paint:{'fill-color':'#facc15','fill-opacity':0.18}});
+   if(!map.getLayer('arkanManualExtractSelectedLine'))map.addLayer({id:'arkanManualExtractSelectedLine',type:'line',source:'arkanManualExtractSelected',paint:{'line-color':'#facc15','line-width':6,'line-dasharray':[2,1]}});
+  }catch(err){console.warn('main drawing selection highlight',err);}
+  const btn=document.createElement('button');btn.type='button';btn.textContent='🗑️';btn.title='حذف الرسم الرئيسي المحدد فقط';
+  btn.style.cssText='width:44px;height:44px;border:2px solid #fff;border-radius:50%;background:#dc2626;color:#fff;font-size:22px;box-shadow:0 2px 9px #000b;cursor:pointer';
+  btn.addEventListener('click',ev=>{
+   ev.preventDefault();ev.stopPropagation();
+   if(!arkanSelectedExtractFeature)return;
+   const target=arkanSelectedExtractFeature,tid=target.id,geom=JSON.stringify(target.geometry||{});
+   const items=arkanExtractItems();
+   const next=items.filter(x=>{
+    if(tid!==undefined&&tid!==null&&x.id!==undefined&&x.id!==null)return String(x.id)!==String(tid);
+    return JSON.stringify(x.geometry||{})!==geom;
+   });
+   arkanPersistExtractItems(next);arkanHideExtractSelection();arkanRefreshExtract();
+   const st=el('arkanExtractStatus');if(st)st.textContent='تم حذف الرسم الرئيسي المحدد من الصورة الجوية فقط.';
+   map.getCanvas().style.cursor='';
+  });
+  arkanExtractTrashMarker=new maptilersdk.Marker({element:btn,anchor:'bottom'}).setLngLat(lngLat).addTo(map);
+  map.getCanvas().style.cursor='pointer';
+ }
+ function arkanBindExtractSelection(){
+  if(map.__arkanManualExtractSelectionBound)return;
+  map.__arkanManualExtractSelectionBound=true;
+  map.on('click',e=>{
+   if(arkanExtractMode)return;
+   const layers=['arkanManualExtractFill','arkanManualExtractLine'].filter(id=>map.getLayer(id));
+   if(!layers.length)return;
+   const hits=map.queryRenderedFeatures(e.point,{layers});
+   if(!hits.length){arkanHideExtractSelection();return;}
+   const f=hits[0];arkanShowExtractSelection(f,e.lngLat);
+   const st=el('arkanExtractStatus');if(st)st.textContent='تم تحديد الرسم الرئيسي. اضغط أيقونة سلة المهملات لحذفه.';
+  });
+  map.on('mouseenter','arkanManualExtractLine',()=>{if(!arkanExtractMode)map.getCanvas().style.cursor='pointer';});
+  map.on('mouseleave','arkanManualExtractLine',()=>{if(!arkanExtractTrashMarker&&!arkanExtractMode)map.getCanvas().style.cursor='';});
+  map.on('mouseenter','arkanManualExtractFill',()=>{if(!arkanExtractMode)map.getCanvas().style.cursor='pointer';});
+  map.on('mouseleave','arkanManualExtractFill',()=>{if(!arkanExtractTrashMarker&&!arkanExtractMode)map.getCanvas().style.cursor='';});
+ }
+
  map.on('style.load',()=>setTimeout(arkanRefreshExtract,100));
 
  el('mapLayerExportToggle')?.addEventListener('click',()=>{const p=el('arkanLayerExportPanel');if(p){p.hidden=!p.hidden;if(!p.hidden){setTimeout(()=>{map.resize();map.once('idle',()=>{});},80);const st=el('arkanExtractStatus');if(st)st.textContent='الخلفية الجوية هي خريطة الأقمار الصناعية أعلاه. حرّكها وحدد المنطقة ثم استخرج البيانات؛ الطرق الحمراء والمباني تظهر عند توفر بيانات OSM.';/* لا يبدأ أي استخراج تلقائي عند فتح لوحة الطبقات؛ يبدأ من زر الاستخراج فقط. */}}});
