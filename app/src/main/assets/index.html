@@ -4385,7 +4385,8 @@ maptilersdk.config.session = false;
    const lineName=(el('arkanManualLineName')?.value||'').trim()||'خط مرسوم يدوياً';
    all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'LineString',coordinates:raw},properties:{kind:'manual-line',source:'manual',name:lineName,geometryType:'الخط المفتوح',geometryRole:'open-polyline'}});
   }else{
-   let pts=raw,geometryType=arkanClassifyShape(raw),shape=arkanSelectedGeometryType;\n   if(shape==='auto'){const detected={'المستطيل':'rectangle','المربع':'square','شبه المنحرف':'trapezoid','الدائري':'circle','المثلث':'triangle','الرباعي':'quadrilateral','غير المنتظم':'quadrilateral'};shape=detected[geometryType]||'quadrilateral';const sel=el('arkanManualShapeType');if(sel)sel.value=shape;arkanSelectedGeometryType=shape;arkanRenderShapeFields();}
+   let pts=raw,geometryType=arkanClassifyShape(raw),shape=arkanSelectedGeometryType;
+   if(shape==='auto'){const detected={'المستطيل':'rectangle','المربع':'square','شبه المنحرف':'trapezoid','الدائري':'circle','المثلث':'triangle','الرباعي':'quadrilateral','غير المنتظم':'quadrilateral'};shape=detected[geometryType]||'quadrilateral';const sel=el('arkanManualShapeType');if(sel)sel.value=shape;arkanSelectedGeometryType=shape;arkanRenderShapeFields();}
    const toPx=p=>map.project({lng:p[0],lat:p[1]}),fromPx=p=>{const q=map.unproject(p);return[q.lng,q.lat];};
    if(shape!=='auto'){
     const q=raw.map(toPx),a=q[0],b=q[1],dx=b.x-a.x,dy=b.y-a.y;
