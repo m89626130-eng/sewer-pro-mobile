@@ -1389,9 +1389,20 @@ a{color:#f0a0ae}
      <button type="button" class="btn" id="arkanStopExtract" disabled>إيقاف</button>
     </div>
     <div id="arkanExtractManualTools" hidden style="padding:10px;border:1px solid #666;border-radius:9px;margin:8px 0">
-     <div style="font-size:13px;margin-bottom:8px">ارسم حدود الشكل بالنقاط وسيُحدّد النوع تلقائياً، أو اختر رسم الخط المفتوح.</div>
+     <div style="font-size:13px;margin-bottom:8px">اختر نوع الشكل أولاً؛ يتغير نمط الرسم تلقائياً على الصورة الجوية. الخط المفتوح لا يُغلق عند الإنهاء.</div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+      <label style="font-size:12px">نوع الشكل الهندسي
+       <select id="arkanManualShapeType" style="width:100%;padding:9px;background:#171a20;color:#fff;border:1px solid #777;border-radius:7px">
+        <option value="auto">تلقائي حسب النقاط</option><option value="rectangle">مستطيل</option><option value="square">مربع</option><option value="trapezoid">شبه منحرف</option><option value="circle">دائري</option><option value="triangle">مثلث</option><option value="quadrilateral">رباعي غير منتظم</option>
+       </select>
+      </label>
+      <label style="font-size:12px">اسم الخط
+       <input id="arkanManualLineName" type="text" placeholder="اسم الخط (اختياري)" style="width:100%;padding:9px;background:#171a20;color:#fff;border:1px solid #777;border-radius:7px">
+      </label>
+     </div>
+     <div style="font-size:11px;color:#cbd5e1;line-height:1.7;margin-bottom:8px">المستطيل/المربع/الدائرة: نقطتان؛ شبه المنحرف/المثلث: ثلاث نقاط؛ الرباعي غير المنتظم: أربع نقاط. يمكنك تحريك الخريطة والتكبير قبل بدء الرسم.</div>
      <div style="display:flex;gap:7px;flex-wrap:wrap">
-      <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ رسم شكل هندسي</button>
+      <button type="button" class="btn btn-primary" id="arkanDrawSector">＋ رسم الشكل المختار</button>
       <button type="button" class="btn btn-primary" id="arkanDrawRoad">＋ رسم خط مفتوح</button>
       <button type="button" class="btn btn-green" id="arkanFinishExtract" hidden>✓ إنهاء الرسم</button>
       <button type="button" class="btn" id="arkanCancelExtract">إلغاء الرسم</button>
@@ -4198,7 +4209,7 @@ maptilersdk.config.session = false;
 
  // Export Map: automatic map-data extraction and manual digitizing.
  const ARKAN_EXTRACT_KEY='arkan_export_map_features_v1';
- let arkanExtractMode=null,arkanExtractPoints=[],arkanExtractStopRequested=false;
+ let arkanExtractMode=null,arkanExtractPoints=[],arkanExtractStopRequested=false,arkanSelectedGeometryType='auto';
  function arkanExtractItems(){try{return JSON.parse(localStorage.getItem(ARKAN_EXTRACT_KEY)||'[]');}catch(_){return [];}}
  function arkanPersistExtractItems(items){localStorage.setItem(ARKAN_EXTRACT_KEY,JSON.stringify(items));}
  function arkanExtractFC(){return {type:'FeatureCollection',features:arkanExtractItems()};}
@@ -4211,8 +4222,11 @@ maptilersdk.config.session = false;
  function arkanRefreshExtract(){if(!map)return;if(!map.isStyleLoaded()){setTimeout(arkanRefreshExtract,250);return;}arkanEnsureExtractLayers();map.getSource('arkanManualExtract')?.setData(arkanExtractFC());}
  function arkanStartExtract(kind){
   arkanExtractMode=kind==='road'?'line':'shape';arkanExtractPoints=[];
+  arkanSelectedGeometryType=arkanExtractMode==='line'?'line':(el('arkanManualShapeType')?.value||'auto');
   const done=el('arkanFinishExtract');if(done)done.hidden=false;
-  const st=el('arkanExtractManualStatus');if(st)st.textContent=arkanExtractMode==='line'?'حدد نقطتي البداية والنهاية، وأضف نقاطاً وسيطة للمسار المتعرج. لن تُوصل النهاية بالبداية.':'حدد 3 نقاط أو أكثر حول حدود الشكل؛ سيُصنّف النوع تلقائياً عند الإنهاء.';
+  const required={rectangle:2,square:2,circle:2,trapezoid:3,triangle:3,quadrilateral:4};
+  const count=required[arkanSelectedGeometryType];
+  const st=el('arkanExtractManualStatus');if(st)st.textContent=arkanExtractMode==='line'?'حدد نقطتي البداية والنهاية وأضف نقاطاً وسيطة. الخط مفتوح ولا يُغلق عند الإنهاء.':(count?'حدد '+count+' نقاط حسب ترتيب الشكل المختار؛ سيظهر الشكل تلقائياً.':'حدد نقاط حدود الشكل؛ سيُصنّف النوع تلقائياً عند الإنهاء.');
   if(map)map.getCanvas().style.cursor='crosshair';
  }
  function arkanCancelExtract(){
@@ -4246,14 +4260,36 @@ maptilersdk.config.session = false;
  }
  function arkanFinishExtract(){
   if(!arkanExtractMode)return;
-  const kind=arkanExtractMode,pts=arkanExtractPoints.map(p=>[p.lng,p.lat]);
-  if(kind==='line'&&pts.length<2){el('arkanExtractManualStatus').textContent='الخط المفتوح يحتاج نقطتين على الأقل.';return;}
-  if(kind==='shape'&&pts.length<3){el('arkanExtractManualStatus').textContent='الشكل الهندسي يحتاج ثلاث نقاط على الأقل.';return;}
+  const kind=arkanExtractMode,raw=arkanExtractPoints.map(p=>[p.lng,p.lat]);
+  if(kind==='line'&&raw.length<2){el('arkanExtractManualStatus').textContent='الخط المفتوح يحتاج نقطتين على الأقل.';return;}
+  if(kind==='shape'&&raw.length<3&&arkanSelectedGeometryType==='auto'){el('arkanExtractManualStatus').textContent='الشكل الهندسي يحتاج ثلاث نقاط على الأقل.';return;}
   const all=arkanExtractItems(),stamp=Date.now();
   if(kind==='line'){
-   all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'LineString',coordinates:pts},properties:{kind:'manual-line',source:'manual',name:'خط مرسوم يدوياً',geometryType:'الخط المفتوح',geometryRole:'open-polyline'}});
+   const lineName=(el('arkanManualLineName')?.value||'').trim()||'خط مرسوم يدوياً';
+   all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'LineString',coordinates:raw},properties:{kind:'manual-line',source:'manual',name:lineName,geometryType:'الخط المفتوح',geometryRole:'open-polyline'}});
   }else{
-   const geometryType=arkanClassifyShape(pts),ring=[...pts,pts[0]];
+   let pts=raw,geometryType=arkanClassifyShape(raw),shape=arkanSelectedGeometryType;
+   const toPx=p=>map.project({lng:p[0],lat:p[1]}),fromPx=p=>{const q=map.unproject(p);return[q.lng,q.lat];};
+   if(shape!=='auto'){
+    const q=raw.map(toPx),a=q[0],b=q[1],dx=b.x-a.x,dy=b.y-a.y;
+    if(shape==='rectangle'||shape==='square'){
+     if(raw.length<2){el('arkanExtractManualStatus').textContent='حدد نقطتين متقابلتين.';return;}
+     let w=Math.abs(dx),h=Math.abs(dy);if(shape==='square'){const side=Math.max(w,h),sx=Math.sign(dx||1),sy=Math.sign(dy||1);pts=[[a.x,a.y],[a.x+sx*side,a.y],[a.x+sx*side,a.y+sy*side],[a.x,a.y+sy*side]].map(fromPx);}else{pts=[[a.x,a.y],[b.x,a.y],[b.x,b.y],[a.x,b.y]].map(fromPx);}
+     geometryType=shape==='square'?'المربع':'المستطيل';
+    }else if(shape==='circle'){
+     if(raw.length<2){el('arkanExtractManualStatus').textContent='حدد مركز الدائرة ثم نقطة على محيطها.';return;}
+     const radius=Math.hypot(dx,dy);pts=Array.from({length:72},(_,i)=>fromPx({x:a.x+radius*Math.cos(i*2*Math.PI/72),y:a.y+radius*Math.sin(i*2*Math.PI/72)}));geometryType='الدائري';
+    }else if(shape==='triangle'){
+     if(raw.length<3){el('arkanExtractManualStatus').textContent='حدد نقطتي القاعدة ثم رأس المثلث.';return;}pts=raw.slice(0,3);geometryType='المثلث';
+    }else if(shape==='trapezoid'){
+     if(raw.length<3){el('arkanExtractManualStatus').textContent='حدد طرفي القاعدة ثم نقطة منتصف القاعدة المقابلة.';return;}
+     const c=q[2],vx=dx,vy=dy,len=Math.hypot(vx,vy)||1,px=-vy/len,py=vx/len,half=Math.hypot(dx,dy)*.35;
+     pts=[a,b,{x:c.x+px*half,y:c.y+py*half},{x:c.x-px*half,y:c.y-py*half}].map(fromPx);geometryType='شبه المنحرف';
+    }else if(shape==='quadrilateral'){
+     if(raw.length<4){el('arkanExtractManualStatus').textContent='حدد أربعة أركان للرباعي غير المنتظم.';return;}pts=raw.slice(0,4);geometryType='الرباعي غير المنتظم';
+    }
+   }else if(pts.length<3){el('arkanExtractManualStatus').textContent='الشكل الهندسي يحتاج ثلاث نقاط على الأقل.';return;}
+   const ring=[...pts,pts[0]];
    all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'Polygon',coordinates:[ring]},properties:{kind:'manual-shape',source:'manual',name:'شكل مرسوم يدوياً',geometryType,geometryRole:'closed-shape-polygon'}});
   }
   arkanPersistExtractItems(all);arkanRefreshExtract();
