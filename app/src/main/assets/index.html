@@ -2138,6 +2138,7 @@ $('roadExportPdf').addEventListener('click',()=>{
  win.document.open();win.document.write(body);win.document.close();
  setTimeout(()=>{try{win.focus();win.print();}catch(e){roadStatus('تعذرت طباعة التقرير: '+e.message,'error');}},350);
 });
+</script>
  
 <style id="ARKAN_MAP_CONTROLS_RED_YELLOW_RESTORE_V1">
 /* Restore visible map zoom and compass controls: red housing, yellow symbols */
