@@ -2305,6 +2305,57 @@ $('roadExportPdf').addEventListener('click',()=>{
 <script id="land-gps-finish-below-aerial-mount-v2">
 (function(){function place(){var bar=document.getElementById('landGpsFinishBar');var stage=document.querySelector('.arkan-map-stage');if(bar&&stage&&bar.parentElement===stage){stage.parentNode.insertBefore(bar,stage.nextSibling);}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',place,{once:true});else place();})();
 <\/script>
+
+<style id="arkan-element-type-neutral-field-final">
+/* نوع العنصر: نفس مظهر حقول الإدخال الداكنة، مع إبقاء نقاط الأنواع ملونة */
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeTrigger,
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices,
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices button{
+  background:#252930!important;
+  background-color:#252930!important;
+  color:#f1f4f8!important;
+  border-color:#5a606b!important;
+  box-shadow:none!important;
+}
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeTrigger{
+  border:1px solid #5a606b!important;
+  border-radius:9px!important;
+  min-height:44px!important;
+  padding:9px 11px!important;
+}
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices{
+  border:1px solid #5a606b!important;
+  border-radius:9px!important;
+  overflow:hidden!important;
+}
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices button{
+  min-height:44px!important;
+  border:0!important;
+  border-bottom:1px solid #454b55!important;
+  border-radius:0!important;
+  text-align:right!important;
+}
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices button:hover,
+#arkanParcelDistribution .apd-type-select-wrap #apdTypeChoices button:focus{
+  background:#303943!important;
+  background-color:#303943!important;
+}
+#arkanParcelDistribution #apdTypeCurrent,
+#arkanParcelDistribution #apdTypeChoices button{
+  display:flex!important;align-items:center!important;gap:8px!important;
+}
+#arkanParcelDistribution #apdTypeCurrent i,
+#arkanParcelDistribution #apdTypeChoices button i{
+  width:13px!important;height:13px!important;min-width:13px!important;
+  border-radius:50%!important;border:1.5px solid #fff!important;
+  display:inline-block!important;flex:0 0 13px!important;
+}
+#arkanParcelDistribution #apdTypeChoices button[data-apd-type="light"] i{background:#16a34a!important}
+#arkanParcelDistribution #apdTypeChoices button[data-apd-type="net"] i{background:#9333ea!important}
+#arkanParcelDistribution #apdTypeChoices button[data-apd-type="lighting"] i{background:#2563eb!important}
+#arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"] i{background:#f97316!important}
+</style>
+
 </body></html>`;
  const win=window.open('','_blank');
  if(!win){roadStatus('اسمح بفتح نافذة التقرير ثم أعد المحاولة.','error');return;}
