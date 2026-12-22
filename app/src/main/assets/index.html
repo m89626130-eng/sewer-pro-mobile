@@ -2487,7 +2487,7 @@ $('roadExportPdf').addEventListener('click',()=>{
 const $=id=>document.getElementById(id);
 let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
 const types=[['light','عمود إنارة','#16a34a'],['net','عمود نت','#9333ea'],['lighting','عمود ضوئي','#2563eb']];
-const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['manual','يدوي']];
+const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['line','خط'],['manual','يدوي']];
 function ensurePanel(){
  const mapEl=$('map');const host=mapEl?.parentElement||$('mapPage')||document.querySelector('[data-page="map"]');
  if(!host||$('arkanParcelDistribution'))return;
@@ -2538,6 +2538,9 @@ function makePoints(poly,method,spacing,rowSpacing,inset){
   for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],len=segDist(a,b),n=Math.max(1,Math.floor(len/spacing));for(let j=0;j<n;j++){const t=j/n;add({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}
  }else if(method==='path'){
   const y=(minY+maxY)/2;for(let x=minX;x<=maxX;x+=spacing)add({x,y});
+ }else if(method==='line'){
+  /* Single straight row through the parcel centre, spaced by the column interval. */
+  const y=(minY+maxY)/2;for(let x=minX+inset;x<=maxX-inset;x+=spacing)add({x,y});
  }else if(method==='circular'){
   const cx=poly.reduce((a,p)=>a+p.x,0)/poly.length,cy=poly.reduce((a,p)=>a+p.y,0)/poly.length,r=Math.max(spacing,rowSpacing);for(let rad=r;rad<Math.max(maxX-minX,maxY-minY);rad+=rowSpacing){const n=Math.max(8,Math.ceil(2*Math.PI*rad/spacing));for(let j=0;j<n;j++){const t=2*Math.PI*j/n;add({x:cx+rad*Math.cos(t),y:cy+rad*Math.sin(t)});}}
   add({x:cx,y:cy});
