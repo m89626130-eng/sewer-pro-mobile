@@ -76,7 +76,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private float tapX, tapY;
     private boolean tapPending;
     private Anchor originAnchor;
-    private int cameraTexture = -1;
+    private volatile int cameraTexture = -1;
+    // Creation and ARCore binding are separate lifecycle states.
+    private volatile boolean cameraTextureCreated;
     private volatile boolean cameraTextureReady;
     private volatile boolean sessionRunning;
     private volatile boolean resumePending;
@@ -355,7 +357,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             } else if (!refreshDeclination()) requestFreshLocation();
             status.setText("جارٍ تهيئة كاميرا AR... انتظر لحظة.");
             // ARCore must receive the current GL external texture before Session.resume().
-            if (cameraTextureReady && cameraTexture >= 0) {
+            if (cameraTextureCreated && cameraTexture >= 0) {
                 surface.queueEvent(() -> configureCameraTextureAndResume());
             } else {
                 resumePending = true;
@@ -396,7 +398,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (sensorManager != null && rotationSensor != null) sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
         if (surface != null) surface.onResume();
         if (session == null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) initializeAr();
-        else if (cameraTextureReady) surface.queueEvent(() -> configureCameraTextureAndResume());
+        else if (cameraTextureCreated && cameraTexture >= 0) surface.queueEvent(() -> configureCameraTextureAndResume());
         else resumePending = true;
     }
 
@@ -425,7 +427,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
 
     private void resumeArSession() {
         if (session == null || !activityResumed) return;
-        if (!cameraTextureReady || cameraTexture < 0) {
+        if (!cameraTextureCreated || cameraTexture < 0) {
             resumePending = true;
             updateStatus("بانتظار تهيئة سطح عرض الكاميرا...");
             return;
@@ -464,6 +466,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         lineMvp = GLES20.glGetUniformLocation(lineProgram, "uMvp");
         lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
         cameraTexture = createCameraTexture();
+        cameraTextureCreated = cameraTexture >= 0;
         cameraTextureReady = false;
         float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
         float[] uv = {0,1, 1,1, 0,0, 1,0};
