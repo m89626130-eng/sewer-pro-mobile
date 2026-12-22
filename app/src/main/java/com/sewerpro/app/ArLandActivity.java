@@ -77,6 +77,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private boolean tapPending;
     private Anchor originAnchor;
     private int cameraTexture = -1;
+    private volatile boolean cameraTextureReady;
+    private volatile boolean sessionRunning;
+    private volatile boolean resumePending;
+    private volatile String lastFrameError = "";
     private int cameraProgram, lineProgram;
     private int cameraPosition, cameraUv, cameraSampler;
     private int linePosition, lineMvp, lineColor;
@@ -345,13 +349,18 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             session.configure(config);
             sessionConfigured = true;
             initializing = false;
-            if (cameraTexture >= 0) surface.queueEvent(() -> { if (session != null) session.setCameraTextureName(cameraTexture); });
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
                     checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
             } else if (!refreshDeclination()) requestFreshLocation();
-            status.setText("حرّك الهاتف ببطء حتى تظهر نقاط اكتشاف السطح، ثم المس سطح الأرض لتثبيت A.");
-            if (activityResumed) resumeArSession();
+            status.setText("جارٍ تهيئة كاميرا AR... انتظر لحظة.");
+            // ARCore must receive the current GL external texture before Session.resume().
+            if (cameraTextureReady && cameraTexture >= 0) {
+                surface.queueEvent(() -> configureCameraTextureAndResume());
+            } else {
+                resumePending = true;
+                updateStatus("جارٍ تشغيل واجهة الكاميرا...");
+            }
         } catch (UnavailableArcoreNotInstalledException | UnavailableApkTooOldException |
                  UnavailableSdkTooOldException | UnavailableDeviceNotCompatibleException e) {
             initializing = false;
@@ -387,19 +396,50 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (sensorManager != null && rotationSensor != null) sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
         if (surface != null) surface.onResume();
         if (session == null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) initializeAr();
-        else resumeArSession();
+        else if (cameraTextureReady) surface.queueEvent(() -> configureCameraTextureAndResume());
+        else resumePending = true;
+    }
+
+    // Called only on the GLSurfaceView GL thread, after its OES texture exists.
+    private void configureCameraTextureAndResume() {
+        try {
+            if (session == null || cameraTexture < 0) return;
+            session.setCameraTextureName(cameraTexture);
+            cameraTextureReady = true;
+            if (activityResumed && !sessionRunning) {
+                session.resume();
+                sessionRunning = true;
+                resumePending = false;
+                updateStatus("تم تشغيل الكاميرا. وجّه الهاتف نحو الأرض وحركه ببطء لاكتشاف سطح مستوٍ.");
+            }
+        } catch (CameraNotAvailableException e) {
+            sessionRunning = false;
+            updateStatus("كاميرا الهاتف مشغولة أو غير متاحة. أغلق تطبيق الكاميرا أو أعد تشغيل الهاتف ثم حاول مجدداً.");
+            android.util.Log.e("SEWER_AR", "ARCore camera unavailable during resume", e);
+        } catch (Throwable t) {
+            sessionRunning = false;
+            updateStatus("تعذر تشغيل كاميرا AR: " + t.getClass().getSimpleName() + " — " + String.valueOf(t.getMessage()));
+            android.util.Log.e("SEWER_AR", "Camera texture/session start failed", t);
+        }
     }
 
     private void resumeArSession() {
         if (session == null || !activityResumed) return;
-        try { session.resume(); }
-        catch (CameraNotAvailableException e) { showError("كاميرا الهاتف غير متاحة حالياً."); }
+        if (!cameraTextureReady || cameraTexture < 0) {
+            resumePending = true;
+            updateStatus("بانتظار تهيئة سطح عرض الكاميرا...");
+            return;
+        }
+        if (surface != null) surface.queueEvent(() -> configureCameraTextureAndResume());
     }
 
     @Override protected void onPause() {
         activityResumed = false;
         if (sensorManager != null) sensorManager.unregisterListener(this);
-        if (session != null) session.pause();
+        if (session != null && sessionRunning) {
+            try { session.pause(); } catch (Exception ignored) {}
+            sessionRunning = false;
+        }
         if (surface != null) surface.onPause();
         super.onPause();
     }
@@ -424,11 +464,16 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         lineMvp = GLES20.glGetUniformLocation(lineProgram, "uMvp");
         lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
         cameraTexture = createCameraTexture();
+        cameraTextureReady = false;
         float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
         float[] uv = {0,1, 1,1, 0,0, 1,0};
         cameraVertices = buffer(quad);
         cameraUvs = buffer(uv);
-        if (session != null) session.setCameraTextureName(cameraTexture);
+        if (session != null) {
+            configureCameraTextureAndResume();
+        } else {
+            updateStatus("تم تجهيز سطح الكاميرا؛ جارٍ تهيئة ARCore...");
+        }
     }
 
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
@@ -437,13 +482,14 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         GLES20.glViewport(0, 0, width, height);
         if (session != null) {
             int rotation = getWindowManager().getDefaultDisplay().getRotation();
-            session.setDisplayGeometry(rotation, width, height);
+            try { session.setDisplayGeometry(rotation, width, height); }
+            catch (Exception e) { android.util.Log.e("SEWER_AR", "Display geometry update failed", e); }
         }
     }
 
     @Override public void onDrawFrame(GL10 gl) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-        if (session == null) return;
+        if (session == null || !sessionRunning) return;
         try {
             Frame frame = session.update();
             drawCamera(frame);
@@ -468,7 +514,12 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             else if (originAnchor == null && !northAligned) updateStatus("جارٍ محاذاة اتجاه الشمال؛ أبقِ الهاتف ثابتاً لحظة.");
             else if (originAnchor == null) updateStatus("ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A.");
         } catch (Throwable t) {
-            android.util.Log.e("SEWER_AR", "AR frame failed", t);
+            String detail = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+            if (!detail.equals(lastFrameError)) {
+                lastFrameError = detail;
+                updateStatus("خطأ أثناء تشغيل الكاميرا: " + detail);
+                android.util.Log.e("SEWER_AR", "AR frame failed", t);
+            }
         }
     }
 
