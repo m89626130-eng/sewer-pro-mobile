@@ -2361,7 +2361,7 @@ function ensurePanel(){
  const box=document.createElement('section');box.id='arkanParcelDistribution';box.innerHTML=
  '<h3>توزيع العناصر داخل القطعة</h3><div class="apd-grid">'+
  '<label>اختيار القطعة<select id="apdParcel"><option value="">اضغط إسقاط أولاً</option></select></label>'+
- '<label class="apd-type-label">نوع العنصر<select id="apdType">'+types.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select><span id="apdTypeDot" aria-hidden="true" style="display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-start:7px;vertical-align:middle;background:#16a34a;border:1px solid #fff"></span></label>'+
+ '<label class="apd-type-label">نوع العنصر<select id="apdType" style="display:none">'+types.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select><div id="apdTypeChoices" style="display:flex;gap:7px;flex-wrap:wrap;margin-top:7px">'+types.map(x=>'<button type="button" data-apd-type="'+x[0]+'" style="display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #8392a3;border-radius:8px;background:#263443;color:#fff"><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+x[2]+';border:1px solid #fff"></i>'+x[1]+'</button>').join('')+'</div></label>'+
  '<label>طريقة النشر<select id="apdMethod">'+methods.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label>'+
  '<label>المسافة بين الأعمدة (م)<input id="apdSpacing" type="number" min="0.1" step="0.1" value="20"></label>'+
  '<label>المسافة بين الصفوف (م)<input id="apdRows" type="number" min="0.1" step="0.1" value="20"></label>'+
