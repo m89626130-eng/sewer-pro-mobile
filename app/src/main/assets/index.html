@@ -2419,36 +2419,7 @@ const aerial=$('landShowOnAerialBtn');if(aerial)aerial.addEventListener('click',
 <\/script>
 
 window.arkanPdfShareFinished=function(ok){try{if(window.arkanPdfShareCleanup)window.arkanPdfShareCleanup();}catch(e){}window.arkanPdfShareCleanup=null;document.querySelectorAll('.section-export-status,#landAreaShareStatus').forEach(x=>{if(x.textContent.includes('جارٍ إنشاء'))x.textContent=ok?'تم إنشاء ملف PDF وجاهز للمشاركة.':'تعذر إنشاء ملف PDF.';});};
-<script>
-(function(){
-  function val(id){var e=document.getElementById(id);return e?Number(String(e.value||'').replace(/,/g,'')):NaN;}
-  function launchLandAR(){
-    var ids=[['A','landNewAE','landNewAN'],['B','landNewBE','landNewBN'],['C','landNewCE','landNewCN'],['D','landNewDE','landNewDN']];
-    var pts=[];
-    for(var i=0;i<ids.length;i++){
-      var E=val(ids[i][1]),N=val(ids[i][2]);
-      if(!Number.isFinite(E)||!Number.isFinite(N)){var s=document.getElementById('landArStatus');if(s)s.textContent='أدخل إحداثيات E وN للنقاط A وB وC وD أولاً.';return;}
-      pts.push({name:ids[i][0],e:E,n:N});
-    }
-    if(!window.SewerNative||!window.SewerNative.openLandAr){alert('ميزة AR تتطلب إصدار التطبيق الذي يدعم ARCore.');return;}
-    var btn=document.getElementById('landArLaunchBtn');if(btn)btn.disabled=true;
-    try{window.SewerNative.openLandAr(JSON.stringify({points:pts}));}
-    catch(e){var s=document.getElementById('landArStatus');if(s)s.textContent='تعذر إرسال إحداثيات الأرض إلى AR.';}
-    finally{if(btn)btn.disabled=false;}
-  }
-  document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('landArLaunchBtn');if(b)b.addEventListener('click',launchLandAR);});
-})();
-<\/script>
-</body></html>`;
- const printWindow=window.open('','_blank');
- if(!printWindow){alert('تعذر فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.');return;}
- printWindow.document.open();
- printWindow.document.write(body);
- printWindow.document.close();
- printWindow.focus();
- setTimeout(()=>printWindow.print(),250);
-});
-</script>
+
 
 
 
@@ -4699,6 +4670,42 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
  $('landGpsCaptureCancel')?.addEventListener('click',()=>{active=false;map()?.getCanvas().style&&(map().getCanvas().style.cursor='');$('landGpsCaptureCancel').hidden=true;status('تم إلغاء تحديد الأرض.');});
  const m=map();if(m)m.on('click',e=>{if(!active)return;const p={lat:e.lngLat.lat,lon:e.lngLat.lng};points.push(p);const label=['A','B','C','D'][points.length-1],node=document.createElement('div');node.style.cssText='width:27px;height:27px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008';node.textContent=label;pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));const calc=areaAndLengths();if(points.length<4){const side=calc.edges[calc.edges.length-1]||'';const msg='تم تحديد '+label+(side?' — '+side:'')+'؛ حدد النقطة '+['','B','C','D'][points.length]+'.';status(msg);$('landGpsLiveText').textContent=msg;return;}active=false;m.getCanvas().style.cursor='';$('landGpsCaptureCancel').hidden=true;const ring=points.map(p=>[p.lon,p.lat]);ring.push(ring[0]);addCaptureOverlay({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{parcelId:'arkan-original-land-boundary',sourceType:'original',label:'حدود الأرض الأصلية',area:calc.area}}]});const summary=calc.edges.join(' | ')+' — المساحة داخل التحديد: '+calc.area.toFixed(2)+' م²';status('اكتمل التحديد. '+summary);$('landGpsLiveText').textContent=summary;$('landGpsLivePanel').hidden=false;$('landGpsAcceptBtn').hidden=false;$('landGpsClearBtn').hidden=false;$('landAerialStatus').textContent=summary;});
  $('landShowOnAerialBtn')?.addEventListener('click',()=>{const fc=window.landSubdivisionGetMapGeoJSON?.();if(!fc||!fc.features?.length){$('landAerialStatus').textContent='أدخل أو استورد نقاط الأرض وحدد مساحات القطع أولاً.';return;}addMapOverlay(fc);$('landAerialStatus').textContent='تم إسقاط حدود القطع والمتبقي على الصورة الجوية بإحداثيات GPS.';window.showPage?.('map');});
+})();
+</script>
+<script id="arkan-land-ar-launcher-v2">
+(function(){
+  'use strict';
+  function launchLandAR(){
+    var ids=[['A','landNewAE','landNewAN'],['B','landNewBE','landNewBN'],['C','landNewCE','landNewCN'],['D','landNewDE','landNewDN']];
+    var pts=[];
+    ids.forEach(function(item){
+      var e=document.getElementById(item[1]), n=document.getElementById(item[2]);
+      var E=e?Number(String(e.value||'').replace(/,/g,'')):NaN;
+      var N=n?Number(String(n.value||'').replace(/,/g,'')):NaN;
+      if(Number.isFinite(E)&&Number.isFinite(N)) pts.push({name:item[0],e:E,n:N});
+    });
+    var status=document.getElementById('landArStatus');
+    if(!window.SewerNative || typeof window.SewerNative.openLandAr!=='function'){
+      if(status) status.textContent='تعذر الاتصال بوحدة AR في التطبيق. أعد تشغيل التطبيق وتحقق من تحديثه.';
+      alert('وحدة AR غير متصلة بالتطبيق.'); return;
+    }
+    if(status) status.textContent='جارٍ فتح كاميرا الواقع المعزز...';
+    try{
+      window.SewerNative.openLandAr(JSON.stringify({points:pts}));
+    }catch(err){
+      if(status) status.textContent='فشل فتح شاشة AR: '+(err && err.message ? err.message : err);
+      alert('تعذر فتح شاشة AR: '+(err && err.message ? err.message : err));
+    }
+  }
+  function bind(){
+    var button=document.getElementById('landArLaunchBtn');
+    if(button && !button.dataset.arkanArBound){
+      button.dataset.arkanArBound='1';
+      button.addEventListener('click',function(event){event.preventDefault();launchLandAR();});
+    }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
+  else bind();
 })();
 </script>
 </body></html>
