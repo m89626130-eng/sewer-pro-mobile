@@ -105,6 +105,22 @@ public class MainActivity extends Activity {
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
+            // Android WebView does not show JavaScript confirm() dialogs unless
+            // the host activity explicitly handles onJsConfirm. The drawing
+            // workflow relies on this choice to save a polygon or open line.
+            @Override public boolean onJsConfirm(WebView view, String url, String message, android.webkit.JsResult result) {
+                runOnUiThread(() -> {
+                    AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("تأكيد نوع الرسم")
+                            .setMessage(message)
+                            .setPositiveButton("نعم", (d, which) -> result.confirm())
+                            .setNegativeButton("لا", (d, which) -> result.cancel())
+                            .create();
+                    dialog.setOnCancelListener(d -> result.cancel());
+                    dialog.show();
+                });
+                return true;
+            }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
                     boolean audioRequested = false;
