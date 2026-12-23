@@ -4334,7 +4334,7 @@ maptilersdk.config.session = false;
   if(type==='quadrilateral')vals=[...side,dist(p[0],p[2]),dist(p[1],p[3]),area()];
   if(type==='line')vals=[p.slice(1).reduce((t,v,i)=>t+dist(p[i],v),0)];
   vals.forEach((v,i)=>{const x=el('arkanDim'+i);if(x)x.value=Number(v).toFixed(2)+' m';});
-  const cb=el('arkanShapeCoordinateFields');if(cb){cb.innerHTML=p.map((pt,i)=>{let en=null;try{en=toUtm(pt[1],pt[0],zone());}catch(e){}return '<div style="padding:7px;border:1px solid #64748b;border-radius:6px"><b>'+(type==='line'?'نقطة '+(i+1):String.fromCharCode(65+i))+'</b><div dir="ltr">E: '+(en?Number(en.E??en.easting??en[0]).toFixed(3):'—')+'</div><div dir="ltr">N: '+(en?Number(en.N??en.northing??en[1]).toFixed(3):'—')+'</div></div>';}).join('');}
+  const cb=el('arkanShapeCoordinateFields');if(cb){const pointCards=p.map((pt,i)=>{let en=null;try{en=toUtm(pt[1],pt[0],zone());}catch(e){}return '<div style="padding:7px;border:1px solid #64748b;border-radius:6px"><b>'+(type==='line'?'نقطة '+(i+1):String.fromCharCode(65+i))+'</b><div dir="ltr">E: '+(en?Number(en.E??en.easting??en[0]).toFixed(3):'—')+'</div><div dir="ltr">N: '+(en?Number(en.N??en.northing??en[1]).toFixed(3):'—')+'</div></div>';}).join('');const lineTitle=type==='line'?'<div style="grid-column:1/-1;padding:7px;border:1px solid #64748b;border-radius:6px"><b>اسم الخط: </b>'+(el('arkanManualLineName')?.value||'خط مرسوم يدوياً')+'</div>':'';cb.innerHTML=lineTitle+pointCards;}
  }
  function arkanStartExtract(kind){
   arkanRenderShapeFields();
@@ -4412,6 +4412,7 @@ maptilersdk.config.session = false;
   }
   arkanUpdateShapeMetrics(kind==='line'?raw:pts,kind==='line'?'line':arkanSelectedGeometryType);arkanPersistExtractItems(all);arkanRefreshExtract();
   const savedType=kind==='line'?'الخط المفتوح':all[all.length-1].properties.geometryType;
+  if(kind==='line'){const nm=el('arkanManualLineName')?.value?.trim()||'خط مرسوم يدوياً';const cb=el('arkanShapeCoordinateFields');if(cb&&!cb.innerHTML.includes('اسم الخط:'))cb.innerHTML='<div style="grid-column:1/-1;padding:7px;border:1px solid #64748b;border-radius:6px"><b>اسم الخط: </b>'+nm+'</div>'+cb.innerHTML;}
   arkanCancelExtract();const st=el('arkanExtractStatus');if(st)st.textContent='تم حفظ '+savedType+' يدوياً. إجمالي العناصر اليدوية: '+all.length;
  }
  function arkanAutoExtract(){
