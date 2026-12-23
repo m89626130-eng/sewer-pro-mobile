@@ -2356,6 +2356,35 @@ $('roadExportPdf').addEventListener('click',()=>{
 #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"] i{background:#f97316!important}
 </style>
 
+
+<style id="arkan-pole-fields-normal-background">
+/* Pole distribution: keep the four type colors on their small dots only.
+   Remove the red theme fill from the type field and use the normal field background. */
+html body #arkanParcelDistribution .apd-grid input,
+html body #arkanParcelDistribution .apd-grid select,
+html body #arkanParcelDistribution #apdTypeTrigger,
+html body #arkanParcelDistribution #apdTypeChoices,
+html body #arkanParcelDistribution #apdTypeChoices button{
+  background:#252c35!important;
+  background-color:#252c35!important;
+  color:#fff!important;
+  border-color:#697584!important;
+}
+html body #arkanParcelDistribution #apdTypeChoices button{
+  border-bottom:1px solid #405064!important;
+  text-align:right!important;
+}
+html body #arkanParcelDistribution #apdTypeChoices button:hover,
+html body #arkanParcelDistribution #apdTypeChoices button:focus{
+  background:#303842!important;
+  background-color:#303842!important;
+}
+/* Preserve each pole category's own green, purple, blue and orange indicator dot. */
+html body #arkanParcelDistribution #apdTypeCurrent i,
+html body #arkanParcelDistribution #apdTypeChoices i{
+  border:1px solid #fff!important;
+}
+</style>
 </body></html>`;
  const win=window.open('','_blank');
  if(!win){roadStatus('اسمح بفتح نافذة التقرير ثم أعد المحاولة.','error');return;}
