@@ -5181,6 +5181,35 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
  setTimeout(place,250);setTimeout(place,1000);
 })();
 </script>
+
+<!-- ARKAN POLE TYPE FIELD BACKGROUND FIX V2: final override after global red button theme -->
+<style id="arkan-pole-type-background-final-fix-v2">
+html body #arkanParcelDistribution label.apd-type-label,
+html body #arkanParcelDistribution .apd-type-select-wrap{
+ background:transparent!important;background-color:transparent!important;background-image:none!important;
+}
+html body #arkanParcelDistribution .apd-type-select-wrap button#apdTypeTrigger{
+ background:#263443!important;background-color:#263443!important;background-image:none!important;
+ color:#fff!important;border:1px solid #657487!important;
+}
+html body #arkanParcelDistribution div#apdTypeChoices{
+ background:#263443!important;background-color:#263443!important;background-image:none!important;
+ border:1px solid #657487!important;
+}
+html body #arkanParcelDistribution div#apdTypeChoices button[data-apd-type]{
+ background:#263443!important;background-color:#263443!important;background-image:none!important;
+ color:#fff!important;border-color:#405064!important;
+}
+html body #arkanParcelDistribution div#apdTypeChoices button[data-apd-type]:hover,
+html body #arkanParcelDistribution div#apdTypeChoices button[data-apd-type]:focus{
+ background:#303842!important;background-color:#303842!important;background-image:none!important;
+}
+html body #arkanParcelDistribution #apdTypeCurrent i{background-color:#16a34a!important}
+html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="light"] i{background-color:#16a34a!important}
+html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="net"] i{background-color:#9333ea!important}
+html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="lighting"] i{background-color:#2563eb!important}
+html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"] i{background-color:#f97316!important}
+</style>
 </body></html>
 
 
