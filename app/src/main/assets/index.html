@@ -4380,9 +4380,9 @@ maptilersdk.config.session = false;
   let kind=arkanExtractMode,raw=arkanExtractPoints.map(p=>[p.lng,p.lat]);
   if(arkanSelectedGeometryType==='auto'&&kind==='shape'){
    if(raw.length<2){el('arkanExtractManualStatus').textContent='أضف نقطتين على الأقل لرسم خط أو شكل.';return;}
-   // Auto mode: a drawing is OPEN by default. It becomes a polygon only
-   // when the user deliberately taps the first vertex to close it.
-   if(arkanExtractClosedByUser&&raw.length>=3){kind='shape';}
+   // Ask explicitly after digitizing: Yes closes and classifies; No saves an open LineString.
+   const closeIt=window.confirm('هل تريد إغلاق الرسم وتحويله إلى شكل هندسي؟\\n\\nموافق: إغلاق الشكل والتعرّف على نوعه.\\nإلغاء: إبقاؤه خطاً مفتوحاً دون مساحة.');
+   if(closeIt){if(raw.length<3){el('arkanExtractManualStatus').textContent='إغلاق الشكل يحتاج ثلاث نقاط على الأقل. أضف نقطة ثالثة ثم اضغط إنهاء الرسم.';return;}kind='shape';}
    else kind='line';
   }
   if(kind==='line'&&raw.length<2){el('arkanExtractManualStatus').textContent='الخط المفتوح يحتاج نقطتين على الأقل.';return;}
@@ -4393,9 +4393,10 @@ maptilersdk.config.session = false;
    all.push({type:'Feature',id:'extract-'+stamp,geometry:{type:'LineString',coordinates:raw},properties:{kind:'manual-line',source:'manual',name:lineName,geometryType:'الخط المفتوح',geometryRole:'open-polyline'}});
   }else{
    let pts=raw,geometryType=arkanClassifyShape(raw),shape=arkanSelectedGeometryType;
-   if(shape==='auto'){const detected={'المستطيل':'rectangle','المربع':'square','شبه المنحرف':'trapezoid','الدائري':'circle','المثلث':'triangle','الرباعي':'quadrilateral','غير المنتظم':'quadrilateral'};shape=detected[geometryType]||'quadrilateral';const sel=el('arkanManualShapeType');if(sel)sel.value=shape;arkanSelectedGeometryType=shape;arkanRenderShapeFields();}
+   const autoDetected=shape==='auto';
+   if(autoDetected){const detected={'المستطيل':'rectangle','المربع':'square','شبه المنحرف':'trapezoid','الدائري':'circle','المثلث':'triangle','الرباعي':'quadrilateral','غير المنتظم':'quadrilateral'};const sel=el('arkanManualShapeType');if(sel)sel.value=detected[geometryType]||'quadrilateral';arkanRenderShapeFields();}
    const toPx=p=>map.project({lng:p[0],lat:p[1]}),fromPx=p=>{const q=map.unproject(p);return[q.lng,q.lat];};
-   if(shape!=='auto'){
+   if(!autoDetected&&shape!=='auto'){
     const q=raw.map(toPx),a=q[0],b=q[1],dx=b.x-a.x,dy=b.y-a.y;
     if(shape==='rectangle'||shape==='square'){
      if(raw.length<2){el('arkanExtractManualStatus').textContent='حدد نقطتين متقابلتين.';return;}
@@ -4661,7 +4662,7 @@ maptilersdk.config.session = false;
 
  el('mapExportGeoJSON')?.addEventListener('click',exportGeoJSON);el('mapExportKML')?.addEventListener('click',exportKML);el('mapQuickPDF')?.addEventListener('click',quickMapPDF);
 
- map.on('click',e=>{if(overlayGeorefActive){overlayGeorefClick(e);return;}if(arkanExtractMode){const first=arkanExtractPoints[0];if(arkanSelectedGeometryType==='auto'&&arkanExtractMode==='shape'&&first&&arkanExtractPoints.length>=3){const a=map.project(first),b=map.project(e.lngLat);if(Math.hypot(a.x-b.x,a.y-b.y)<=10){arkanExtractClosedByUser=true;arkanRefreshExtract();const st=el('arkanExtractManualStatus');if(st)st.textContent='تم إغلاق الشكل بالنقر على نقطة البداية. اضغط إنهاء لحفظ المضلع.';return;}}arkanExtractPoints.push(e.lngLat);arkanRefreshExtract();const st=el('arkanExtractManualStatus');if(st)st.textContent='تم تحديد '+arkanExtractPoints.length+' نقطة — المسار مفتوح حتى تنقر نقطة البداية صراحةً لإغلاقه؛ اضغط إنهاء لحفظه.';}else if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
+ map.on('click',e=>{if(overlayGeorefActive){overlayGeorefClick(e);return;}if(arkanExtractMode){arkanExtractPoints.push(e.lngLat);arkanRefreshExtract();const st=el('arkanExtractManualStatus');if(st)st.textContent='تم تحديد '+arkanExtractPoints.length+' نقطة. عند الضغط على «إنهاء الرسم» سيظهر خيار إغلاق الشكل أو إبقائه خطاً مفتوحاً.';}else if(addingPointMode)pickMapPoint(e.lngLat);else if(measureMode)addMeasureVertex(e.lngLat);else if(gpsGuidanceMode){if(!gpsGuidanceStart){surveyStatus('بانتظار تثبيت موقع GPS الحقيقي؛ انتظر تحديد موقعك أولاً.');return;}const c=getFixedCenterPinLngLat();if(c){gpsGuidanceTarget=c;updateGpsGuidance();}surveyStatus('تم ربط نهاية الخط بإحداثيات مركز الدائرة الحمراء مباشرة.');}});
  function selectSavedMeasurement(feature,lngLat){
   const uid=feature.properties&&feature.properties.uid||feature.id;selectedMeasureId=uid;refreshSavedMeasurements();
   const box=document.createElement('div');box.style.cssText='min-width:190px;max-width:260px;direction:rtl;text-align:center;color:#c8102e;font-weight:800;padding:8px;background:#fff;border-radius:8px';
