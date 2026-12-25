@@ -980,6 +980,48 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     }
                 }
             }
+            // Compact bottom-left direction/radar indicator like the reference image.
+            // It remains visible independently of the target marker and black info cards are omitted.
+            if (targetPointIndex >= 0) {
+                float radius = Math.min(78f, Math.max(58f, getWidth() * 0.105f));
+                float cx = radius + 18f, cy = getHeight() - radius - 24f;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0x99071118);
+                canvas.drawCircle(cx, cy, radius + 5f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.5f);
+                paint.setColor(0xFF71818A);
+                canvas.drawCircle(cx, cy, radius, paint);
+                paint.setStrokeWidth(1.5f);
+                paint.setColor(0x667F929B);
+                canvas.drawCircle(cx, cy, radius * 0.66f, paint);
+                canvas.drawCircle(cx, cy, radius * 0.33f, paint);
+                canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint);
+                canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawCircle(cx,cy,5f,paint);
+                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
+                    float relative=(targetBearing-heading+360f)%360f;
+                    double a=Math.toRadians(relative-90f);
+                    float tx=cx+(float)Math.cos(a)*radius*0.78f;
+                    float ty=cy+(float)Math.sin(a)*radius*0.78f;
+                    paint.setColor(0xFFFFC83D);
+                    canvas.drawLine(cx,cy,tx,ty,paint);
+                    canvas.drawCircle(tx,ty,7f,paint);
+                    paint.setTextSize(19f);
+                    paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    String compass=String.format(java.util.Locale.US,"%03.0f°",targetBearing);
+                    float tw=paint.measureText(compass);
+                    paint.setColor(0xFFFFFFFF);
+                    canvas.drawText(compass,cx-tw/2f,cy+radius+20f,paint);
+                } else {
+                    paint.setTextSize(17f);
+                    paint.setColor(0xFFFFFFFF);
+                    canvas.drawText("—",cx-5f,cy+radius+20f,paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
             paint.clearShadowLayer();
         }
     }
