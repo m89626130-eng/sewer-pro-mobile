@@ -83,6 +83,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile float targetBearingDegrees = Float.NaN;
     private volatile float targetAccuracyMeters = Float.NaN;
     private volatile boolean targetLocationReady = false;
+    private volatile float targetMarkerX = Float.NaN, targetMarkerY = Float.NaN;
+    private volatile boolean targetMarkerVisible = false;
     private double targetLatitude = Double.NaN;
     private double targetLongitude = Double.NaN;
     private final List<float[]> localPoints = new ArrayList<>();
@@ -303,15 +305,23 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         };
         try {
             boolean requested = false;
+            Location last = null;
+            try { last = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Exception ignored) {}
+            try {
+                Location networkLast = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+                if (networkLast != null && (last == null || networkLast.getTime() > last.getTime())) last = networkLast;
+            } catch (Exception ignored) {}
+            if (last != null) targetLocationListener.onLocationChanged(last);
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0.5f, targetLocationListener, getMainLooper());
                 requested = true;
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 1f, targetLocationListener, getMainLooper());
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1500L, 0.5f, targetLocationListener, getMainLooper());
                 requested = true;
             }
-            if (!requested) updateStatus("فعّل GPS وخدمات الموقع لتوجيه النقطة " + targetPointName + ".");
+            if (!requested) updateStatus("خدمات الموقع متوقفة. فعّل الموقع وGPS من إعدادات الهاتف.");
+            else if (last == null) updateStatus("جارٍ تحديد موقعك… انتظر ظهور المسافة.");
         } catch (SecurityException e) {
             locationManager = null;
             updateStatus("لم تُمنح صلاحية الموقع؛ لا يمكن حساب اتجاه النقطة.");
@@ -424,7 +434,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     }
 
     @Override public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR || Float.isNaN(declinationDegrees)) return;
+        if (event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR) return;
         float[] rotation = new float[9], adjusted = new float[9], orientation = new float[3];
         SensorManager.getRotationMatrixFromVector(rotation, event.values);
         int displayRotation = getWindowManager().getDefaultDisplay().getRotation();
@@ -435,12 +445,14 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         SensorManager.remapCoordinateSystem(rotation, axisX, axisY, adjusted);
         SensorManager.getOrientation(adjusted, orientation);
         float magnetic = (float)Math.toDegrees(orientation[0]);
-        trueAzimuth = normalizeDegrees(magnetic + declinationDegrees);
-        if (targetPointIndex >= 0 && targetLocationReady && arOverlay != null) {
+        float declination = Float.isNaN(declinationDegrees) ? 0f : declinationDegrees;
+        trueAzimuth = normalizeDegrees(magnetic + declination);
+        if (targetPointIndex >= 0 && arOverlay != null) {
             arOverlay.setTargetData(targetPointName, targetDistanceMeters, targetBearingDegrees, trueAzimuth, targetAccuracyMeters);
         }
         if (headingText != null && !northCalibrated) {
-            final String reading = String.format(java.util.Locale.US, "وجّه الهاتف نحو الشمال الجغرافي — الاتجاه %.0f°", trueAzimuth);
+            final String north = Float.isNaN(declinationDegrees) ? "الشمال المغناطيسي (تقريبي)" : "الشمال الجغرافي";
+            final String reading = String.format(java.util.Locale.US, "اتجاه الهاتف إلى %s — %.0f°", north, trueAzimuth);
             runOnUiThread(() -> { if (headingText != null && !northCalibrated) headingText.setText(reading); });
         }
     }
@@ -661,6 +673,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             }
             processTap(frame);
             drawLandGeometry();
+            drawTargetGuide(frame);
             updateScreenOverlay();
             if (originAnchor == null && !northCalibrated) updateStatus("وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
             else if (originAnchor == null && !northAligned) updateStatus("جارٍ محاذاة اتجاه الشمال؛ أبقِ الهاتف ثابتاً لحظة.");
@@ -786,6 +799,71 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     }
 
 
+    // Dashed AR navigation line from the live camera position to the GPS-computed target.
+    // GPS provides horizontal position only; target height is approximated at ground level.
+    private void drawTargetGuide(Frame frame) {
+        if (targetPointIndex < 0 || !targetLocationReady || Float.isNaN(targetBearingDegrees) ||
+                Float.isNaN(targetDistanceMeters) || !northAligned || Float.isNaN(northYaw)) {
+            targetMarkerVisible = false;
+            if (arOverlay != null) arOverlay.setTargetMarker(Float.NaN, Float.NaN, false);
+            return;
+        }
+        try {
+            com.google.ar.core.Pose pose = frame.getCamera().getPose();
+            float sx = pose.tx(), sy = pose.ty() - 1.15f, sz = pose.tz();
+            float distance = Math.max(0.1f, Math.min(targetDistanceMeters, 500f));
+            double bearing = Math.toRadians(targetBearingDegrees);
+            float east = (float)Math.sin(bearing) * distance;
+            float north = (float)Math.cos(bearing) * distance;
+            // Same north-aligned local E/N transform used by the parcel drawing.
+            float angle = -northYaw;
+            float dx = (float)(Math.cos(angle) * east + Math.sin(angle) * -north);
+            float dz = (float)(-Math.sin(angle) * east + Math.cos(angle) * -north);
+            float ex = sx + dx, ey = sy, ez = sz + dz;
+
+            java.util.ArrayList<Float> vertices = new java.util.ArrayList<>();
+            float dash = 0.9f, gap = 0.55f;
+            for (float at = 0f; at < distance; at += dash + gap) {
+                float from = at / distance, to = Math.min(distance, at + dash) / distance;
+                vertices.add(sx + dx * from); vertices.add(ey); vertices.add(sz + dz * from);
+                vertices.add(sx + dx * to); vertices.add(ey); vertices.add(sz + dz * to);
+            }
+            float[] line = new float[vertices.size()];
+            for (int i=0;i<vertices.size();i++) line[i]=vertices.get(i);
+            Matrix.multiplyMM(mvpMatrix,0,projectionMatrix,0,viewMatrix,0);
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
+            drawLines(line,GLES20.GL_LINES,1f,0.78f,0.12f,1f,5f);
+            float r=0.28f;
+            float[] ring=new float[48*3];
+            for(int i=0;i<24;i++){
+                double a1=2*Math.PI*i/24, a2=2*Math.PI*(i+1)/24;
+                ring[i*6]=(float)(ex+Math.cos(a1)*r); ring[i*6+1]=ey; ring[i*6+2]=(float)(ez+Math.sin(a1)*r);
+                ring[i*6+3]=(float)(ex+Math.cos(a2)*r); ring[i*6+4]=ey; ring[i*6+5]=(float)(ez+Math.sin(a2)*r);
+            }
+            drawLines(ring,GLES20.GL_LINES,1f,0.82f,0.12f,1f,4f);
+            GLES20.glDisable(GLES20.GL_BLEND);
+
+            float[] clip=new float[4];
+            Matrix.multiplyMV(clip,0,mvpMatrix,0,new float[]{ex,ey,ez,1f},0);
+            boolean visible=clip[3]>0.01f;
+            if(visible){
+                float nx=clip[0]/clip[3], ny=clip[1]/clip[3];
+                visible=nx>=-1.1f&&nx<=1.1f&&ny>=-1.1f&&ny<=1.1f;
+                if(visible){
+                    targetMarkerX=(nx*0.5f+0.5f)*viewportWidth;
+                    targetMarkerY=(1f-(ny*0.5f+0.5f))*viewportHeight;
+                }
+            }
+            targetMarkerVisible=visible;
+            if(arOverlay!=null) arOverlay.setTargetMarker(targetMarkerX,targetMarkerY,visible);
+        } catch(Exception e) {
+            targetMarkerVisible=false;
+            if(arOverlay!=null) arOverlay.setTargetMarker(Float.NaN,Float.NaN,false);
+            android.util.Log.w("SEWER_AR_DIAG","TARGET_GUIDE_FAILED",e);
+        }
+    }
+
     // Project the surveyed E/N vertices into screen pixels so labels and dimensions
     // remain registered to the live AR camera as the device moves.
     private void updateScreenOverlay() {
@@ -832,8 +910,13 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         private float[] sideLengths = new float[0];
         private String targetName = "";
         private float targetDistance = Float.NaN, targetBearing = Float.NaN, heading = Float.NaN, targetAccuracy = Float.NaN;
+        private float markerX = Float.NaN, markerY = Float.NaN;
+        private boolean markerVisible = false;
         void setTargetData(String name, float distance, float bearing, float azimuth, float accuracy) {
             targetName=name; targetDistance=distance; targetBearing=bearing; heading=azimuth; targetAccuracy=accuracy; postInvalidate();
+        }
+        void setTargetMarker(float x, float y, boolean visible) {
+            markerX=x; markerY=y; markerVisible=visible; postInvalidate();
         }
         ArOverlayView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         void clearData() { points = new float[0]; shown = new boolean[0]; names = new String[0]; sideLengths = new float[0]; postInvalidate(); }
@@ -875,44 +958,26 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             }
             }
             if (targetPointIndex >= 0) {
-                // Fixed, unmistakable staking reticle: visible even before GPS fix/AR plane.
-                float rcx = getWidth() * 0.5f;
-                float rcy = getHeight() * 0.52f;
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(5f);
-                paint.setColor(0xFF35F078);
-                canvas.drawCircle(rcx, rcy, 34f, paint);
-                canvas.drawLine(rcx - 52f, rcy, rcx - 12f, rcy, paint);
-                canvas.drawLine(rcx + 12f, rcy, rcx + 52f, rcy, paint);
-                canvas.drawLine(rcx, rcy - 52f, rcx, rcy - 12f, paint);
-                canvas.drawLine(rcx, rcy + 12f, rcx, rcy + 52f, paint);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTextSize(27f);
-                paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                paint.setColor(0xFFFFFFFF);
-                paint.setShadowLayer(5f, 1f, 2f, 0xFF000000);
-                String reticleLabel = "تسقيط النقطة " + targetPointName;
-                float labelWidth = paint.measureText(reticleLabel);
-                canvas.drawText(reticleLabel, Math.max(12f, rcx - labelWidth / 2f), rcy - 62f, paint);
-
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xDD08264B);
-                canvas.drawRoundRect(18f, Math.max(180f, getHeight()-150f), getWidth()-18f, Math.max(236f, getHeight()-88f), 18f, 18f, paint);
-                paint.setColor(0xFFFFFFFF); paint.setTextSize(30f); paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                String d = Float.isNaN(targetDistance) ? "بانتظار GPS" : String.format(java.util.Locale.US, "%.1f m", targetDistance);
-                canvas.drawText("الهدف " + targetPointName + "   المتبقي " + d, 34f, Math.max(220f, getHeight()-110f), paint);
-                paint.setTextSize(23f); paint.setColor(0xFFFFD54F);
-                String acc = Float.isNaN(targetAccuracy) ? "دقة GPS: —" : String.format(java.util.Locale.US, "دقة GPS ±%.1f m", targetAccuracy);
-                canvas.drawText(acc, 34f, Math.max(252f, getHeight()-72f), paint);
-                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
-                    float relative=(targetBearing-heading+360f)%360f;
-                    float cx=getWidth()-72f, cy=Math.max(212f,getHeight()-118f);
-                    canvas.save(); canvas.rotate(relative,cx,cy);
-                    paint.setColor(0xFF53E38B); paint.setStrokeWidth(7f); paint.setStyle(Paint.Style.STROKE);
-                    canvas.drawLine(cx,cy+25f,cx,cy-27f,paint);
+                // No black information card: only the target point symbol and a
+                // compact distance label, positioned at the projected AR target.
+                if (markerVisible && !Float.isNaN(markerX) && !Float.isNaN(markerY)) {
+                    float x=markerX, y=markerY;
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5f);
+                    paint.setColor(0xFFFFC83D);
+                    canvas.drawCircle(x,y,22f,paint);
+                    canvas.drawCircle(x,y,9f,paint);
                     paint.setStyle(Paint.Style.FILL);
-                    Path arrow=new Path(); arrow.moveTo(cx,cy-39f); arrow.lineTo(cx-15f,cy-17f); arrow.lineTo(cx+15f,cy-17f); arrow.close(); canvas.drawPath(arrow,paint);
-                    canvas.restore();
+                    paint.setTextSize(34f); paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    paint.setColor(0xFFFFFFFF); paint.setShadowLayer(4f,1f,2f,0xFF000000);
+                    String label=targetName;
+                    canvas.drawText(label,Math.max(10f,Math.min(getWidth()-paint.measureText(label)-10f,x+26f)),y-12f,paint);
+                    if(!Float.isNaN(targetDistance)){
+                        String dist=targetDistance>=1000f
+                                ? String.format(java.util.Locale.US,"%.2f km",targetDistance/1000f)
+                                : String.format(java.util.Locale.US,"%.1f m",targetDistance);
+                        paint.setTextSize(27f); paint.setColor(0xFFFFE08A);
+                        canvas.drawText(dist,Math.max(10f,Math.min(getWidth()-paint.measureText(dist)-10f,x+26f)),y+22f,paint);
+                    }
                 }
             }
             paint.clearShadowLayer();
