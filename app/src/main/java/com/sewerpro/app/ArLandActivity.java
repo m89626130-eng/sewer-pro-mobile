@@ -955,10 +955,11 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             // It remains visible independently of the target marker and black info cards are omitted.
             if (targetPointIndex >= 0) {
                 float density = getResources().getDisplayMetrics().density;
-                float radius = Math.min(132f * density, Math.max(112f * density, getWidth() * 0.17f));
-                float cx = radius + 24f * density;
-                // Keep the enlarged radar safely above the bottom touch/navigation controls.
-                float cy = getHeight() - radius - 176f * density;
+                // Reduced to the former middle-ring size, anchored low on the left.
+                // Keep a clear safety gap above the back/finish controls.
+                float radius = 74f * density;
+                float cx = radius + 18f * density;
+                float cy = getHeight() - radius - 150f * density;
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0x99071118);
                 canvas.drawCircle(cx, cy, radius + 5f, paint);
