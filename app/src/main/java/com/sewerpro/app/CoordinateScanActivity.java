@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 
 public class CoordinateScanActivity extends Activity {
     private static final int CAM = 9301, GALLERY = 9302;
-    private static final Pattern NUMBER = Pattern.compile("[-+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,})(?:\\\\.[0-9]+)?");
+    private static final Pattern NUMBER = Pattern.compile("[-+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,})(?:\\.[0-9]+)?");
     private Bitmap photo;
     private Uri photoUri;
     private ImageView preview;
@@ -176,7 +176,7 @@ public class CoordinateScanActivity extends Activity {
         String[] lines = rows.getText().toString().split("\\r?\\n");
         for (String raw : lines) {
             String line = normalizeDigits(raw.trim()).replace(',', '.');
-            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?").matcher(line);
+            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\.[0-9]+)?").matcher(line);
             ArrayList<Double> values = new ArrayList<>();
             while (matcher.find()) {
                 try { values.add(Double.parseDouble(matcher.group())); }
@@ -184,7 +184,7 @@ public class CoordinateScanActivity extends Activity {
             }
             if (values.size() < 2) continue;
             try {
-                String name = line.replaceAll("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?", "").trim();
+                String name = line.replaceAll("[-+]?(?:[0-9]{4,})(?:\\.[0-9]+)?", "").trim();
                 JSONObject point = new JSONObject();
                 point.put("name", name.isEmpty() ? "P" + (points.length() + 1) : name);
                 point.put("e", values.get(values.size() - 2));
