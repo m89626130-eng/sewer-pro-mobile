@@ -73,6 +73,18 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile float declinationDegrees = Float.NaN;
     private volatile float calibrationBias = Float.NaN;
     private String geometryJson = "{}";
+    private String targetPointName = "";
+    private int utmZone = 38;
+    private boolean utmSouth = false;
+    private int targetPointIndex = -1;
+    private LocationManager locationManager;
+    private android.location.LocationListener targetLocationListener;
+    private volatile float targetDistanceMeters = Float.NaN;
+    private volatile float targetBearingDegrees = Float.NaN;
+    private volatile float targetAccuracyMeters = Float.NaN;
+    private volatile boolean targetLocationReady = false;
+    private double targetLatitude = Double.NaN;
+    private double targetLongitude = Double.NaN;
     private final List<float[]> localPoints = new ArrayList<>();
     private final List<String> pointNames = new ArrayList<>();
     private final Object tapLock = new Object();
