@@ -579,20 +579,26 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
 
     private void drawCamera(Frame frame) {
         if (cameraTexture < 0) return;
-        float[] transformed = new float[8];
-        // Use the current ARCore API: convert display-normalized coordinates
-        // (origin at top-left) to camera texture coordinates. The input order
-        // matches the GL triangle strip: bottom-left, bottom-right, top-left, top-right.
-        float[] displayCoordinates = {0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f};
+        // Follow the official ARCore camera-background coordinate path:
+        // transform the actual OpenGL clip-space quad into the camera texture UVs.
+        // VIEW_NORMALIZED coordinates here caused a black/unstable OES preview on
+        // some devices because the input coordinate space did not match the quad.
+        FloatBuffer transformed = ByteBuffer.allocateDirect(8 * 4)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        cameraVertices.position(0);
         frame.transformCoordinates2d(
-                com.google.ar.core.Coordinates2d.VIEW_NORMALIZED,
-                buffer(displayCoordinates),
+                com.google.ar.core.Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
+                cameraVertices,
                 com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED,
-                buffer(transformed));
-        cameraUvs = buffer(transformed);
+                transformed);
+        transformed.position(0);
+        cameraUvs = transformed;
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glColorMask(true, true, true, true);
         GLES20.glUseProgram(cameraProgram);
-        cameraVertices.position(0); cameraUvs.position(0);
+        cameraVertices.position(0);
+        cameraUvs.position(0);
         GLES20.glEnableVertexAttribArray(cameraPosition);
         GLES20.glVertexAttribPointer(cameraPosition, 2, GLES20.GL_FLOAT, false, 0, cameraVertices);
         GLES20.glEnableVertexAttribArray(cameraUv);
@@ -601,6 +607,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture);
         GLES20.glUniform1i(cameraSampler, 0);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        int cameraGlError = GLES20.glGetError();
+        if (cameraGlError != GLES20.GL_NO_ERROR) {
+            android.util.Log.e("SEWER_AR", "Camera background GL error: 0x" + Integer.toHexString(cameraGlError));
+        }
         GLES20.glDisableVertexAttribArray(cameraPosition);
         GLES20.glDisableVertexAttribArray(cameraUv);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
