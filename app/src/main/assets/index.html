@@ -5142,6 +5142,17 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
       button.dataset.arkanArBound='1';
       button.addEventListener('click',function(event){event.preventDefault();launchLandAR('');});
     }
+    var grid=document.getElementById('landNewCoordGrid');
+    if(grid && !grid.dataset.arkanPointArBound){
+      grid.dataset.arkanPointArBound='1';
+      grid.addEventListener('click',function(event){
+        var pointButton=event.target && event.target.closest ? event.target.closest('[data-point-ar]') : null;
+        if(!pointButton || !grid.contains(pointButton)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        launchLandAR(pointButton.getAttribute('data-point-ar') || '');
+      });
+    }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
   else bind();
