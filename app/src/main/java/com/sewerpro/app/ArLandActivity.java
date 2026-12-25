@@ -934,13 +934,13 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                 rose.lineTo(ccx-cr*0.72f,ccy); rose.lineTo(ccx-cr*0.15f,ccy-cr*0.15f); rose.close();
                 paint.setColor(0xFF34404D); canvas.drawPath(rose,paint); canvas.restore();
                 paint.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD));
-                paint.setTextSize(17f*density); paint.setColor(Color.WHITE);
+                paint.setTextSize(17f*density); paint.setColor(android.graphics.Color.WHITE);
                 canvas.drawText("N",ccx-paint.measureText("N")/2f,ccy-cr*0.79f,paint);
                 canvas.drawText("S",ccx-paint.measureText("S")/2f,ccy+cr*0.91f,paint);
                 canvas.drawText("W",ccx-cr*0.94f,ccy+6f*density,paint);
                 canvas.drawText("E",ccx+cr*0.70f,ccy+6f*density,paint);
                 paint.setColor(0xFF98252D); canvas.drawCircle(ccx,ccy,cr*0.24f,paint);
-                paint.setColor(Color.WHITE); canvas.drawCircle(ccx,ccy-cr*0.035f,cr*0.105f,paint);
+                paint.setColor(android.graphics.Color.WHITE); canvas.drawCircle(ccx,ccy-cr*0.035f,cr*0.105f,paint);
                 paint.setColor(0xFF98252D); canvas.drawCircle(ccx,ccy-cr*0.035f,cr*0.055f,paint);
             }
             // Medium radar restored at lower-left, clear of bottom controls.
@@ -952,7 +952,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                 paint.setStrokeWidth(1.5f*density); paint.setColor(0x667F929B);
                 canvas.drawCircle(cx,cy,radius*0.66f,paint); canvas.drawCircle(cx,cy,radius*0.33f,paint);
                 canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint); canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
-                paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); canvas.drawCircle(cx,cy,5f*density,paint);
+                paint.setStyle(Paint.Style.FILL); paint.setColor(android.graphics.Color.WHITE); canvas.drawCircle(cx,cy,5f*density,paint);
                 if(!Float.isNaN(targetBearing)&&!Float.isNaN(heading)){
                     float relative=(targetBearing-heading+360f)%360f; double angle=Math.toRadians(relative-90f);
                     float tx=cx+(float)Math.cos(angle)*radius*0.78f, ty=cy+(float)Math.sin(angle)*radius*0.78f;
