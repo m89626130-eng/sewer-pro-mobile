@@ -137,8 +137,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         surface.setEGLContextClientVersion(2);
         surface.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
         surface.setPreserveEGLContextOnPause(false);
-        // Keep the camera SurfaceView below the Android overlay so the staking reticle is visible.
-        surface.setZOrderMediaOverlay(true);
+        // Keep GLSurfaceView at the default behind-window Z order. MediaOverlay=true
+        // places its Surface above ordinary Android Views and hides the staking HUD.
+        surface.setZOrderOnTop(false);
+        surface.setZOrderMediaOverlay(false);
         surface.setRenderer(this);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         surface.setOnTouchListener((v, event) -> {
@@ -873,6 +875,26 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             }
             }
             if (targetPointIndex >= 0) {
+                // Fixed, unmistakable staking reticle: visible even before GPS fix/AR plane.
+                float rcx = getWidth() * 0.5f;
+                float rcy = getHeight() * 0.52f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(5f);
+                paint.setColor(0xFF35F078);
+                canvas.drawCircle(rcx, rcy, 34f, paint);
+                canvas.drawLine(rcx - 52f, rcy, rcx - 12f, rcy, paint);
+                canvas.drawLine(rcx + 12f, rcy, rcx + 52f, rcy, paint);
+                canvas.drawLine(rcx, rcy - 52f, rcx, rcy - 12f, paint);
+                canvas.drawLine(rcx, rcy + 12f, rcx, rcy + 52f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextSize(27f);
+                paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                paint.setColor(0xFFFFFFFF);
+                paint.setShadowLayer(5f, 1f, 2f, 0xFF000000);
+                String reticleLabel = "تسقيط النقطة " + targetPointName;
+                float labelWidth = paint.measureText(reticleLabel);
+                canvas.drawText(reticleLabel, Math.max(12f, rcx - labelWidth / 2f), rcy - 62f, paint);
+
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0xDD08264B);
                 canvas.drawRoundRect(18f, Math.max(180f, getHeight()-150f), getWidth()-18f, Math.max(236f, getHeight()-88f), 18f, 18f, paint);
