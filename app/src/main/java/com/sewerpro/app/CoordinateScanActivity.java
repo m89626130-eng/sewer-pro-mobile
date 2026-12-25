@@ -140,8 +140,8 @@ public class CoordinateScanActivity extends Activity {
         StringBuilder out = new StringBuilder();
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c >= '\\u0660' && c <= '\\u0669') c = (char) ('0' + c - '\\u0660');
-            else if (c >= '\\u06f0' && c <= '\\u06f9') c = (char) ('0' + c - '\\u06f0');
+            if (c >= '\u0660' && c <= '\u0669') c = (char) ('0' + c - '\u0660');
+            else if (c >= '\u06f0' && c <= '\u06f9') c = (char) ('0' + c - '\u06f0');
             out.append(c);
         }
         return out.toString();
