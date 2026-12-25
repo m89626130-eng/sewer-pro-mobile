@@ -771,6 +771,81 @@ public class MainActivity extends Activity {
             }, 350));
         }
 
+        @JavascriptInterface public void exportLandReportHtml(String html, String fileName, boolean share) {
+            runOnUiThread(() -> {
+                final WebView reportView = new WebView(MainActivity.this);
+                final android.widget.FrameLayout host = findViewById(android.R.id.content);
+                final int width = Math.max(600, webView.getWidth());
+                reportView.setBackgroundColor(android.graphics.Color.WHITE);
+                reportView.getSettings().setJavaScriptEnabled(false);
+                reportView.setVerticalScrollBarEnabled(false);
+                reportView.setHorizontalScrollBarEnabled(false);
+                android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(width, 2);
+                host.addView(reportView, lp);
+                reportView.setTranslationX(-width - 20);
+                reportView.setWebViewClient(new WebViewClient() {
+                    @Override public void onPageFinished(WebView view, String url) {
+                        view.postDelayed(() -> {
+                            try {
+                                int contentHeight = (int) Math.ceil(view.getContentHeight() * view.getScale());
+                                if (contentHeight < 100) throw new IllegalStateException("Report HTML is empty");
+                                view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                                int fullHeight = Math.max(contentHeight, view.getMeasuredHeight());
+                                view.layout(0, 0, width, fullHeight);
+                                if (share) {
+                                    android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
+                                    final int pageWidth = 595, pageHeight = 842;
+                                    float scale = pageWidth / (float) width;
+                                    int sourcePageHeight = Math.max(1, (int) (pageHeight / scale));
+                                    int pageCount = (int) Math.ceil(fullHeight / (double) sourcePageHeight);
+                                    for (int pageNo = 0; pageNo < pageCount; pageNo++) {
+                                        android.graphics.pdf.PdfDocument.PageInfo info =
+                                                new android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo + 1).create();
+                                        android.graphics.pdf.PdfDocument.Page page = document.startPage(info);
+                                        Canvas canvas = page.getCanvas();
+                                        canvas.drawColor(android.graphics.Color.WHITE);
+                                        canvas.save();
+                                        canvas.scale(scale, scale);
+                                        canvas.translate(0, -pageNo * sourcePageHeight);
+                                        view.draw(canvas);
+                                        canvas.restore();
+                                        document.finishPage(page);
+                                    }
+                                    java.io.File dir = new java.io.File(getCacheDir(), "shared_exports");
+                                    if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create PDF folder");
+                                    String safeName = (fileName == null || fileName.trim().isEmpty() ? "LandDivision_Report.pdf" : fileName)
+                                            .replaceAll("[^A-Za-z0-9._-]", "_");
+                                    if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) safeName += ".pdf";
+                                    java.io.File pdfFile = new java.io.File(dir, safeName);
+                                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(pdfFile)) { document.writeTo(out); }
+                                    document.close();
+                                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+                                    Intent send = new Intent(Intent.ACTION_SEND);
+                                    send.setType("application/pdf");
+                                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                                    send.putExtra(Intent.EXTRA_SUBJECT, "تقرير تقسيم الأراضي");
+                                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    startActivity(Intent.createChooser(send, "مشاركة تقرير PDF"));
+                                } else {
+                                    PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                                    printManager.print("تقرير تقسيم الأراضي", view.createPrintDocumentAdapter("تقرير تقسيم الأراضي"),
+                                            new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                                }
+                            } catch (Exception e) {
+                                Log.e("ARKAN_PDF", "Land report export failed", e);
+                                Toast.makeText(MainActivity.this, "تعذر إنشاء تقرير PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            } finally {
+                                host.removeView(reportView);
+                                reportView.destroy();
+                            }
+                        }, 700);
+                    }
+                });
+                reportView.loadDataWithBaseURL("https://appassets.androidplatform.net/", html, "text/html", "UTF-8", null);
+            });
+        }
+
         @JavascriptInterface public void printPage() {
             runOnUiThread(() -> webView.postDelayed(() -> {
                 try {
