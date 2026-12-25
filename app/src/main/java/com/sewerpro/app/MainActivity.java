@@ -45,7 +45,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_OPEN_JSON = 701;\n    private static final int REQUEST_COORDINATE_SCAN = 707;
+    private static final int REQUEST_OPEN_JSON = 701;
+    private static final int REQUEST_COORDINATE_SCAN = 707;
     private static final int REQUEST_SAVE_FILE = 702;
     private static final int REQUEST_MIC_PERMISSION = 703;
     private static final int REQUEST_NATIVE_SPEECH_PERMISSION = 704;
