@@ -2085,7 +2085,43 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
 `;document.head.appendChild(style);document.body.appendChild(overlay);
    const close=()=>{overlay.remove();style.remove();document.body.classList.remove('land-report-open');window.__landReportClose=null;showPage('landdivision');};
    overlay.querySelector('[data-report-back]').addEventListener('click',close);
-   const runLandPdf=async share=>{const buttons=overlay.querySelectorAll('[data-land-save],[data-land-share]');buttons.forEach(b=>{b.disabled=true;b.style.opacity='.65';});try{const root=document.getElementById('landReportOverlay');if(!root)throw new Error('التقرير غير موجود');if(!root.querySelector('.report-page'))throw new Error('محتوى التقرير غير جاهز');await new Promise(resolve=>setTimeout(resolve,180));const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'html,body{margin:0;padding:0;background:#fff!important;color:#17283b!important}body{direction:rtl;font-family:Arial,sans-serif}#landReportOverlay{position:static!important;inset:auto!important;overflow:visible!important;padding:14px!important;background:#fff!important}#landReportOverlay .report-page{width:100%;max-width:1000px;margin:0 auto}</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div>+"\n<style id=\"land-report-a4-color-page-fix\">\n/* <!-- LAND REPORT A4 PAGE FLOW + SCREEN-COLOR PRESERVATION -->\n   Keep the report palette identical to the on-screen report; do not force a white/black theme. */\n@media print {\n  @page { size: A4 landscape; margin: 8mm; }\n\n  html, body, #landReportOverlay, #landReportOverlay * {\n    -webkit-print-color-adjust: exact !important;\n    print-color-adjust: exact !important;\n    color-adjust: exact !important;\n  }\n\n  #landReportOverlay {\n    position: static !important;\n    width: 100% !important;\n    max-width: none !important;\n    min-height: 0 !important;\n    overflow: visible !important;\n    padding: 0 !important;\n    color: inherit !important;\n    background: transparent !important;\n  }\n\n  #landReportOverlay .report-page {\n    width: 100% !important;\n    max-width: none !important;\n    overflow: visible !important;\n  }\n\n  /* Each parcel begins on a fresh A4 page. */\n  #landReportOverlay .piece,\n  #landReportOverlay .piece.page-break {\n    break-before: page !important;\n    page-break-before: always !important;\n    break-inside: auto !important;\n    page-break-inside: auto !important;\n    min-height: 0 !important;\n    height: auto !important;\n    box-sizing: border-box !important;\n  }\n\n  #landReportOverlay .piece:first-of-type {\n    break-before: auto !important;\n    page-break-before: auto !important;\n  }\n\n  /* Keep headings with the following drawing/table and avoid splitting table rows. */\n  #landReportOverlay .piece h2,\n  #landReportOverlay .piece h3,\n  #landReportOverlay .piece .metricline,\n  #landReportOverlay .piece .piece-summary {\n    break-after: avoid-page !important;\n    page-break-after: avoid !important;\n  }\n\n  #landReportOverlay table {\n    break-inside: auto !important;\n    page-break-inside: auto !important;\n    width: 100% !important;\n  }\n  #landReportOverlay thead { display: table-header-group !important; }\n  #landReportOverlay tfoot { display: table-footer-group !important; }\n  #landReportOverlay tr,\n  #landReportOverlay th,\n  #landReportOverlay td {\n    break-inside: avoid !important;\n    page-break-inside: avoid !important;\n  }\n\n  #landReportOverlay .drawing,\n  #landReportOverlay .main-drawing,\n  #landReportOverlay svg {\n    -webkit-print-color-adjust: exact !important;\n    print-color-adjust: exact !important;\n    color-adjust: exact !important;\n  }\n\n  #landReportOverlay .report-actions { display: none !important; }\n}\n</style>\n\n\n<style id=\"land-report-no-print-utility\">\n@media print {\n  /* LAND REPORT NO-PRINT UTILITY */\n  #landReportOverlay .no-print,\n  #landReportOverlay button.no-print,\n  #landReportOverlay .report-actions,\n  #landReportOverlay .land-report-actions {\n    display: none !important;\n    visibility: hidden !important;\n  }\n}\n</style>\n\n"+</body></html>';if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function'){window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);}else{window.print();}}catch(e){alert('تعذر تنفيذ طلب PDF: '+(e&&e.message?e.message:e));}finally{setTimeout(()=>buttons.forEach(b=>{b.disabled=false;b.style.opacity='';}),1200);}};overlay.querySelector('[data-land-save]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(false);};overlay.querySelector('[data-land-share]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(true);};
+   const runLandPdf=async share=>{
+ const buttons=overlay.querySelectorAll('[data-land-save],[data-land-share]');
+ buttons.forEach(b=>{b.disabled=true;b.style.opacity='.65';});
+ try{
+  const root=document.getElementById('landReportOverlay');
+  if(!root||!root.querySelector('.report-page'))throw new Error('محتوى التقرير غير جاهز');
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const printCss=`
+   @page{size:A4 landscape;margin:8mm}
+   @media print{
+    html,body{margin:0!important;padding:0!important}
+    #landReportOverlay{position:static!important;width:100%!important;max-width:none!important;overflow:visible!important;padding:0!important}
+    #landReportOverlay .report-page{width:100%!important;max-width:none!important;overflow:visible!important}
+    #landReportOverlay .piece{break-before:page!important;page-break-before:always!important;break-inside:auto!important;page-break-inside:auto!important;height:auto!important;min-height:0!important}
+    #landReportOverlay .piece:first-of-type{break-before:auto!important;page-break-before:auto!important}
+    #landReportOverlay tr,#landReportOverlay th,#landReportOverlay td{break-inside:avoid!important;page-break-inside:avoid!important}
+    #landReportOverlay table{break-inside:auto!important;page-break-inside:auto!important;width:100%!important}
+    #landReportOverlay thead{display:table-header-group!important}
+    #landReportOverlay tfoot{display:table-footer-group!important}
+    #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions,#landReportOverlay button{display:none!important;visibility:hidden!important}
+   }
+   /* The native PDF renderer draws the on-screen palette; never force white/black colors. */
+   html,body{margin:0;padding:0}
+   #landReportOverlay{position:static!important;inset:auto!important;overflow:visible!important;width:100%!important;max-width:none!important}
+   #landReportOverlay .report-page{width:100%!important;max-width:none!important}
+   #landReportOverlay *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+   #landReportOverlay .piece{break-before:page;page-break-before:always}
+   #landReportOverlay .piece:first-of-type{break-before:auto;page-break-before:auto}
+   #landReportOverlay tr,#landReportOverlay th,#landReportOverlay td{break-inside:avoid;page-break-inside:avoid}
+   #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions{display:none!important;visibility:hidden!important}
+  `;
+  const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div></body></html>';
+  if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
+  else window.print();
+ }catch(e){alert('تعذر تنفيذ طلب PDF: '+(e&&e.message?e.message:e));}
+ finally{setTimeout(()=>buttons.forEach(b=>{b.disabled=false;b.style.opacity='';}),1200);}
+};overlay.querySelector('[data-land-save]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(false);};overlay.querySelector('[data-land-share]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(true);};
 
    document.body.classList.add('land-report-open');window.__landReportClose=close;
   }
