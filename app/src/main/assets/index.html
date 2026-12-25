@@ -2137,6 +2137,20 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
 }
 </style>
 
+
+<style id="land-report-no-print-utility">
+@media print {
+  /* LAND REPORT NO-PRINT UTILITY */
+  #landReportOverlay .no-print,
+  #landReportOverlay button.no-print,
+  #landReportOverlay .report-actions,
+  #landReportOverlay .land-report-actions {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+</style>
+
 </body></html>';if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function'){window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);}else{window.print();}}catch(e){alert('تعذر تنفيذ طلب PDF: '+(e&&e.message?e.message:e));}finally{setTimeout(()=>buttons.forEach(b=>{b.disabled=false;b.style.opacity='';}),1200);}};overlay.querySelector('[data-land-save]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(false);};overlay.querySelector('[data-land-share]').onclick=e=>{e.preventDefault();e.stopPropagation();runLandPdf(true);};
 
    document.body.classList.add('land-report-open');window.__landReportClose=close;
