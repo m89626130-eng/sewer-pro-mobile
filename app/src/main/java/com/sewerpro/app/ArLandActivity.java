@@ -137,6 +137,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         surface.setEGLContextClientVersion(2);
         surface.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
         surface.setPreserveEGLContextOnPause(false);
+        // Keep the camera SurfaceView below the Android overlay so the staking reticle is visible.
+        surface.setZOrderMediaOverlay(true);
         surface.setRenderer(this);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         surface.setOnTouchListener((v, event) -> {
@@ -152,6 +154,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         });
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
         arOverlay = new ArOverlayView(this);
+        if (targetPointIndex >= 0) {
+            arOverlay.setTargetData(targetPointName, Float.NaN, Float.NaN, trueAzimuth, Float.NaN);
+        }
         arOverlay.setClickable(false);
         arOverlay.setFocusable(false);
         root.addView(arOverlay, new FrameLayout.LayoutParams(-1, -1));
