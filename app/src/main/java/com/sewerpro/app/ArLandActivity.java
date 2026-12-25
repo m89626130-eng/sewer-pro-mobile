@@ -86,6 +86,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile boolean sessionRunning;
     private volatile boolean resumePending;
     private volatile String lastFrameError = "";
+    private long lastCameraDiagMs = 0L;
+    private long lastFrameTimestamp = -1L;
+    private int frameCount = 0;
     private int cameraProgram, lineProgram;
     private int cameraPosition, cameraUv, cameraSampler;
     private int linePosition, lineMvp, lineColor;
@@ -415,11 +418,15 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private void configureCameraTextureAndResume() {
         try {
             if (session == null || cameraTexture < 0) return;
+            android.util.Log.i("SEWER_AR_DIAG", "BIND_TEXTURE id=" + cameraTexture + " created=" + cameraTextureCreated + " egl=" + EGL14ContextInfo());
             session.setCameraTextureName(cameraTexture);
             cameraTextureReady = true;
+            android.util.Log.i("SEWER_AR_DIAG", "SET_CAMERA_TEXTURE_OK id=" + cameraTexture);
             if (activityResumed && !sessionRunning) {
+                android.util.Log.i("SEWER_AR_DIAG", "SESSION_RESUME_BEGIN");
                 session.resume();
                 sessionRunning = true;
+                android.util.Log.i("SEWER_AR_DIAG", "SESSION_RESUME_OK");
                 resumePending = false;
                 updateStatus("تم تشغيل الكاميرا. وجّه الهاتف نحو الأرض وحركه ببطء لاكتشاف سطح مستوٍ.");
             }
@@ -477,6 +484,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             lineColor = GLES20.glGetUniformLocation(lineProgram, "uColor");
             cameraTexture = createCameraTexture();
             cameraTextureCreated = cameraTexture >= 0;
+            android.util.Log.i("SEWER_AR_DIAG", "SURFACE_CREATED glVersion=" + GLES20.glGetString(GLES20.GL_VERSION) + " renderer=" + GLES20.glGetString(GLES20.GL_RENDERER) + " extensions=" + GLES20.glGetString(GLES20.GL_EXTENSIONS) + " oesTexture=" + cameraTexture);
             cameraTextureReady = false;
             if (!cameraTextureCreated) throw new RuntimeException("تعذر إنشاء سطح بث الكاميرا");
             float[] quad = {-1,-1, 1,-1, -1,1, 1,1};
@@ -514,6 +522,13 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         }
         try {
             Frame frame = session.update();
+            frameCount++;
+            long ts = frame.getTimestamp();
+            if (System.currentTimeMillis() - lastCameraDiagMs >= 2000L) {
+                lastCameraDiagMs = System.currentTimeMillis();
+                android.util.Log.i("SEWER_AR_DIAG", "FRAME count=" + frameCount + " timestampNs=" + ts + " timestampChanged=" + (ts != lastFrameTimestamp) + " tracking=" + frame.getCamera().getTrackingState() + " texture=" + cameraTexture + " ready=" + cameraTextureReady + " sessionRunning=" + sessionRunning);
+                lastFrameTimestamp = ts;
+            }
             drawCamera(frame);
             if (frame.getCamera().getTrackingState() != TrackingState.TRACKING) {
                 updateStatus("جارٍ تتبع الكاميرا... حرّك الهاتف ببطء.");
@@ -541,7 +556,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             if (!detail.equals(lastFrameError)) {
                 lastFrameError = detail;
                 updateStatus("خطأ أثناء تشغيل الكاميرا: " + detail);
-                android.util.Log.e("SEWER_AR", "AR frame failed", t);
+                android.util.Log.e("SEWER_AR_DIAG", "AR_FRAME_FAILED", t);
             }
         }
     }
@@ -609,7 +624,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         int cameraGlError = GLES20.glGetError();
         if (cameraGlError != GLES20.GL_NO_ERROR) {
-            android.util.Log.e("SEWER_AR", "Camera background GL error: 0x" + Integer.toHexString(cameraGlError));
+            android.util.Log.e("SEWER_AR_DIAG", "CAMERA_DRAW_GL_ERROR=0x" + Integer.toHexString(cameraGlError));
         }
         GLES20.glDisableVertexAttribArray(cameraPosition);
         GLES20.glDisableVertexAttribArray(cameraUv);
@@ -762,6 +777,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         FloatBuffer b = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         b.put(data).position(0);
         return b;
+    }
+
+    private String EGL14ContextInfo() {
+        return "gl=" + GLES20.glGetString(GLES20.GL_VERSION) + ",vendor=" + GLES20.glGetString(GLES20.GL_VENDOR);
     }
 
     private int createCameraTexture() {
