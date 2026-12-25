@@ -951,50 +951,75 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     }
                 }
             }
-            // Compact bottom-left direction/radar indicator like the reference image.
-            // It remains visible independently of the target marker and black info cards are omitted.
+            // Compass rose styled to match the supplied red-and-charcoal reference.
             if (targetPointIndex >= 0) {
                 float density = getResources().getDisplayMetrics().density;
-                // Reduced to the former middle-ring size, anchored low on the left.
-                // Keep a clear safety gap above the back/finish controls.
                 float radius = 74f * density;
                 float cx = radius + 18f * density;
                 float cy = getHeight() - radius - 150f * density;
+                float ringOuter = radius;
+                float ringInner = radius * 0.79f;
+
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0x99071118);
-                canvas.drawCircle(cx, cy, radius + 5f, paint);
+                paint.setColor(0xFF20232B);
+                canvas.drawCircle(cx, cy, ringOuter + 4f*density, paint);
+                paint.setColor(0xFF98252D);
+                canvas.drawCircle(cx, cy, ringOuter, paint);
+                paint.setColor(0xFF20232B);
+                canvas.drawCircle(cx, cy, ringInner, paint);
+
+                // Four-point compass star; rotate with the live device heading.
+                canvas.save();
+                if (!Float.isNaN(heading)) canvas.rotate(-heading, cx, cy);
+                paint.setColor(0xFF34404D);
+                Path star = new Path();
+                star.moveTo(cx, cy-ringInner*0.96f);
+                star.lineTo(cx+ringInner*0.19f, cy-ringInner*0.19f);
+                star.lineTo(cx+ringInner*0.96f, cy);
+                star.lineTo(cx+ringInner*0.19f, cy+ringInner*0.19f);
+                star.lineTo(cx, cy+ringInner*0.96f);
+                star.lineTo(cx-ringInner*0.19f, cy+ringInner*0.19f);
+                star.lineTo(cx-ringInner*0.96f, cy);
+                star.lineTo(cx-ringInner*0.19f, cy-ringInner*0.19f);
+                star.close();
+                canvas.drawPath(star, paint);
+
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.5f);
-                paint.setColor(0xFF71818A);
-                canvas.drawCircle(cx, cy, radius, paint);
-                paint.setStrokeWidth(1.5f);
-                paint.setColor(0x667F929B);
-                canvas.drawCircle(cx, cy, radius * 0.66f, paint);
-                canvas.drawCircle(cx, cy, radius * 0.33f, paint);
-                canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint);
-                canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
+                paint.setStrokeWidth(1.5f*density);
+                paint.setColor(0xFF10151D);
+                canvas.drawCircle(cx, cy, ringOuter, paint);
+                canvas.drawCircle(cx, cy, ringInner, paint);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
+                paint.setTextSize(29f*density);
+                paint.setShadowLayer(2f*density, 1f, 2f, 0xFF000000);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawText("N", cx-paint.measureText("N")/2f, cy-ringInner+1f*density, paint);
+                canvas.drawText("S", cx-paint.measureText("S")/2f, cy+ringInner+25f*density, paint);
+                canvas.drawText("W", cx-ringInner-25f*density, cy+10f*density, paint);
+                canvas.drawText("E", cx+ringInner+5f*density, cy+10f*density, paint);
+                canvas.restore();
+
+                // Central red medallion and white map-pin silhouette.
+                paint.clearShadowLayer();
+                paint.setColor(0xFF98252D);
+                canvas.drawCircle(cx, cy, radius*0.27f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2f*density);
+                paint.setColor(0xFF151922);
+                canvas.drawCircle(cx, cy, radius*0.27f, paint);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(0xFFFFFFFF);
-                canvas.drawCircle(cx,cy,5f,paint);
-                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
-                    float relative=(targetBearing-heading+360f)%360f;
-                    double a=Math.toRadians(relative-90f);
-                    float tx=cx+(float)Math.cos(a)*radius*0.78f;
-                    float ty=cy+(float)Math.sin(a)*radius*0.78f;
-                    paint.setColor(0xFFFFC83D);
-                    canvas.drawLine(cx,cy,tx,ty,paint);
-                    canvas.drawCircle(tx,ty,7f,paint);
-                    paint.setTextSize(19f);
-                    paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                    String compass=String.format(java.util.Locale.US,"%03.0f°",targetBearing);
-                    float tw=paint.measureText(compass);
-                    paint.setColor(0xFFFFFFFF);
-                    canvas.drawText(compass,cx-tw/2f,cy+radius+20f,paint);
-                } else {
-                    paint.setTextSize(17f);
-                    paint.setColor(0xFFFFFFFF);
-                    canvas.drawText("—",cx-5f,cy+radius+20f,paint);
-                }
+                Path pin = new Path();
+                float pr = radius*0.095f;
+                pin.moveTo(cx, cy+radius*0.24f);
+                pin.cubicTo(cx-pr*0.35f, cy+radius*0.02f, cx-pr*1.15f, cy-pr*0.35f, cx-pr*0.82f, cy-pr*0.78f);
+                pin.cubicTo(cx-pr*0.42f, cy-pr*1.28f, cx+pr*0.42f, cy-pr*1.28f, cx+pr*0.82f, cy-pr*0.78f);
+                pin.cubicTo(cx+pr*1.15f, cy-pr*0.35f, cx+pr*0.35f, cy+radius*0.02f, cx, cy+radius*0.24f);
+                pin.close();
+                canvas.drawPath(pin, paint);
+                paint.setColor(0xFF98252D);
+                canvas.drawCircle(cx, cy-radius*0.76f, pr*0.43f, paint);
                 paint.setStyle(Paint.Style.FILL);
             }
             paint.clearShadowLayer();
