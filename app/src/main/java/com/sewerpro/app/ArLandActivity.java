@@ -921,70 +921,43 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     }
                 }
             }
-            // Medium-sized bottom-left radar indicator restored; no duplicate upper compass.
+            // Compact red compass at the former upper-left indicator position.
             if (targetPointIndex >= 0) {
-                float density = getResources().getDisplayMetrics().density;
-                float radius = 86f * density;
-                float cx = radius + 18f * density;
-                float cy = getHeight() - radius - 150f * density;
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0x99071118);
-                canvas.drawCircle(cx, cy, radius + 4f*density, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.5f*density);
-                paint.setColor(0xFFE8EEF2);
-                canvas.drawCircle(cx, cy, radius, paint);
-                paint.setStrokeWidth(1.5f*density);
-                paint.setColor(0x667F929B);
-                canvas.drawCircle(cx, cy, radius*0.66f, paint);
-                canvas.drawCircle(cx, cy, radius*0.33f, paint);
-                canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint);
-                canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFFFFFFFF);
-                canvas.drawCircle(cx,cy,5f*density,paint);
-                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
-                    float relative=(targetBearing-heading+360f)%360f;
-                    double a=Math.toRadians(relative-90f);
-                    float tx=cx+(float)Math.cos(a)*radius*0.78f;
-                    float ty=cy+(float)Math.sin(a)*radius*0.78f;
-                    paint.setColor(0xFFFFC83D);
-                    paint.setStrokeWidth(3f*density);
-                    canvas.drawLine(cx,cy,tx,ty,paint);
-                    canvas.drawCircle(tx,ty,7f*density,paint);
-                    paint.setTextSize(18f*density);
-                    paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                    String bearingText=String.format(java.util.Locale.US,"%03.0f°",targetBearing);
-                    float tw=paint.measureText(bearingText);
-                    paint.setColor(0xFFFFFFFF);
-                    canvas.drawText(bearingText,cx-tw/2f,cy+radius+20f*density,paint);
-                } else {
-                    paint.setTextSize(17f*density);
-                    paint.setColor(0xFFFFFFFF);
-                    canvas.drawText("—",cx-5f*density,cy+radius+20f*density,paint);
-                }
-                paint.setStyle(Paint.Style.FILL);
+                float density=getResources().getDisplayMetrics().density, cr=48f*density;
+                float ccx=cr+18f*density, ccy=142f*density;
+                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF98252D); canvas.drawCircle(ccx,ccy,cr,paint);
+                paint.setColor(0xFF20232B); canvas.drawCircle(ccx,ccy,cr*0.78f,paint);
+                canvas.save(); if(!Float.isNaN(heading)) canvas.rotate(-heading,ccx,ccy);
+                Path rose=new Path(); rose.moveTo(ccx,ccy-cr*0.72f); rose.lineTo(ccx+cr*0.15f,ccy-cr*0.15f);
+                rose.lineTo(ccx+cr*0.72f,ccy); rose.lineTo(ccx+cr*0.15f,ccy+cr*0.15f);
+                rose.lineTo(ccx,ccy+cr*0.72f); rose.lineTo(ccx-cr*0.15f,ccy+cr*0.15f);
+                rose.lineTo(ccx-cr*0.72f,ccy); rose.lineTo(ccx-cr*0.15f,ccy-cr*0.15f); rose.close();
+                paint.setColor(0xFF34404D); canvas.drawPath(rose,paint); canvas.restore();
+                paint.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD));
+                paint.setTextSize(17f*density); paint.setColor(Color.WHITE);
+                canvas.drawText("N",ccx-paint.measureText("N")/2f,ccy-cr*0.79f,paint);
+                canvas.drawText("S",ccx-paint.measureText("S")/2f,ccy+cr*0.91f,paint);
+                canvas.drawText("W",ccx-cr*0.94f,ccy+6f*density,paint);
+                canvas.drawText("E",ccx+cr*0.70f,ccy+6f*density,paint);
+                paint.setColor(0xFF98252D); canvas.drawCircle(ccx,ccy,cr*0.24f,paint);
+                paint.setColor(Color.WHITE); canvas.drawCircle(ccx,ccy-cr*0.035f,cr*0.105f,paint);
+                paint.setColor(0xFF98252D); canvas.drawCircle(ccx,ccy-cr*0.035f,cr*0.055f,paint);
             }
-            paint.clearShadowLayer();
-                paint.setColor(0xFF98252D);
-                canvas.drawCircle(cx, cy, radius*0.27f, paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2f*density);
-                paint.setColor(0xFF151922);
-                canvas.drawCircle(cx, cy, radius*0.27f, paint);
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFFFFFFFF);
-                Path pin = new Path();
-                float pr = radius*0.095f;
-                pin.moveTo(cx, cy+radius*0.24f);
-                pin.cubicTo(cx-pr*0.35f, cy+radius*0.02f, cx-pr*1.15f, cy-pr*0.35f, cx-pr*0.82f, cy-pr*0.78f);
-                pin.cubicTo(cx-pr*0.42f, cy-pr*1.28f, cx+pr*0.42f, cy-pr*1.28f, cx+pr*0.82f, cy-pr*0.78f);
-                pin.cubicTo(cx+pr*1.15f, cy-pr*0.35f, cx+pr*0.35f, cy+radius*0.02f, cx, cy+radius*0.24f);
-                pin.close();
-                canvas.drawPath(pin, paint);
-                paint.setColor(0xFF98252D);
-                canvas.drawCircle(cx, cy-radius*0.76f, pr*0.43f, paint);
-                paint.setStyle(Paint.Style.FILL);
+            // Medium radar restored at lower-left, clear of bottom controls.
+            if (targetPointIndex >= 0) {
+                float density=getResources().getDisplayMetrics().density, radius=86f*density;
+                float cx=radius+18f*density, cy=getHeight()-radius-150f*density;
+                paint.setStyle(Paint.Style.FILL); paint.setColor(0x99071118); canvas.drawCircle(cx,cy,radius+4f*density,paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.5f*density); paint.setColor(0xFFE8EEF2); canvas.drawCircle(cx,cy,radius,paint);
+                paint.setStrokeWidth(1.5f*density); paint.setColor(0x667F929B);
+                canvas.drawCircle(cx,cy,radius*0.66f,paint); canvas.drawCircle(cx,cy,radius*0.33f,paint);
+                canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint); canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
+                paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); canvas.drawCircle(cx,cy,5f*density,paint);
+                if(!Float.isNaN(targetBearing)&&!Float.isNaN(heading)){
+                    float relative=(targetBearing-heading+360f)%360f; double angle=Math.toRadians(relative-90f);
+                    float tx=cx+(float)Math.cos(angle)*radius*0.78f, ty=cy+(float)Math.sin(angle)*radius*0.78f;
+                    paint.setColor(0xFFFFC83D); paint.setStrokeWidth(3f*density); canvas.drawLine(cx,cy,tx,ty,paint); canvas.drawCircle(tx,ty,7f*density,paint);
+                }
             }
             paint.clearShadowLayer();
         }
