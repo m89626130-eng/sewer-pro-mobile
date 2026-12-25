@@ -486,14 +486,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_COORDINATE_SCAN && resultCode == RESULT_OK && data != null && webView != null) {
-            String json = data.getStringExtra("coordinate_points");
-            if (json != null) webView.evaluateJavascript("(function(){var p=JSON.parse("+JSONObject.quote(json)+");window.__pendingCoordinateSheet=p;if(typeof window.onCoordinateSheetImported==='function')window.onCoordinateSheetImported(p);else alert('تم استلام النقاط.');})()", null);
-        }
-    }
-
     private class SewerNativeBridge {
         @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, CoordinateScanActivity.class), REQUEST_COORDINATE_SCAN)); }
 
@@ -1023,6 +1015,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_COORDINATE_SCAN) {
+            if (resultCode == RESULT_OK && data != null && webView != null) {
+                String json = data.getStringExtra("coordinate_points");
+                if (json != null) webView.evaluateJavascript("(function(){var p=JSON.parse("+JSONObject.quote(json)+");window.__pendingCoordinateSheet=p;if(typeof window.onCoordinateSheetImported==='function')window.onCoordinateSheetImported(p);else alert('تم استلام النقاط.');})()", null);
+            }
+            return;
+        }
         if (requestCode == REQUEST_NATIVE_SPEECH) {
             if (resultCode == RESULT_OK && data != null) {
                 ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
