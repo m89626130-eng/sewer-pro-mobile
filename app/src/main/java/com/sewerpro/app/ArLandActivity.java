@@ -306,32 +306,6 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         targetLocationListener = null;
     }
 
-    private void calibrateNorth() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
-            updateStatus("اسمح بالوصول إلى الموقع لحساب تصحيح الانحراف المغناطيسي بدقة.");
-            return;
-        }
-        if (!refreshDeclination()) {
-            updateStatus("جارٍ طلب موقع حديث لحساب الشمال الجغرافي...");
-            requestFreshLocation();
-            return;
-        }
-        if (Float.isNaN(trueAzimuth)) {
-            updateStatus("قراءة البوصلة غير جاهزة. حرّك الهاتف بشكل رقم 8 ثم وجّهه نحو الشمال الجغرافي.");
-            return;
-        }
-        // The phone top edge must point to true north when the user taps calibrate.
-        calibrationBias = trueAzimuth;
-        northCalibrated = true;
-        northAligned = false;
-        northYaw = Float.NaN;
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putFloat(PREF_HEADING, calibrationBias).apply();
-        if (headingText != null) headingText.setText("تم حفظ تصحيح البوصلة؛ جارٍ ربط اتجاه الرسم بالشمال");
-        updateStatus("تم حفظ المعايرة. أبقِ الهاتف باتجاه الشمال لحظة حتى تتم محاذاة الرسم، ثم ثبّت A.");
-    }
-
     private boolean refreshDeclination() {
         try {
             if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
@@ -369,7 +343,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     declinationDegrees = new GeomagneticField((float)location.getLatitude(),
                             (float)location.getLongitude(), (float)location.getAltitude(),
                             System.currentTimeMillis()).getDeclination();
-                    updateStatus("تم تحديد موقع حديث. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
+                    updateStatus("تم تحديث تصحيح الشمال الجغرافي تلقائياً من موقعك.");
                 } catch (Exception e) {
                     declinationDegrees = Float.NaN;
                     updateStatus("تعذر حساب الانحراف المغناطيسي من الموقع الحالي.");
@@ -491,7 +465,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                 startTargetLocationUpdates();
                 if (!refreshDeclination()) requestFreshLocation();
                 else updateStatus(targetPointIndex >= 0 ? "تم السماح بالموقع. جارٍ توجيهك إلى النقطة " + targetPointName : "تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
-            } else updateStatus("يلزم السماح بالموقع لحساب الشمال الجغرافي بصورة صحيحة.");
+            } else updateStatus("يلزم السماح بالموقع لتحديث تصحيح الشمال الجغرافي وتوجيه النقطة.");
         }
     }
 
