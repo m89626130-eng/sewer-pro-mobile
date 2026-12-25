@@ -45,7 +45,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_OPEN_JSON = 701;
+    private static final int REQUEST_OPEN_JSON = 701;\n    private static final int REQUEST_COORDINATE_SCAN = 707;
     private static final int REQUEST_SAVE_FILE = 702;
     private static final int REQUEST_MIC_PERMISSION = 703;
     private static final int REQUEST_NATIVE_SPEECH_PERMISSION = 704;
@@ -485,8 +485,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private class SewerNativeBridge {
-        @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> startActivity(new Intent(MainActivity.this, CoordinateScanActivity.class))); }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (requestCode == REQUEST_COORDINATE_SCAN && resultCode == RESULT_OK && data != null && webView != null) {\n            String json = data.getStringExtra("coordinate_points");\n            if (json != null) webView.evaluateJavascript("(function(){var p=JSON.parse("+JSONObject.quote(json)+");window.__pendingCoordinateSheet=p;if(typeof window.onCoordinateSheetImported==='function')window.onCoordinateSheetImported(p);else alert('تم استلام النقاط.');})()", null);\n        }\n    }\n\n    private class SewerNativeBridge {
+        @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, CoordinateScanActivity.class), REQUEST_COORDINATE_SCAN)); }
 
         @JavascriptInterface public void openLandAr(String geometryJson) {
             runOnUiThread(() -> {
