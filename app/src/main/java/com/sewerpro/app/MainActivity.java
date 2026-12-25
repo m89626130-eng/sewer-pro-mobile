@@ -493,7 +493,8 @@ public class MainActivity extends Activity {
                     intent.putExtra("geometry", geometryJson == null ? "{}" : geometryJson);
                     startActivity(intent);
                 } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "تعذر فتح الواقع المعزز", Toast.LENGTH_LONG).show();
+                    Log.e("SEWER_AR", "Cannot launch AR land activity", e);
+                    Toast.makeText(MainActivity.this, "تعذر فتح الواقع المعزز: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
         }
