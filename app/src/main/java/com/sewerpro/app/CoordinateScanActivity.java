@@ -1,9 +1,217 @@
 package com.sewerpro.app;
-import android.app.*;import android.content.*;import android.graphics.Bitmap;import android.os.Bundle;import android.provider.MediaStore;import android.view.Gravity;import android.widget.*;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.text.*;import com.google.mlkit.vision.text.latin.TextRecognizerOptions;import java.util.*;import java.util.regex.*;import org.json.*;
-public class CoordinateScanActivity extends Activity{
- static final int CAM=9301; Bitmap photo; ImageView preview; EditText rows; TextView status;
- public void onCreate(Bundle b){super.onCreate(b);LinearLayout l=new LinearLayout(this);l.setPadding(16,16,16,16);l.setOrientation(1);l.setBackgroundColor(0xff152231);TextView t=new TextView(this);t.setText("تصوير ورقة الإحداثيات");t.setTextColor(-1);t.setTextSize(22);t.setGravity(Gravity.CENTER);l.addView(t);preview=new ImageView(this);preview.setAdjustViewBounds(true);l.addView(preview,new LinearLayout.LayoutParams(-1,0,1));status=new TextView(this);status.setTextColor(-1);status.setText("صوّر الورقة بوضوح");l.addView(status);Button c=new Button(this);c.setText("فتح الكاميرا");l.addView(c);Button o=new Button(this);o.setText("قراءة الإحداثيات");l.addView(o);rows=new EditText(this);rows.setTextColor(-1);rows.setHintTextColor(0xffcccccc);rows.setHint("راجع وعدّل كل سطر: الاسم E N");rows.setMinLines(5);rows.setGravity(Gravity.TOP);l.addView(rows);Button ok=new Button(this);ok.setText("اعتماد النقاط");l.addView(ok);setContentView(l);c.setOnClickListener(v->{Intent i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);if(i.resolveActivity(getPackageManager())!=null)startActivityForResult(i,CAM);});o.setOnClickListener(v->scan());ok.setOnClickListener(v->accept());}
- protected void onActivityResult(int r,int s,Intent d){super.onActivityResult(r,s,d);if(r==CAM&&s==RESULT_OK&&d!=null&&d.getExtras()!=null){Object b=d.getExtras().get("data");if(b instanceof Bitmap){photo=(Bitmap)b;preview.setImageBitmap(photo);status.setText("تم التصوير. اضغط قراءة الإحداثيات.");}}}
- void scan(){if(photo==null){status.setText("صوّر الورقة أولاً");return;}status.setText("جارٍ تحليل الصورة...");TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromBitmap(photo,0)).addOnSuccessListener(x->{StringBuilder z=new StringBuilder();for(Text.TextBlock b:x.getTextBlocks())for(Text.Line q:b.getLines()){String line=q.getText().replace(',','.');Matcher m=Pattern.compile("[-+]?\\\\d{4,}(?:\\\\.\\\\d+)?").matcher(line);int n=0;while(m.find())n++;if(n>=2)z.append(line).append("\\n");}rows.setText(z.toString());status.setText(z.length()>0?"راجع الاسم وE وN وصحح أي رقم قبل الاعتماد.":"لم تُكتشف إحداثيات كافية؛ جرّب صورة أوضح.");}).addOnFailureListener(e->status.setText("فشلت القراءة: "+e.getMessage()));}
- void accept(){JSONArray a=new JSONArray();for(String line:rows.getText().toString().split("\\n")){Matcher m=Pattern.compile("[-+]?\\\\d{4,}(?:\\\\.\\\\d+)?").matcher(line);ArrayList<Double> v=new ArrayList<>();while(m.find())try{v.add(Double.parseDouble(m.group()));}catch(Exception ignored){}if(v.size()>=2){JSONObject p=new JSONObject();try{String name=line.replaceAll("[-+]?\\\\d{4,}(?:\\\\.\\\\d+)?","").trim();p.put("name",name.isEmpty()?"P"+(a.length()+1):name);p.put("E",v.get(v.size()-2));p.put("N",v.get(v.size()-1));a.put(p);}catch(Exception ignored){}}}if(a.length()<3){status.setText("أدخل ثلاث نقاط صحيحة على الأقل.");return;}try{JSONObject out=new JSONObject();out.put("zone",38);out.put("hemisphere","N");out.put("points",a);Intent i=new Intent();i.putExtra("coordinate_points",out.toString());setResult(RESULT_OK,i);finish();}catch(Exception e){status.setText("تعذر تجهيز البيانات.");}}
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.widget.*;
+import androidx.core.content.FileProvider;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public class CoordinateScanActivity extends Activity {
+    private static final int CAM = 9301, GALLERY = 9302;
+    private static final Pattern NUMBER = Pattern.compile("[-+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,})(?:\\\\.[0-9]+)?");
+    private Bitmap photo;
+    private Uri photoUri;
+    private ImageView preview;
+    private EditText rows;
+    private TextView status;
+    private Spinner zoneSpinner, hemisphereSpinner;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(16, 14, 16, 14);
+        root.setBackgroundColor(0xff152231);
+        TextView title = new TextView(this);
+        title.setText("استيراد إحداثيات من صورة");
+        title.setTextColor(0xffffffff);
+        title.setTextSize(21);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title);
+
+        preview = new ImageView(this);
+        preview.setAdjustViewBounds(true);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 3));
+
+        status = new TextView(this);
+        status.setTextColor(0xffffffff);
+        status.setText("صوّر الجدول بوضوح، ويفضّل أن تكون أعمدة الاسم وE وN ظاهرة.");
+        status.setPadding(0, 8, 0, 8);
+        root.addView(status);
+
+        LinearLayout actions = new LinearLayout(this);
+        Button camera = new Button(this); camera.setText("تصوير بالكاميرا");
+        Button gallery = new Button(this); gallery.setText("اختيار صورة");
+        actions.addView(camera, new LinearLayout.LayoutParams(0, -2, 1));
+        actions.addView(gallery, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(actions);
+
+        LinearLayout settings = new LinearLayout(this);
+        zoneSpinner = new Spinner(this);
+        String[] zones = new String[60];
+        for (int i = 0; i < 60; i++) zones[i] = "UTM Zone " + (i + 1);
+        zoneSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, zones));
+        zoneSpinner.setSelection(37);
+        hemisphereSpinner = new Spinner(this);
+        hemisphereSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"نصف الكرة الشمالي (N)", "نصف الكرة الجنوبي (S)"}));
+        settings.addView(zoneSpinner, new LinearLayout.LayoutParams(0, -2, 1));
+        settings.addView(hemisphereSpinner, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(settings);
+
+        rows = new EditText(this);
+        rows.setTextColor(0xffffffff);
+        rows.setHintTextColor(0xffb8c4d2);
+        rows.setHint("راجع وعدّل كل نقطة بسطر مستقل: الاسم E N");
+        rows.setMinLines(5);
+        rows.setGravity(Gravity.TOP | Gravity.START);
+        rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        root.addView(rows, new LinearLayout.LayoutParams(-1, 0, 2));
+
+        Button read = new Button(this); read.setText("قراءة الإحداثيات من الصورة");
+        Button accept = new Button(this); accept.setText("اعتماد النقاط وإرسالها للخريطة");
+        root.addView(read); root.addView(accept);
+        setContentView(root);
+
+        camera.setOnClickListener(v -> takePhoto());
+        gallery.setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+            pick.setType("image/*");
+            startActivityForResult(Intent.createChooser(pick, "اختيار صورة الإحداثيات"), GALLERY);
+        });
+        read.setOnClickListener(v -> recognize());
+        accept.setOnClickListener(v -> acceptPoints());
+    }
+
+    private void takePhoto() {
+        try {
+            File dir = new File(getCacheDir(), "coordinate_photos");
+            if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("تعذر إنشاء مجلد الصورة");
+            File image = new File(dir, "coordinates_" + System.currentTimeMillis() + ".jpg");
+            photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", image);
+            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            camera.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+            camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(camera, CAM);
+        } catch (Exception e) {
+            status.setText("تعذر فتح الكاميرا: " + e.getMessage());
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK) return;
+        try {
+            if (requestCode == CAM && photoUri != null) {
+                try (java.io.InputStream in = getContentResolver().openInputStream(photoUri)) {
+                    photo = BitmapFactory.decodeStream(in);
+                }
+            } else if (requestCode == GALLERY && data != null && data.getData() != null) {
+                try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                    photo = BitmapFactory.decodeStream(in);
+                }
+            }
+            if (photo != null) {
+                preview.setImageBitmap(photo);
+                status.setText("تم تحميل الصورة بدقتها المتاحة. اضغط قراءة الإحداثيات.");
+            } else status.setText("تعذر قراءة الصورة المختارة.");
+        } catch (Exception e) {
+            status.setText("تعذر تحميل الصورة: " + e.getMessage());
+        }
+    }
+
+    private static String normalizeDigits(String value) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= '\\u0660' && c <= '\\u0669') c = (char) ('0' + c - '\\u0660');
+            else if (c >= '\\u06f0' && c <= '\\u06f9') c = (char) ('0' + c - '\\u06f0');
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private void recognize() {
+        if (photo == null) { status.setText("صوّر الورقة أو اختر صورة أولاً."); return; }
+        status.setText("جارٍ استخراج النص والإحداثيات...");
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                .process(InputImage.fromBitmap(photo, 0))
+                .addOnSuccessListener(result -> {
+                    StringBuilder output = new StringBuilder();
+                    for (Text.TextBlock block : result.getTextBlocks()) {
+                        for (Text.Line line : block.getLines()) {
+                            String value = normalizeDigits(line.getText()).replace('،', ',');
+                            Matcher matcher = NUMBER.matcher(value);
+                            int count = 0;
+                            while (matcher.find()) count++;
+                            if (count >= 2) output.append(value.trim()).append('\n');
+                        }
+                    }
+                    rows.setText(output.toString().trim());
+                    status.setText(output.length() > 0
+                            ? "استخرجت السطور المحتملة. راجع كل اسم وE وN وصححها قبل الاعتماد."
+                            : "لم أجد سطوراً تحتوي إحداثيين على الأقل. جرّب صورة أوضح أو أدخلها يدوياً.");
+                })
+                .addOnFailureListener(error -> status.setText("فشلت قراءة الصورة: " + error.getMessage()));
+    }
+
+    private void acceptPoints() {
+        JSONArray points = new JSONArray();
+        String[] lines = rows.getText().toString().split("\\r?\\n");
+        for (String raw : lines) {
+            String line = normalizeDigits(raw.trim()).replace(',', '.');
+            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?").matcher(line);
+            ArrayList<Double> values = new ArrayList<>();
+            while (matcher.find()) {
+                try { values.add(Double.parseDouble(matcher.group())); }
+                catch (NumberFormatException ignored) { }
+            }
+            if (values.size() < 2) continue;
+            try {
+                String name = line.replaceAll("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?", "").trim();
+                JSONObject point = new JSONObject();
+                point.put("name", name.isEmpty() ? "P" + (points.length() + 1) : name);
+                point.put("e", values.get(values.size() - 2));
+                point.put("n", values.get(values.size() - 1));
+                points.put(point);
+            } catch (Exception ignored) { }
+        }
+        if (points.length() < 3) {
+            status.setText("يلزم إدخال ثلاث نقاط على الأقل، وكل نقطة تحتوي E وN بالمتر.");
+            return;
+        }
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("zone", zoneSpinner.getSelectedItemPosition() + 1);
+            payload.put("hemisphere", hemisphereSpinner.getSelectedItemPosition() == 0 ? "N" : "S");
+            payload.put("points", points);
+            Intent result = new Intent();
+            result.putExtra("coordinate_points", payload.toString());
+            setResult(RESULT_OK, result);
+            finish();
+        } catch (Exception e) {
+            status.setText("تعذر تجهيز الإحداثيات: " + e.getMessage());
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (photo != null && !photo.isRecycled()) photo.recycle();
+        super.onDestroy();
+    }
 }
