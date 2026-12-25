@@ -1794,7 +1794,7 @@ document.getElementById('geoShapeCalc')?.addEventListener('click',()=>{
   const oldValues=new Map();
   coordIds.forEach(pair=>pair.forEach(id=>{const e=$(id);if(e)oldValues.set(id,e.value);}));
   coordIds=Array.from({length:count},(_,i)=>['landNew'+pointLabel(i)+'E','landNew'+pointLabel(i)+'N']);
-  host.innerHTML=coordIds.map((pair,i)=>'<div class="ld-coordinate"><strong>النقطة '+pointLabel(i)+'</strong><div class="field"><label for="'+pair[0]+'">E</label><input id="'+pair[0]+'" type="number" step="0.001" placeholder="E" value="'+(oldValues.get(pair[0])||'')+'"></div><div class="field"><label for="'+pair[1]+'">N</label><input id="'+pair[1]+'" type="number" step="0.001" placeholder="N" value="'+(oldValues.get(pair[1])||'')+'"></div></div>').join('');
+  host.innerHTML=coordIds.map((pair,i)=>'<div class="ld-coordinate"><strong>النقطة '+pointLabel(i)+' <button type="button" class="ld-point-ar no-print" data-point-ar="'+pointLabel(i)+'" title="تسقيط النقطة '+pointLabel(i)+' بالكاميرا" aria-label="فتح كاميرا تسقيط النقطة '+pointLabel(i)+'">📷</button></strong><div class="field"><label for="'+pair[0]+'">E</label><input id="'+pair[0]+'" type="number" step="0.001" placeholder="E" value="'+(oldValues.get(pair[0])||'')+'"></div><div class="field"><label for="'+pair[1]+'">N</label><input id="'+pair[1]+'" type="number" step="0.001" placeholder="N" value="'+(oldValues.get(pair[1])||'')+'"></div></div>').join('');
   ids=[...sideIds,...coordIds.flat()];
  }
  let zoom=1,rotation=0;
@@ -5108,10 +5108,11 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
  $('landShowOnAerialBtn')?.addEventListener('click',()=>{const fc=window.landSubdivisionGetMapGeoJSON?.();if(!fc||!fc.features?.length){$('landAerialStatus').textContent='أدخل أو استورد نقاط الأرض وحدد مساحات القطع أولاً.';return;}addMapOverlay(fc);$('landAerialStatus').textContent='تم إسقاط حدود القطع والمتبقي على الصورة الجوية بإحداثيات GPS.';window.showPage?.('map');});
 })();
 </script>
+<style id="ld-point-ar-camera-style">.ld-point-ar{margin-inline-start:7px;border:1px solid #e3b91e;border-radius:8px;background:#fff3b0;color:#172033;padding:3px 8px;font-size:17px;line-height:1.2;cursor:pointer;vertical-align:middle}.ld-point-ar:active{transform:scale(.94)}.ld-coordinate>strong{display:flex;align-items:center;justify-content:space-between;gap:6px}</style>
 <script id="arkan-land-ar-launcher-v2">
 (function(){
   'use strict';
-  function launchLandAR(){
+  function launchLandAR(targetName){
     var host=document.getElementById('landNewCoordGrid');var ids=host?Array.from(host.querySelectorAll('.ld-coordinate')).map(function(row,i){var label=i<26?String.fromCharCode(65+i):'P'+(i+1);return [label,'landNew'+label+'E','landNew'+label+'N'];}):[];
     var pts=[];
     ids.forEach(function(item){
@@ -5127,7 +5128,7 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
     }
     if(status) status.textContent='جارٍ فتح كاميرا الواقع المعزز...';
     try{
-      window.SewerNative.openLandAr(JSON.stringify({points:pts}));
+      var zoneEl=document.getElementById('coordZone'),hemEl=document.getElementById('coordHemisphere');\n      var zone=zoneEl?Number(zoneEl.value):38,hemisphere=hemEl?hemEl.value:'N';\n      window.SewerNative.openLandAr(JSON.stringify({points:pts,targetName:targetName||'',zone:Number.isFinite(zone)&&zone>=1&&zone<=60?zone:38,hemisphere:hemisphere==='S'?'S':'N'}));
     }catch(err){
       if(status) status.textContent='فشل فتح شاشة AR: '+(err && err.message ? err.message : err);
       alert('تعذر فتح شاشة AR: '+(err && err.message ? err.message : err));
@@ -5137,7 +5138,7 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
     var button=document.getElementById('landArLaunchBtn');
     if(button && !button.dataset.arkanArBound){
       button.dataset.arkanArBound='1';
-      button.addEventListener('click',function(event){event.preventDefault();launchLandAR();});
+      button.addEventListener('click',function(event){event.preventDefault();launchLandAR('');});
     }
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bind,{once:true});
