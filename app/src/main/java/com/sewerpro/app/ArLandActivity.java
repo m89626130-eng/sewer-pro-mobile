@@ -429,6 +429,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         SensorManager.getOrientation(adjusted, orientation);
         float magnetic = (float)Math.toDegrees(orientation[0]);
         trueAzimuth = normalizeDegrees(magnetic + declinationDegrees);
+        if (targetPointIndex >= 0 && targetLocationReady && arOverlay != null) {
+            arOverlay.setTargetData(targetPointName, targetDistanceMeters, targetBearingDegrees, trueAzimuth, targetAccuracyMeters);
+        }
         if (headingText != null && !northCalibrated) {
             final String reading = String.format(java.util.Locale.US, "وجّه الهاتف نحو الشمال الجغرافي — الاتجاه %.0f°", trueAzimuth);
             runOnUiThread(() -> { if (headingText != null && !northCalibrated) headingText.setText(reading); });
@@ -498,8 +501,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         } else if (requestCode == LOCATION_REQUEST) {
             if (results.length > 0 && (results[0] == PackageManager.PERMISSION_GRANTED ||
                     (results.length > 1 && results[1] == PackageManager.PERMISSION_GRANTED))) {
+                startTargetLocationUpdates();
                 if (!refreshDeclination()) requestFreshLocation();
-                else updateStatus("تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
+                else updateStatus(targetPointIndex >= 0 ? "تم السماح بالموقع. جارٍ توجيهك إلى النقطة " + targetPointName : "تم تحديد الانحراف المغناطيسي. وجّه الهاتف نحو الشمال الجغرافي ثم اضغط معايرة الشمال.");
             } else updateStatus("يلزم السماح بالموقع لحساب الشمال الجغرافي بصورة صحيحة.");
         }
     }
