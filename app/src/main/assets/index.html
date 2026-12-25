@@ -2127,72 +2127,6 @@ document.head.appendChild(style);document.body.appendChild(overlay);
    #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions{display:none!important;visibility:hidden!important}
   `;
   const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div>
-<script id="arkan-coordinate-sheet-map-v1">
-(function(){
- 'use strict';
- const byId=id=>document.getElementById(id);
- const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function project(E,N,zone,hemisphere){
-   if(hemisphere==='S') N-=10000000;
-   if(typeof window.inverseUtm!=='function') throw new Error('تحويل UTM غير متاح حالياً');
-   const p=window.inverseUtm(E,N,zone);
-   return [p.lon,p.lat];
- }
- function polygonArea(points){
-   let sum=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];sum+=a.e*b.n-b.e*a.n;}return Math.abs(sum)/2;
- }
- function distance(a,b){return Math.hypot(b.e-a.e,b.n-a.n);}
- function angle(a,b,c){
-   const ux=a.e-b.e,uy=a.n-b.n,vx=c.e-b.e,vy=c.n-b.n;
-   const d=Math.max(-1,Math.min(1,(ux*vx+uy*vy)/(Math.hypot(ux,uy)*Math.hypot(vx,vy))));
-   return Math.acos(d)*180/Math.PI;
- }
- function ensureLayers(map){
-   const empty={type:'FeatureCollection',features:[]};
-   if(!map.getSource('arkan-coordinate-sheet'))map.addSource('arkan-coordinate-sheet',{type:'geojson',data:empty});
-   if(!map.getLayer('arkan-coordinate-sheet-fill'))map.addLayer({id:'arkan-coordinate-sheet-fill',type:'fill',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#00d084','fill-opacity':0.18}});
-   if(!map.getLayer('arkan-coordinate-sheet-line'))map.addLayer({id:'arkan-coordinate-sheet-line',type:'line',source:'arkan-coordinate-sheet',paint:{'line-color':'#ffcf24','line-width':3,'line-dasharray':[2,1]}});
-   if(!map.getLayer('arkan-coordinate-sheet-points'))map.addLayer({id:'arkan-coordinate-sheet-points',type:'circle',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':6,'circle-color':'#e11d48','circle-stroke-color':'#fff','circle-stroke-width':2}});
- }
- window.onCoordinateSheetImported=function(payload){
-   try{
-     const map=window.arkanSurveyMap;if(!map)throw new Error('الخريطة لم تجهز بعد');
-     const zone=Number(payload.zone),hem=payload.hemisphere||'N';
-     if(!Number.isInteger(zone)||zone<1||zone>60)throw new Error('رقم UTM Zone غير صحيح');
-     if(!Array.isArray(payload.points)||payload.points.length<3)throw new Error('يلزم ثلاث نقاط على الأقل');
-     const points=payload.points.map((p,i)=>{
-       const e=Number(p.e),n=Number(p.n);if(!Number.isFinite(e)||!Number.isFinite(n)||e<100000||e>900000||n<0||n>10000000)throw new Error('إحداثيات غير صالحة عند النقطة '+(p.name||i+1));
-       const ll=project(e,n,zone,hem);return {name:p.name||'P'+(i+1),e,n,lon:ll[0],lat:ll[1]};
-     });
-     const features=[];
-     const coords=points.map(p=>[p.lon,p.lat]);coords.push(coords[0]);
-     features.push({type:'Feature',properties:{kind:'boundary'},geometry:{type:'Polygon',coordinates:[coords]}});
-     points.forEach(p=>features.push({type:'Feature',properties:{kind:'point',name:p.name},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}));
-     const apply=()=>{
-       ensureLayers(map);map.getSource('arkan-coordinate-sheet').setData({type:'FeatureCollection',features});
-       const bounds=coords.reduce((b,c)=>b.extend(c),new maptilersdk.LngLatBounds(coords[0],coords[0]));
-       map.fitBounds(bounds,{padding:70,maxZoom:19,duration:900});
-     };
-     if(map.isStyleLoaded())apply();else map.once('load',apply);
-     const rows=points.map((p,i)=>{
-       const q=points[(i+1)%points.length],len=distance(p,q),ang=angle(points[(i-1+points.length)%points.length],p,q);
-       return '<tr><td>'+esc(p.name)+'</td><td>'+p.e.toFixed(3)+'</td><td>'+p.n.toFixed(3)+'</td><td>'+len.toFixed(3)+' م</td><td>'+ang.toFixed(2)+'°</td></tr>';
-     }).join('');
-     byId('coordinateSheetPointCount').textContent=points.length+' نقطة';
-     byId('coordinateSheetSummary').innerHTML='UTM Zone: '+zone+hem+'<br>المساحة: '+polygonArea(points).toFixed(3)+' م²<br>المحيط: '+points.reduce((v,p,i)=>v+distance(p,points[(i+1)%points.length]),0).toFixed(3)+' م';
-     byId('coordinateSheetDetails').innerHTML='<table class="report-table"><thead><tr><th>النقطة</th><th>E</th><th>N</th><th>الضلع التالي</th><th>الزاوية</th></tr></thead><tbody>'+rows+'</tbody></table>';
-     byId('coordinateSheetResultPanel').hidden=false;
-     byId('coordinateSheetResultPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
-     const st=byId('mapStatus');if(st)st.textContent='تم إسقاط '+points.length+' نقطة من ورقة الإحداثيات';
-   }catch(e){alert('تعذر إسقاط الإحداثيات: '+e.message);}
- };
- byId('mapCoordinateSheetBtn')?.addEventListener('click',()=>{
-   if(window.SewerNative&&typeof window.SewerNative.openCoordinateScanner==='function')window.SewerNative.openCoordinateScanner();
-   else alert('ميزة تصوير الإحداثيات متاحة داخل تطبيق Android فقط.');
- });
-})();
-</script>
-
 </body></html>';
   if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
   else window.print();
@@ -5298,6 +5232,73 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="net"] i
 html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="lighting"] i{background-color:#2563eb!important}
 html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"] i{background-color:#f97316!important}
 </style>
+<script id="arkan-coordinate-sheet-map-v1">
+(function(){
+ 'use strict';
+ const byId=id=>document.getElementById(id);
+ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function project(E,N,zone,hemisphere){
+   if(hemisphere==='S') N-=10000000;
+   if(typeof window.inverseUtm!=='function') throw new Error('تحويل UTM غير متاح حالياً');
+   const p=window.inverseUtm(E,N,zone);
+   return [p.lon,p.lat];
+ }
+ function polygonArea(points){
+   let sum=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];sum+=a.e*b.n-b.e*a.n;}return Math.abs(sum)/2;
+ }
+ function distance(a,b){return Math.hypot(b.e-a.e,b.n-a.n);}
+ function angle(a,b,c){
+   const ux=a.e-b.e,uy=a.n-b.n,vx=c.e-b.e,vy=c.n-b.n;
+   const d=Math.max(-1,Math.min(1,(ux*vx+uy*vy)/(Math.hypot(ux,uy)*Math.hypot(vx,vy))));
+   return Math.acos(d)*180/Math.PI;
+ }
+ function ensureLayers(map){
+   const empty={type:'FeatureCollection',features:[]};
+   if(!map.getSource('arkan-coordinate-sheet'))map.addSource('arkan-coordinate-sheet',{type:'geojson',data:empty});
+   if(!map.getLayer('arkan-coordinate-sheet-fill'))map.addLayer({id:'arkan-coordinate-sheet-fill',type:'fill',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#00d084','fill-opacity':0.18}});
+   if(!map.getLayer('arkan-coordinate-sheet-line'))map.addLayer({id:'arkan-coordinate-sheet-line',type:'line',source:'arkan-coordinate-sheet',paint:{'line-color':'#ffcf24','line-width':3,'line-dasharray':[2,1]}});
+   if(!map.getLayer('arkan-coordinate-sheet-points'))map.addLayer({id:'arkan-coordinate-sheet-points',type:'circle',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':6,'circle-color':'#e11d48','circle-stroke-color':'#fff','circle-stroke-width':2}});
+ }
+ window.onCoordinateSheetImported=function(payload){
+   try{
+     const map=window.arkanSurveyMap;if(!map)throw new Error('الخريطة لم تجهز بعد');
+     const zone=Number(payload.zone),hem=payload.hemisphere||'N';
+     if(!Number.isInteger(zone)||zone<1||zone>60)throw new Error('رقم UTM Zone غير صحيح');
+     if(!Array.isArray(payload.points)||payload.points.length<3)throw new Error('يلزم ثلاث نقاط على الأقل');
+     const points=payload.points.map((p,i)=>{
+       const e=Number(p.e),n=Number(p.n);if(!Number.isFinite(e)||!Number.isFinite(n)||e<100000||e>900000||n<0||n>10000000)throw new Error('إحداثيات غير صالحة عند النقطة '+(p.name||i+1));
+       const ll=project(e,n,zone,hem);return {name:p.name||'P'+(i+1),e,n,lon:ll[0],lat:ll[1]};
+     });
+     const features=[];
+     const coords=points.map(p=>[p.lon,p.lat]);coords.push(coords[0]);
+     features.push({type:'Feature',properties:{kind:'boundary'},geometry:{type:'Polygon',coordinates:[coords]}});
+     points.forEach(p=>features.push({type:'Feature',properties:{kind:'point',name:p.name},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}));
+     const apply=()=>{
+       ensureLayers(map);map.getSource('arkan-coordinate-sheet').setData({type:'FeatureCollection',features});
+       const bounds=coords.reduce((b,c)=>b.extend(c),new maptilersdk.LngLatBounds(coords[0],coords[0]));
+       map.fitBounds(bounds,{padding:70,maxZoom:19,duration:900});
+     };
+     if(map.isStyleLoaded())apply();else map.once('load',apply);
+     const rows=points.map((p,i)=>{
+       const q=points[(i+1)%points.length],len=distance(p,q),ang=angle(points[(i-1+points.length)%points.length],p,q);
+       return '<tr><td>'+esc(p.name)+'</td><td>'+p.e.toFixed(3)+'</td><td>'+p.n.toFixed(3)+'</td><td>'+len.toFixed(3)+' م</td><td>'+ang.toFixed(2)+'°</td></tr>';
+     }).join('');
+     byId('coordinateSheetPointCount').textContent=points.length+' نقطة';
+     byId('coordinateSheetSummary').innerHTML='UTM Zone: '+zone+hem+'<br>المساحة: '+polygonArea(points).toFixed(3)+' م²<br>المحيط: '+points.reduce((v,p,i)=>v+distance(p,points[(i+1)%points.length]),0).toFixed(3)+' م';
+     byId('coordinateSheetDetails').innerHTML='<table class="report-table"><thead><tr><th>النقطة</th><th>E</th><th>N</th><th>الضلع التالي</th><th>الزاوية</th></tr></thead><tbody>'+rows+'</tbody></table>';
+     byId('coordinateSheetResultPanel').hidden=false;
+     byId('coordinateSheetResultPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+     const st=byId('mapStatus');if(st)st.textContent='تم إسقاط '+points.length+' نقطة من ورقة الإحداثيات';
+   }catch(e){alert('تعذر إسقاط الإحداثيات: '+e.message);}
+ };
+ byId('mapCoordinateSheetBtn')?.addEventListener('click',()=>{
+   if(window.SewerNative&&typeof window.SewerNative.openCoordinateScanner==='function')window.SewerNative.openCoordinateScanner();
+   else alert('ميزة تصوير الإحداثيات متاحة داخل تطبيق Android فقط.');
+ });
+})();
+</script>
+
+
 </body></html>
 
 
