@@ -4922,12 +4922,27 @@ maptilersdk.config.session = false;
   const pdf=document.createElement('button');pdf.type='button';pdf.className='btn btn-primary';pdf.textContent='حفظ PDF';
   const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
   bar.append(share,pdf,status);page.appendChild(bar);
-  share.addEventListener('click',()=>{
+  async function captureMapCanvasImage(){
+   const m=window.arkanSurveyMap;
+   if(!m||typeof m.getCanvas!=='function')throw new Error('الخريطة غير جاهزة');
+   try{m.resize();}catch(e){}
+   await new Promise(resolve=>{
+    let done=false;const finish=()=>{if(done)return;done=true;resolve();};
+    try{m.once('idle',finish);m.triggerRepaint();}catch(e){finish();}
+    setTimeout(finish,8000);
+   });
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const canvas=m.getCanvas();
+   if(!canvas||canvas.width<10||canvas.height<10)throw new Error('أبعاد صورة الخريطة غير صالحة');
+   const image=canvas.toDataURL('image/png');
+   if(!image||image.length<12000)throw new Error('الصورة الجوية لم تكتمل بعد؛ انتظر ظهورها ثم أعد الحفظ');
+   return image;
+  }
+  share.addEventListener('click',async()=>{
+
    try{
     if(cfg.id==='map'){
-     const m=window.arkanSurveyMap, canvas=m&&typeof m.getCanvas==='function'?m.getCanvas():document.querySelector('#arkanMap canvas');
-     if(!canvas)throw new Error('الخريطة غير جاهزة');
-     const image=canvas.toDataURL('image/png');
+     const image=await captureMapCanvasImage();
      if(window.SewerNative&&typeof SewerNative.shareMapCanvasAsPdf==='function'){
       setStatus(status,'جارٍ تجهيز PDF للخريطة فقط...');
       SewerNative.shareMapCanvasAsPdf(image,'ARKAN_map_report.pdf');
@@ -4941,16 +4956,17 @@ maptilersdk.config.session = false;
     }else{document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');window.print();setTimeout(()=>{document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;},1500);}
    }catch(e){document.body.classList.remove('arkan-section-print');delete document.body.dataset.printTarget;setStatus(status,'تعذرت مشاركة PDF: '+(e.message||e));}
   });
-  pdf.addEventListener('click',()=>{
+  pdf.addEventListener('click',async()=>{
    if(cfg.id==='map'){
-    const m=window.arkanSurveyMap, canvas=m&&typeof m.getCanvas==='function'?m.getCanvas():document.querySelector('#arkanMap canvas');
-    if(!canvas)throw new Error('الخريطة غير جاهزة');
-    const image=canvas.toDataURL('image/png');
+    try{
+    setStatus(status,'جارٍ انتظار اكتمال تحميل الصورة الجوية...');
+    const image=await captureMapCanvasImage();
     if(window.SewerNative&&typeof SewerNative.printMapCanvasAsPdf==='function'){
      setStatus(status,'جارٍ فتح حفظ PDF للرسم فقط...');
      SewerNative.printMapCanvasAsPdf(image,'ARKAN_map_report.pdf');
     }else{const a=document.createElement('a');a.href=image;a.download='ARKAN_map.png';a.click();}
     return;
+    }catch(e){setStatus(status,'تعذر تجهيز صورة الخريطة: '+(e.message||e));return;}
    }
    document.body.dataset.printTarget=cfg.id;document.body.classList.add('arkan-section-print');
    setStatus(status,'اختر حفظ كملف PDF من نافذة الطباعة.');
