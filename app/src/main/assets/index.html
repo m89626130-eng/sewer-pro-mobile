@@ -2104,11 +2104,12 @@ document.head.appendChild(style);document.body.appendChild(overlay);
     #landReportOverlay tfoot{display:table-footer-group!important}
     #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions,#landReportOverlay button{display:none!important;visibility:hidden!important}
    }
-   /* The native PDF renderer draws the on-screen palette; never force white/black colors. */
-   html,body{margin:0;padding:0}
-   #landReportOverlay{position:static!important;inset:auto!important;overflow:visible!important;width:100%!important;max-width:none!important}
+   /* Preserve the exact screen palette in Android WebView PDF/print output. */
+   html,body{margin:0;padding:0;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+   #landReportOverlay{position:static!important;inset:auto!important;overflow:visible!important;width:100%!important;max-width:none!important;background:transparent!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
    #landReportOverlay .report-page{width:100%!important;max-width:none!important}
-   #landReportOverlay *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+   #landReportOverlay *,#landReportOverlay *::before,#landReportOverlay *::after{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;forced-color-adjust:none!important}
+   #landReportOverlay svg,#landReportOverlay svg *{print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important}
    #landReportOverlay .piece{break-before:page;page-break-before:always}
    #landReportOverlay .piece:first-of-type{break-before:auto;page-break-before:auto}
    #landReportOverlay tr,#landReportOverlay th,#landReportOverlay td{break-inside:avoid;page-break-inside:avoid}
