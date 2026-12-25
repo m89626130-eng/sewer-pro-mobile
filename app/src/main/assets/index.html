@@ -2127,7 +2127,7 @@ document.head.appendChild(style);document.body.appendChild(overlay);
 window.arkanMapPdfFinished=function(ok){
  document.querySelectorAll('#map .section-export-status').forEach(x=>x.textContent=ok?'تم تجهيز PDF للخريطة فقط.':'تعذر إنشاء PDF للخريطة.');
 };
-</script>
+<\/script>
 </body></html>';
   if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
   else window.print();
