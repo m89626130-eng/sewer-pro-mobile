@@ -787,119 +787,39 @@ public class MainActivity extends Activity {
                 host.addView(reportView, lp);
                 reportView.setTranslationX(-width - 20);
                 reportView.setWebViewClient(new WebViewClient() {
-                    private void finishView() {
-                        try { host.removeView(reportView); } catch (Exception ignored) {}
-                        reportView.destroy();
-                    }
-                    private void fail(String message, Exception error) {
-                        if (error != null) Log.e("ARKAN_PDF", message, error);
-                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                        finishView();
-                    }
-                    private void deliverPdf(java.io.File pdfFile, String safeName) {
-                        try {
-                            if (share) {
-                                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
-                                Intent send = new Intent(Intent.ACTION_SEND);
-                                send.setType("application/pdf");
-                                send.putExtra(Intent.EXTRA_STREAM, uri);
-                                send.putExtra(Intent.EXTRA_SUBJECT, "تقرير تقسيم الأراضي");
-                                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                startActivity(Intent.createChooser(send, "مشاركة تقرير PDF"));
-                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                android.content.ContentValues values = new android.content.ContentValues();
-                                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safeName);
-                                values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
-                                values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-                                        android.os.Environment.DIRECTORY_DOWNLOADS + "/SEWER PRO");
-                                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
-                                Uri savedUri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                                if (savedUri == null) throw new java.io.IOException("تعذر إنشاء ملف داخل التنزيلات");
-                                try (OutputStream out = getContentResolver().openOutputStream(savedUri);
-                                     java.io.FileInputStream in = new java.io.FileInputStream(pdfFile)) {
-                                    if (out == null) throw new java.io.IOException("تعذر فتح ملف PDF");
-                                    byte[] buffer = new byte[8192]; int count;
-                                    while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
-                                }
-                                android.content.ContentValues ready = new android.content.ContentValues();
-                                ready.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
-                                getContentResolver().update(savedUri, ready, null, null);
-                                Toast.makeText(MainActivity.this, "تم حفظ تقرير PDF في مجلد التنزيلات", Toast.LENGTH_LONG).show();
-                            } else {
-                                java.io.File downloads = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS), "SEWER PRO");
-                                if (!downloads.exists() && !downloads.mkdirs()) throw new java.io.IOException("تعذر إنشاء مجلد التقرير");
-                                java.io.File saved = new java.io.File(downloads, safeName);
-                                try (java.io.FileInputStream in = new java.io.FileInputStream(pdfFile);
-                                     java.io.FileOutputStream out = new java.io.FileOutputStream(saved)) {
-                                    byte[] buffer = new byte[8192]; int count;
-                                    while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
-                                }
-                                Toast.makeText(MainActivity.this, "تم حفظ تقرير PDF في مجلد مستندات SEWER PRO", Toast.LENGTH_LONG).show();
-                            }
-                            finishView();
-                        } catch (Exception e) { fail("تعذر حفظ أو مشاركة تقرير PDF", e); }
-                    }
                     @Override public void onPageFinished(WebView view, String url) {
                         view.postDelayed(() -> {
                             try {
-                                view.invalidate(); view.requestLayout();
                                 int contentHeight = (int) Math.ceil(view.getContentHeight() * view.getScale());
                                 if (contentHeight < 100) throw new IllegalStateException("Report HTML is empty");
                                 view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                                         View.MeasureSpec.makeMeasureSpec(contentHeight, View.MeasureSpec.AT_MOST));
                                 int fullHeight = Math.max(contentHeight, view.getMeasuredHeight());
                                 android.view.ViewGroup.LayoutParams params = view.getLayoutParams();
-                                params.height = fullHeight; view.setLayoutParams(params);
+                                params.height = fullHeight;
+                                view.setLayoutParams(params);
                                 view.layout(0, 0, width, fullHeight);
                                 view.invalidate();
 
-                                String safeName = (fileName == null || fileName.trim().isEmpty() ? "LandDivision_Report.pdf" : fileName)
-                                        .replaceAll("[^A-Za-z0-9._-]", "_");
-                                if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) safeName += ".pdf";
-                                java.io.File cacheDir = new java.io.File(getCacheDir(), "shared_exports");
-                                if (!cacheDir.exists() && !cacheDir.mkdirs()) throw new java.io.IOException("Cannot create PDF folder");
-                                java.io.File pdfFile = new java.io.File(cacheDir, safeName);
-
-                                // Use Android's print layout engine, not fixed-height canvas slicing.
-                                // It applies @media print, @page A4 landscape and CSS page-break rules.
-                                android.print.PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("SEWER PRO Land Report");
-                                android.print.PrintAttributes attributes = new android.print.PrintAttributes.Builder()
-                                        .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape())
-                                        .setResolution(new android.print.PrintAttributes.Resolution("sewerpro", "SEWER PRO PDF", 300, 300))
-                                        .setMinMargins(new android.print.PrintAttributes.Margins(0, 0, 0, 0))
+                                String jobName = (fileName == null || fileName.trim().isEmpty()
+                                        ? "SEWER PRO Land Report" : fileName.replace(".pdf", ""));
+                                // Android's print service applies @media print, A4 landscape and CSS page-break rules.
+                                // Unlike manual canvas slicing, this preserves section breaks and table row boundaries.
+                                PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                                PrintAttributes attributes = new PrintAttributes.Builder()
+                                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                                        .setResolution(new PrintAttributes.Resolution("sewerpro", "SEWER PRO PDF", 300, 300))
+                                        .setMinMargins(new PrintAttributes.Margins(0, 0, 0, 0))
                                         .build();
-                                android.os.CancellationSignal layoutSignal = new android.os.CancellationSignal();
-                                adapter.onLayout(null, attributes, layoutSignal, new android.print.PrintDocumentAdapter.LayoutResultCallback() {
-                                    @Override public void onLayoutFinished(android.print.PrintDocumentInfo info, boolean changed) {
-                                        try {
-                                            android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(pdfFile,
-                                                    android.os.ParcelFileDescriptor.MODE_CREATE | android.os.ParcelFileDescriptor.MODE_TRUNCATE | android.os.ParcelFileDescriptor.MODE_READ_WRITE);
-                                            adapter.onWrite(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES}, pfd,
-                                                    new android.os.CancellationSignal(), new android.print.PrintDocumentAdapter.WriteResultCallback() {
-                                                @Override public void onWriteFinished(android.print.PageRange[] pages) {
-                                                    try { pfd.close(); } catch (Exception ignored) {}
-                                                    if (pdfFile.length() < 500) { fail("ملف PDF الناتج فارغ", null); return; }
-                                                    deliverPdf(pdfFile, safeName);
-                                                }
-                                                @Override public void onWriteFailed(CharSequence error) {
-                                                    try { pfd.close(); } catch (Exception ignored) {}
-                                                    fail("فشل إنشاء صفحات PDF: " + error, null);
-                                                }
-                                                @Override public void onWriteCancelled() {
-                                                    try { pfd.close(); } catch (Exception ignored) {}
-                                                    fail("تم إلغاء إنشاء PDF", null);
-                                                }
-                                            });
-                                        } catch (Exception e) { fail("تعذر بدء كتابة PDF", e); }
-                                    }
-                                    @Override public void onLayoutFailed(CharSequence error) {
-                                        fail("تعذر تنسيق صفحات PDF: " + error, null);
-                                    }
-                                    @Override public void onLayoutCancelled() {
-                                        fail("تم إلغاء تنسيق PDF", null);
-                                    }
-                                }, new android.os.Bundle());
-                            } catch (Exception e) { fail("تعذر إنشاء تقرير PDF: " + e.getMessage(), e); }
+                                printManager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes);
+                                Toast.makeText(MainActivity.this,
+                                        "اختر حفظ بصيغة PDF من شاشة الطباعة", Toast.LENGTH_LONG).show();
+                            } catch (Exception e) {
+                                Log.e("ARKAN_PDF", "Land report print failed", e);
+                                Toast.makeText(MainActivity.this, "تعذر تجهيز تقرير PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                host.removeView(reportView);
+                                reportView.destroy();
+                            }
                         }, 900);
                     }
                 });
