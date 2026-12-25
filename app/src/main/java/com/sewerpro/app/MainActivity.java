@@ -716,8 +716,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void sharePageAsPdf(String fileName) {
-            runOnUiThread(() -> {
+            runOnUiThread(() -> webView.postDelayed(() -> {
                 try {
+                    webView.invalidate();
+                    webView.requestLayout();
                     int width = webView.getWidth();
                     int contentHeight = (int) Math.ceil(webView.getContentHeight() * webView.getScale());
                     if (width <= 0 || contentHeight <= 0) throw new IllegalStateException("Page is not ready");
@@ -766,19 +768,22 @@ public class MainActivity extends Activity {
                     webView.evaluateJavascript("window.arkanPdfShareFinished&&window.arkanPdfShareFinished(false)", null);
                     Toast.makeText(MainActivity.this, "تعذر إنشاء ملف PDF", Toast.LENGTH_LONG).show();
                 }
-            });
+            }, 350));
         }
 
         @JavascriptInterface public void printPage() {
-            runOnUiThread(() -> {
+            runOnUiThread(() -> webView.postDelayed(() -> {
                 try {
+                    webView.invalidate();
+                    webView.requestLayout();
                     PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
                     String jobName = "SEWER PRO report";
                     printManager.print(jobName, webView.createPrintDocumentAdapter(jobName), new PrintAttributes.Builder().build());
                 } catch (Exception e) {
+                    Log.e("ARKAN_PDF", "Print failed", e);
                     Toast.makeText(MainActivity.this, "تعذرت الطباعة على هذا الجهاز", Toast.LENGTH_LONG).show();
                 }
-            });
+            }, 350));
         }
     }
 
