@@ -827,6 +827,46 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void shareMapCanvasAsPdf(String dataUrl, String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    if (dataUrl == null || !dataUrl.startsWith("data:image/")) throw new IllegalArgumentException("Map image is missing");
+                    int comma = dataUrl.indexOf(',');
+                    if (comma < 0) throw new IllegalArgumentException("Invalid map image");
+                    byte[] imageBytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                    Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
+                    if (bitmap == null) throw new IllegalStateException("Cannot decode map image");
+                    final int pageWidth = 842, pageHeight = 595;
+                    android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
+                    android.graphics.pdf.PdfDocument.PageInfo info = new android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create();
+                    android.graphics.pdf.PdfDocument.Page page = document.startPage(info);
+                    Canvas canvas = page.getCanvas();
+                    canvas.drawColor(android.graphics.Color.WHITE);
+                    float scale = Math.min(pageWidth / (float) bitmap.getWidth(), pageHeight / (float) bitmap.getHeight());
+                    float drawWidth = bitmap.getWidth() * scale, drawHeight = bitmap.getHeight() * scale;
+                    float left = (pageWidth - drawWidth) / 2f, top = (pageHeight - drawHeight) / 2f;
+                    canvas.drawBitmap(bitmap, null, new Rect((int) left, (int) top, (int) (left + drawWidth), (int) (top + drawHeight)), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                    document.finishPage(page);
+                    java.io.File dir = new java.io.File(getCacheDir(), "shared_exports");
+                    if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create PDF folder");
+                    String safeName = (fileName == null || fileName.trim().isEmpty() ? "ARKAN_Map.pdf" : fileName).replaceAll("[^A-Za-z0-9._-]", "_");
+                    if (!safeName.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")) safeName += ".pdf";
+                    java.io.File pdfFile = new java.io.File(dir, safeName);
+                    try (java.io.FileOutputStream out = new java.io.FileOutputStream(pdfFile)) { document.writeTo(out); }
+                    document.close(); bitmap.recycle();
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", pdfFile);
+                    Intent send = new Intent(Intent.ACTION_SEND); send.setType("application/pdf");
+                    send.putExtra(Intent.EXTRA_STREAM, uri); send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(send, "مشاركة خريطة PDF"));
+                    webView.evaluateJavascript("window.arkanMapPdfFinished&&window.arkanMapPdfFinished(true)", null);
+                } catch (Exception e) {
+                    Log.e("ARKAN_MAP_PDF", "Map-only PDF export failed", e);
+                    webView.evaluateJavascript("window.arkanMapPdfFinished&&window.arkanMapPdfFinished(false)", null);
+                    Toast.makeText(MainActivity.this, "تعذر إنشاء PDF للخريطة", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void printPage() {
             runOnUiThread(() -> webView.postDelayed(() -> {
                 try {
