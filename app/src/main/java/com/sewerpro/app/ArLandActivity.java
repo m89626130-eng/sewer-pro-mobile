@@ -21,6 +21,9 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -103,6 +106,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile float northYaw = Float.NaN;
     private volatile boolean northCalibrated;
     private TextView headingText;
+    private ArOverlayView arOverlay;
     private static final String PREFS = "arkan_ar_north";
     private static final String PREF_HEADING = "true_north_sensor_bias";
 
@@ -132,6 +136,10 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             return true;
         });
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        arOverlay = new ArOverlayView(this);
+        arOverlay.setClickable(false);
+        arOverlay.setFocusable(false);
+        root.addView(arOverlay, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -524,6 +532,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             }
             processTap(frame);
             drawLandGeometry();
+            updateScreenOverlay();
             if (originAnchor == null && !northCalibrated) updateStatus("وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
             else if (originAnchor == null && !northAligned) updateStatus("جارٍ محاذاة اتجاه الشمال؛ أبقِ الهاتف ثابتاً لحظة.");
             else if (originAnchor == null) updateStatus("ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A.");
@@ -634,6 +643,91 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             float[] cross = {p[0]-d,0.06f,p[2], p[0]+d,0.06f,p[2],
                     p[0],0.06f,p[2]-d, p[0],0.06f,p[2]+d};
             drawLines(cross, GLES20.GL_LINES, 1f, 0.9f, 0.15f, 1f, 4f);
+        }
+    }
+
+
+    // Project the surveyed E/N vertices into screen pixels so labels and dimensions
+    // remain registered to the live AR camera as the device moves.
+    private void updateScreenOverlay() {
+        if (arOverlay == null || originAnchor == null ||
+                originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 3) {
+            if (arOverlay != null) arOverlay.clearData();
+            return;
+        }
+        float[] anchorPose = new float[16];
+        originAnchor.getPose().toMatrix(anchorPose, 0);
+        Matrix.setIdentityM(modelMatrix, 0);
+        Matrix.translateM(modelMatrix, 0, anchorPose[12], anchorPose[13], anchorPose[14]);
+        float angle = northAligned && !Float.isNaN(northYaw) ? -northYaw : 0f;
+        Matrix.rotateM(modelMatrix, 0, (float)Math.toDegrees(angle), 0f, 1f, 0f);
+        float[] vp = new float[16];
+        Matrix.multiplyMM(vp, 0, projectionMatrix, 0, viewMatrix, 0);
+        Matrix.multiplyMM(mvpMatrix, 0, vp, 0, modelMatrix, 0);
+        float[] screen = new float[localPoints.size() * 2];
+        boolean[] visible = new boolean[localPoints.size()];
+        for (int i = 0; i < localPoints.size(); i++) {
+            float[] p = localPoints.get(i);
+            float[] clip = new float[4];
+            Matrix.multiplyMV(clip, 0, mvpMatrix, 0, new float[]{p[0], 0.10f, p[2], 1f}, 0);
+            if (clip[3] <= 0.01f) continue;
+            float nx = clip[0] / clip[3], ny = clip[1] / clip[3];
+            screen[i * 2] = (nx * 0.5f + 0.5f) * viewportWidth;
+            screen[i * 2 + 1] = (1f - (ny * 0.5f + 0.5f)) * viewportHeight;
+            visible[i] = nx >= -1.2f && nx <= 1.2f && ny >= -1.2f && ny <= 1.2f;
+        }
+        String[] labels = pointNames.toArray(new String[0]);
+        float[] lengths = new float[localPoints.size()];
+        for (int i = 0; i < localPoints.size(); i++) {
+            float[] a = localPoints.get(i), b = localPoints.get((i + 1) % localPoints.size());
+            lengths[i] = (float)Math.hypot(b[0] - a[0], b[2] - a[2]);
+        }
+        arOverlay.setData(screen, visible, labels, lengths);
+    }
+
+    private final class ArOverlayView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float[] points = new float[0];
+        private boolean[] shown = new boolean[0];
+        private String[] names = new String[0];
+        private float[] sideLengths = new float[0];
+        ArOverlayView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+        void clearData() { points = new float[0]; shown = new boolean[0]; names = new String[0]; sideLengths = new float[0]; postInvalidate(); }
+        void setData(float[] p, boolean[] v, String[] n, float[] d) {
+            points = p; shown = v; names = n; sideLengths = d; postInvalidate();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (points.length < 6) return;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.5f);
+            paint.setColor(0xFFFFD54F);
+            Path path = new Path();
+            boolean started = false;
+            for (int i = 0; i < shown.length; i++) {
+                if (!shown[i]) continue;
+                float x = points[i * 2], y = points[i * 2 + 1];
+                if (!started) { path.moveTo(x, y); started = true; } else path.lineTo(x, y);
+            }
+            if (started) { path.close(); canvas.drawPath(path, paint); }
+            for (int i = 0; i < shown.length; i++) {
+                if (!shown[i]) continue;
+                float x = points[i * 2], y = points[i * 2 + 1];
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFFFC107);
+                canvas.drawCircle(x, y, 8f, paint);
+                paint.setTextSize(34f); paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                paint.setShadowLayer(4f, 1f, 2f, 0xFF000000);
+                canvas.drawText(i < names.length ? names[i] : ("P" + (i + 1)), x + 12f, y - 12f, paint);
+                int j = (i + 1) % shown.length;
+                if (j < shown.length && shown[j]) {
+                    float mx = (x + points[j * 2]) * 0.5f;
+                    float my = (y + points[j * 2 + 1]) * 0.5f;
+                    paint.setTextSize(27f); paint.setColor(0xFFFFFFFF);
+                    String dim = i < sideLengths.length ? String.format(java.util.Locale.US, "%.2f m", sideLengths[i]) : "";
+                    canvas.drawText(dim, mx + 6f, my - 8f, paint);
+                }
+            }
+            paint.clearShadowLayer();
         }
     }
 
