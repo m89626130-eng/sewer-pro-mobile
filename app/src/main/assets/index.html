@@ -5117,9 +5117,9 @@ maptilersdk.config.session = false;
     const m=window.arkanSurveyMap, canvas=m&&typeof m.getCanvas==='function'?m.getCanvas():document.querySelector('#arkanMap canvas');
     if(!canvas)throw new Error('الخريطة غير جاهزة');
     const image=canvas.toDataURL('image/png');
-    if(window.SewerNative&&typeof SewerNative.shareMapCanvasAsPdf==='function'){
-     setStatus(status,'جارٍ إنشاء PDF للخريطة فقط...');
-     SewerNative.shareMapCanvasAsPdf(image,'ARKAN_map_report.pdf');
+    if(window.SewerNative&&typeof SewerNative.printMapCanvasAsPdf==='function'){
+     setStatus(status,'جارٍ فتح حفظ PDF للرسم فقط...');
+     SewerNative.printMapCanvasAsPdf(image,'ARKAN_map_report.pdf');
     }else{const a=document.createElement('a');a.href=image;a.download='ARKAN_map.png';a.click();}
     return;
    }
