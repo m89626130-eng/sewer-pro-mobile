@@ -65,6 +65,8 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Required for drawing the complete WebView document into a PDF canvas.
+        WebView.enableSlowWholeDocumentDraw();
         getWindow().setStatusBarColor(0xFF06264D);
         getWindow().setNavigationBarColor(0xFF06264D);
         assetLoader = new WebViewAssetLoader.Builder()
@@ -777,6 +779,8 @@ public class MainActivity extends Activity {
                 final android.widget.FrameLayout host = findViewById(android.R.id.content);
                 final int width = Math.max(600, webView.getWidth());
                 reportView.setBackgroundColor(android.graphics.Color.WHITE);
+                // WebView hardware-accelerated draw(Canvas) can produce blank PDF pages.
+                reportView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
                 reportView.getSettings().setJavaScriptEnabled(false);
                 reportView.setVerticalScrollBarEnabled(false);
                 reportView.setHorizontalScrollBarEnabled(false);
@@ -792,11 +796,18 @@ public class MainActivity extends Activity {
                                 view.invalidate();
                                 view.requestLayout();
                                 int contentHeight = (int) Math.ceil(view.getContentHeight() * view.getScale());
-                                if (contentHeight < 100) throw new IllegalStateException("Report HTML is empty");
+                                if (contentHeight < 100) throw new IllegalStateException("Report HTML is empty (height=" + contentHeight + ")");
                                 view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                                        View.MeasureSpec.makeMeasureSpec(contentHeight, View.MeasureSpec.AT_MOST));
                                 int fullHeight = Math.max(contentHeight, view.getMeasuredHeight());
+                                // Expand the actual WebView before drawing; the original 2px
+                                // host height otherwise leaves some WebView versions unpainted.
+                                android.view.ViewGroup.LayoutParams params = view.getLayoutParams();
+                                params.height = fullHeight;
+                                view.setLayoutParams(params);
                                 view.layout(0, 0, width, fullHeight);
+                                view.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+                                view.invalidate();
 
                                 document = new android.graphics.pdf.PdfDocument();
                                 final int pageWidth = 595, pageHeight = 842;
