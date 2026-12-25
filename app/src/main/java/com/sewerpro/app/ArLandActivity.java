@@ -805,62 +805,54 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     // the GPS target bearing. The direction is relative to the phone's current
     // compass heading, so the guide follows the user as they move and turn.
     private void drawTargetGuide(Frame frame) {
-        if (targetPointIndex < 0 || !targetLocationReady ||
-                Float.isNaN(targetBearingDegrees) || Float.isNaN(targetDistanceMeters) ||
-                Float.isNaN(trueAzimuth)) {
+        if (targetPointIndex < 0 || !targetLocationReady || Float.isNaN(targetBearingDegrees) ||
+                Float.isNaN(targetDistanceMeters) || !northAligned || Float.isNaN(northYaw)) {
             targetMarkerVisible = false;
             if (arOverlay != null) arOverlay.setTargetMarker(Float.NaN, Float.NaN, false);
             return;
         }
         try {
             com.google.ar.core.Pose pose = frame.getCamera().getPose();
-            float relative = normalizeDegrees(targetBearingDegrees - trueAzimuth);
-            float drawDistance = Math.max(1.5f, Math.min(targetDistanceMeters, 35f));
-            double angle = Math.toRadians(relative);
+            float sx = pose.tx(), sy = pose.ty() - 1.15f, sz = pose.tz();
+            float distance = Math.max(0.1f, Math.min(targetDistanceMeters, 500f));
+            double bearing = Math.toRadians(targetBearingDegrees);
+            float east = (float)Math.sin(bearing) * distance;
+            float north = (float)Math.cos(bearing) * distance;
+            // Same north-aligned local E/N transform used by the parcel drawing.
+            float angle = -northYaw;
+            float dx = (float)(Math.cos(angle) * east + Math.sin(angle) * -north);
+            float dz = (float)(-Math.sin(angle) * east + Math.cos(angle) * -north);
+            float ex = sx + dx, ey = sy, ez = sz + dz;
 
-            // ARCore camera-local coordinates: +X right, +Y up, -Z forward.
-            // Begin slightly below/forward of the camera so the line is visible,
-            // then extend it toward the target's live bearing.
-            float[] start = pose.transformPoint(new float[]{0f, -0.85f, -0.30f});
-            float[] end = pose.transformPoint(new float[]{
-                    (float)Math.sin(angle) * drawDistance,
-                    -0.85f,
-                    (float)-Math.cos(angle) * drawDistance
-            });
-
-            float dx=end[0]-start[0], dy=end[1]-start[1], dz=end[2]-start[2];
-            float length=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
             java.util.ArrayList<Float> vertices = new java.util.ArrayList<>();
-            float dash=0.75f, gap=0.48f;
-            for(float at=0f; at<length; at+=dash+gap) {
-                float from=at/length, to=Math.min(length,at+dash)/length;
-                vertices.add(start[0]+dx*from); vertices.add(start[1]+dy*from); vertices.add(start[2]+dz*from);
-                vertices.add(start[0]+dx*to); vertices.add(start[1]+dy*to); vertices.add(start[2]+dz*to);
+            float dash = 0.9f, gap = 0.55f;
+            for (float at = 0f; at < distance; at += dash + gap) {
+                float from = at / distance, to = Math.min(distance, at + dash) / distance;
+                vertices.add(sx + dx * from); vertices.add(ey); vertices.add(sz + dz * from);
+                vertices.add(sx + dx * to); vertices.add(ey); vertices.add(sz + dz * to);
             }
-            float[] line=new float[vertices.size()];
-            for(int i=0;i<vertices.size();i++) line[i]=vertices.get(i);
-
+            float[] line = new float[vertices.size()];
+            for (int i=0;i<vertices.size();i++) line[i]=vertices.get(i);
             Matrix.multiplyMM(mvpMatrix,0,projectionMatrix,0,viewMatrix,0);
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
-            drawLines(line,GLES20.GL_LINES,1f,0.78f,0.12f,1f,6f);
-
-            float r=0.24f;
+            drawLines(line,GLES20.GL_LINES,1f,0.78f,0.12f,1f,5f);
+            float r=0.28f;
             float[] ring=new float[48*3];
             for(int i=0;i<24;i++){
                 double a1=2*Math.PI*i/24, a2=2*Math.PI*(i+1)/24;
-                ring[i*6]=end[0]+(float)Math.cos(a1)*r; ring[i*6+1]=end[1]; ring[i*6+2]=end[2]+(float)Math.sin(a1)*r;
-                ring[i*6+3]=end[0]+(float)Math.cos(a2)*r; ring[i*6+4]=end[1]; ring[i*6+5]=end[2]+(float)Math.sin(a2)*r;
+                ring[i*6]=(float)(ex+Math.cos(a1)*r); ring[i*6+1]=ey; ring[i*6+2]=(float)(ez+Math.sin(a1)*r);
+                ring[i*6+3]=(float)(ex+Math.cos(a2)*r); ring[i*6+4]=ey; ring[i*6+5]=(float)(ez+Math.sin(a2)*r);
             }
-            drawLines(ring,GLES20.GL_LINES,1f,0.82f,0.12f,1f,5f);
+            drawLines(ring,GLES20.GL_LINES,1f,0.82f,0.12f,1f,4f);
             GLES20.glDisable(GLES20.GL_BLEND);
 
             float[] clip=new float[4];
-            Matrix.multiplyMV(clip,0,mvpMatrix,0,new float[]{end[0],end[1],end[2],1f},0);
+            Matrix.multiplyMV(clip,0,mvpMatrix,0,new float[]{ex,ey,ez,1f},0);
             boolean visible=clip[3]>0.01f;
             if(visible){
                 float nx=clip[0]/clip[3], ny=clip[1]/clip[3];
-                visible=nx>=-1.25f&&nx<=1.25f&&ny>=-1.25f&&ny<=1.25f;
+                visible=nx>=-1.1f&&nx<=1.1f&&ny>=-1.1f&&ny<=1.1f;
                 if(visible){
                     targetMarkerX=(nx*0.5f+0.5f)*viewportWidth;
                     targetMarkerY=(1f-(ny*0.5f+0.5f))*viewportHeight;
