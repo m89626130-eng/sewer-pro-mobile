@@ -867,6 +867,85 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void printMapCanvasAsPdf(String dataUrl, String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    if (dataUrl == null || !dataUrl.startsWith("data:image/")) throw new IllegalArgumentException("Map image is missing");
+                    int comma = dataUrl.indexOf(',');
+                    if (comma < 0) throw new IllegalArgumentException("Invalid map image");
+                    byte[] imageBytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                    Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length);
+                    if (bitmap == null) throw new IllegalStateException("Cannot decode map image");
+                    String jobName = (fileName == null || fileName.trim().isEmpty() ? "ARKAN_map_report.pdf" : fileName);
+                    PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                    android.print.PrintDocumentAdapter adapter = new android.print.PrintDocumentAdapter() {
+                        @Override public void onLayout(android.print.PrintAttributes oldAttributes,
+                                android.print.PrintAttributes newAttributes,
+                                android.os.CancellationSignal cancellationSignal,
+                                LayoutResultCallback callback, android.os.Bundle extras) {
+                            if (cancellationSignal.isCanceled()) {
+                                callback.onLayoutCancelled();
+                                return;
+                            }
+                            android.print.PrintDocumentInfo info = new android.print.PrintDocumentInfo.Builder(jobName)
+                                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                                    .setPageCount(1).build();
+                            callback.onLayoutFinished(info, true);
+                        }
+
+                        @Override public void onWrite(android.print.PageRange[] pages,
+                                android.os.ParcelFileDescriptor destination,
+                                android.os.CancellationSignal cancellationSignal,
+                                WriteResultCallback callback) {
+                            android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
+                            try {
+                                if (cancellationSignal.isCanceled()) {
+                                    callback.onWriteCancelled();
+                                    return;
+                                }
+                                int width = 842, height = 595;
+                                android.print.PrintAttributes attrs = new android.print.PrintAttributes.Builder()
+                                        .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                                        .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build();
+                                android.graphics.pdf.PdfDocument.PageInfo info =
+                                        new android.graphics.pdf.PdfDocument.PageInfo.Builder(width, height, 1).create();
+                                android.graphics.pdf.PdfDocument.Page page = document.startPage(info);
+                                Canvas pageCanvas = page.getCanvas();
+                                pageCanvas.drawColor(android.graphics.Color.WHITE);
+                                float scale = Math.min(width / (float) bitmap.getWidth(), height / (float) bitmap.getHeight());
+                                float drawWidth = bitmap.getWidth() * scale, drawHeight = bitmap.getHeight() * scale;
+                                float left = (width - drawWidth) / 2f, top = (height - drawHeight) / 2f;
+                                pageCanvas.drawBitmap(bitmap, null,
+                                        new Rect((int) left, (int) top, (int) (left + drawWidth), (int) (top + drawHeight)),
+                                        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                                document.finishPage(page);
+                                java.io.FileOutputStream output = new java.io.FileOutputStream(destination.getFileDescriptor());
+                                document.writeTo(output);
+                                output.flush();
+                                callback.onWriteFinished(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES});
+                            } catch (Exception e) {
+                                Log.e("ARKAN_MAP_PRINT", "Map-only PDF print failed", e);
+                                callback.onWriteFailed(e.getMessage());
+                            } finally {
+                                document.close();
+                                try { destination.close(); } catch (Exception ignored) {}
+                                if (!bitmap.isRecycled()) bitmap.recycle();
+                            }
+                        }
+                    };
+                    PrintAttributes attributes = new PrintAttributes.Builder()
+                            .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                            .setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
+                    printManager.print(jobName, adapter, attributes);
+                    webView.evaluateJavascript("window.arkanMapPdfFinished&&window.arkanMapPdfFinished(true)", null);
+                } catch (Exception e) {
+                    Log.e("ARKAN_MAP_PRINT", "Could not open map PDF print dialog", e);
+                    webView.evaluateJavascript("window.arkanMapPdfFinished&&window.arkanMapPdfFinished(false)", null);
+                    Toast.makeText(MainActivity.this, "تعذر فتح حفظ PDF للخريطة", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void printPage() {
             runOnUiThread(() -> webView.postDelayed(() -> {
                 try {
