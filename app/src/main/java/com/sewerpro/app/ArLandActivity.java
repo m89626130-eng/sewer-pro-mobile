@@ -122,10 +122,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile float arCameraYaw = Float.NaN;
     private volatile float northYaw = Float.NaN;
     private volatile boolean northCalibrated;
-    private TextView headingText;
     private ArOverlayView arOverlay;
-    private static final String PREFS = "arkan_ar_north";
-    private static final String PREF_HEADING = "true_north_sensor_bias";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -174,29 +171,6 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         status.setTextSize(15);
         status.setText("وجّه الكاميرا نحو الأرض وحرك الهاتف ببطء لاكتشاف سطح مستوٍ.");
         panel.addView(status);
-        headingText = new TextView(this);
-        headingText.setTextColor(0xFFFFD54F);
-        headingText.setTextSize(14);
-        headingText.setText("وجّه الهاتف نحو الشمال الجغرافي");
-        panel.addView(headingText);
-        Button calibrate = new Button(this);
-        calibrate.setText("معايرة الشمال");
-        calibrate.setTextColor(0xFF111111);
-        calibrate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFC107));
-        calibrate.setOnClickListener(v -> calibrateNorth());
-        panel.addView(calibrate);
-        Button resetNorth = new Button(this);
-        resetNorth.setText("إعادة ضبط المعايرة");
-        resetNorth.setOnClickListener(v -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_HEADING).apply();
-            calibrationBias = Float.NaN;
-            northCalibrated = false;
-            northAligned = false;
-            northYaw = Float.NaN;
-            updateStatus("تمت إعادة ضبط المعايرة. وجّه الهاتف نحو الشمال الجغرافي ثم عاير من جديد.");
-            if (headingText != null) headingText.setText("وجّه الهاتف نحو الشمال الجغرافي");
-        });
-        panel.addView(resetNorth);
         Button close = new Button(this);
         close.setText("إنهاء AR");
         close.setOnClickListener(v -> finish());
@@ -206,12 +180,6 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         setContentView(root);
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         rotationSensor = sensorManager == null ? null : sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        float saved = getSharedPreferences(PREFS, MODE_PRIVATE).getFloat(PREF_HEADING, Float.NaN);
-        if (!Float.isNaN(saved)) {
-            calibrationBias = saved;
-            northCalibrated = true;
-            headingText.setText("تم تحميل تصحيح البوصلة المحفوظ؛ جارٍ محاذاة جلسة AR");
-        }
         refreshDeclination();
 
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -450,11 +418,11 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         if (targetPointIndex >= 0 && arOverlay != null) {
             arOverlay.setTargetData(targetPointName, targetDistanceMeters, targetBearingDegrees, trueAzimuth, targetAccuracyMeters);
         }
-        if (headingText != null && !northCalibrated) {
-            final String north = Float.isNaN(declinationDegrees) ? "الشمال المغناطيسي (تقريبي)" : "الشمال الجغرافي";
-            final String reading = String.format(java.util.Locale.US, "اتجاه الهاتف إلى %s — %.0f°", north, trueAzimuth);
-            runOnUiThread(() -> { if (headingText != null && !northCalibrated) headingText.setText(reading); });
+        if (!northCalibrated) {
+            calibrationBias = 0f;
+            northCalibrated = true;
         }
+        if (arOverlay != null) arOverlay.invalidate();
     }
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     private void initializeAr() {
@@ -665,18 +633,16 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             float[] q = frame.getCamera().getPose().getRotationQuaternion();
             // Camera yaw in the ARCore world coordinate frame.
             arCameraYaw = (float)Math.atan2(2.0 * (q[3]*q[1] + q[0]*q[2]), 1.0 - 2.0 * (q[1]*q[1] + q[2]*q[2]));
-            if (northCalibrated && !northAligned && !Float.isNaN(trueAzimuth) && !Float.isNaN(calibrationBias)) {
-                float correctedHeading = normalizeDegrees(trueAzimuth - calibrationBias);
-                northYaw = arCameraYaw - (float)Math.toRadians(correctedHeading);
+            if (northCalibrated && !northAligned && !Float.isNaN(trueAzimuth)) {
+                northYaw = arCameraYaw - (float)Math.toRadians(trueAzimuth);
                 northAligned = true;
-                updateStatus("تم ربط اتجاه الرسم بالشمال الجغرافي. ابحث عن سطح أفقي ثم المسه لتثبيت A.");
+                updateStatus("تم تحديد اتجاه الشمال تلقائياً. ابحث عن سطح أفقي ثم المسه لتثبيت A.");
             }
             processTap(frame);
             drawLandGeometry();
             drawTargetGuide(frame);
             updateScreenOverlay();
-            if (originAnchor == null && !northCalibrated) updateStatus("وجّه الهاتف نحو الشمال الجغرافي واضغط «معايرة الشمال» أولاً.");
-            else if (originAnchor == null && !northAligned) updateStatus("جارٍ محاذاة اتجاه الشمال؛ أبقِ الهاتف ثابتاً لحظة.");
+            if (originAnchor == null && !northAligned) updateStatus("جارٍ تحديد اتجاه الشمال تلقائياً؛ انتظر قراءة البوصلة.");
             else if (originAnchor == null) updateStatus("ابحث عن سطح أفقي ثم المسه لتثبيت النقطة A.");
         } catch (Throwable t) {
             String detail = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
@@ -698,8 +664,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             updateStatus("تم تثبيت القطعة. أعد فتح AR لإعادة اختيار نقطة A.");
             return;
         }
-        if (!northCalibrated || !northAligned) {
-            updateStatus("عاير الشمال الجغرافي وانتظر محاذاة الاتجاه قبل تثبيت النقطة A.");
+        if (!northAligned) {
+            updateStatus("انتظر قراءة البوصلة حتى يكتمل تحديد اتجاه الشمال تلقائياً.");
             return;
         }
         try {
@@ -824,29 +790,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             float dz = (float)(-Math.sin(angle) * east + Math.cos(angle) * -north);
             float ex = sx + dx, ey = sy, ez = sz + dz;
 
-            java.util.ArrayList<Float> vertices = new java.util.ArrayList<>();
-            float dash = 0.9f, gap = 0.55f;
-            for (float at = 0f; at < distance; at += dash + gap) {
-                float from = at / distance, to = Math.min(distance, at + dash) / distance;
-                vertices.add(sx + dx * from); vertices.add(ey); vertices.add(sz + dz * from);
-                vertices.add(sx + dx * to); vertices.add(ey); vertices.add(sz + dz * to);
-            }
-            float[] line = new float[vertices.size()];
-            for (int i=0;i<vertices.size();i++) line[i]=vertices.get(i);
             Matrix.multiplyMM(mvpMatrix,0,projectionMatrix,0,viewMatrix,0);
-            GLES20.glEnable(GLES20.GL_BLEND);
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA,GLES20.GL_ONE_MINUS_SRC_ALPHA);
-            drawLines(line,GLES20.GL_LINES,1f,0.78f,0.12f,1f,5f);
-            float r=0.28f;
-            float[] ring=new float[48*3];
-            for(int i=0;i<24;i++){
-                double a1=2*Math.PI*i/24, a2=2*Math.PI*(i+1)/24;
-                ring[i*6]=(float)(ex+Math.cos(a1)*r); ring[i*6+1]=ey; ring[i*6+2]=(float)(ez+Math.sin(a1)*r);
-                ring[i*6+3]=(float)(ex+Math.cos(a2)*r); ring[i*6+4]=ey; ring[i*6+5]=(float)(ez+Math.sin(a2)*r);
-            }
-            drawLines(ring,GLES20.GL_LINES,1f,0.82f,0.12f,1f,4f);
-            GLES20.glDisable(GLES20.GL_BLEND);
-
             float[] clip=new float[4];
             Matrix.multiplyMV(clip,0,mvpMatrix,0,new float[]{ex,ey,ez,1f},0);
             boolean visible=clip[3]>0.01f;
@@ -960,15 +904,65 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                 }
             }
             }
+            // Live north compass fixed at the upper-left of the camera view.
+            if (!Float.isNaN(heading)) {
+                float density=getResources().getDisplayMetrics().density;
+                float cx=54f*density, cy=184f*density, radius=34f*density;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xAA071118);
+                canvas.drawCircle(cx,cy,radius+5f,paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.5f*density);
+                paint.setColor(0xFFE8EEF2);
+                canvas.drawCircle(cx,cy,radius,paint);
+                canvas.save();
+                canvas.rotate(-heading,cx,cy);
+                paint.setStrokeWidth(3f*density);
+                paint.setColor(0xFFFFD400);
+                canvas.drawLine(cx,cy,cx,cy-radius*0.72f,paint);
+                paint.setStyle(Paint.Style.FILL);
+                Path northArrow=new Path();
+                northArrow.moveTo(cx,cy-radius*0.9f);
+                northArrow.lineTo(cx-7f*density,cy-radius*0.48f);
+                northArrow.lineTo(cx+7f*density,cy-radius*0.48f);
+                northArrow.close();
+                canvas.drawPath(northArrow,paint);
+                canvas.restore();
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextSize(15f*density);
+                paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                paint.setColor(0xFFFFFFFF);
+                canvas.drawText("N",cx-5f*density,cy-radius-9f*density,paint);
+            }
             if (targetPointIndex >= 0) {
                 // No black information card: only the target point symbol and a
                 // compact distance label, positioned at the projected AR target.
                 if (markerVisible && !Float.isNaN(markerX) && !Float.isNaN(markerY)) {
                     float x=markerX, y=markerY;
+                    // Yellow target ring turns green when the reported live GPS
+                    // distance reaches 25 cm or less.
                     paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(5f);
-                    paint.setColor(0xFFFFC83D);
-                    canvas.drawCircle(x,y,22f,paint);
+                    paint.setColor(targetLocationReady && !Float.isNaN(targetDistance) && targetDistance <= 0.25f
+                            ? 0xFF00D66B : 0xFFFFD400);
+                    canvas.drawCircle(x,y,29f,paint);
                     canvas.drawCircle(x,y,9f,paint);
+                    // Screen-space guide always starts at the exact bottom-centre edge.
+                    paint.setColor(0xFFFFD400);
+                    paint.setStrokeWidth(6f);
+                    paint.setStrokeCap(Paint.Cap.ROUND);
+                    float ox=getWidth()*0.5f, oy=getHeight();
+                    float vx=x-ox, vy=y-oy;
+                    float length=(float)Math.hypot(vx,vy);
+                    if(length>1f){
+                        float ux=vx/length, uy=vy/length;
+                        float at=0f;
+                        paint.setStyle(Paint.Style.STROKE);
+                        while(at<length){
+                            float end=Math.min(length,at+22f);
+                            canvas.drawLine(ox+ux*at,oy+uy*at,ox+ux*end,oy+uy*end,paint);
+                            at+=36f;
+                        }
+                    }
                     paint.setStyle(Paint.Style.FILL);
                     paint.setTextSize(34f); paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                     paint.setColor(0xFFFFFFFF); paint.setShadowLayer(4f,1f,2f,0xFF000000);
