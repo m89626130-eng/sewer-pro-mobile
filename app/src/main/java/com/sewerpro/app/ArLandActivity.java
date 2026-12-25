@@ -878,36 +878,6 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                 }
             }
             }
-            // Live north compass fixed at the upper-left of the camera view.
-            if (!Float.isNaN(heading)) {
-                float density=getResources().getDisplayMetrics().density;
-                float cx=54f*density, cy=184f*density, radius=34f*density;
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xAA071118);
-                canvas.drawCircle(cx,cy,radius+5f,paint);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.5f*density);
-                paint.setColor(0xFFE8EEF2);
-                canvas.drawCircle(cx,cy,radius,paint);
-                canvas.save();
-                canvas.rotate(-heading,cx,cy);
-                paint.setStrokeWidth(3f*density);
-                paint.setColor(0xFFFFD400);
-                canvas.drawLine(cx,cy,cx,cy-radius*0.72f,paint);
-                paint.setStyle(Paint.Style.FILL);
-                Path northArrow=new Path();
-                northArrow.moveTo(cx,cy-radius*0.9f);
-                northArrow.lineTo(cx-7f*density,cy-radius*0.48f);
-                northArrow.lineTo(cx+7f*density,cy-radius*0.48f);
-                northArrow.close();
-                canvas.drawPath(northArrow,paint);
-                canvas.restore();
-                paint.setStyle(Paint.Style.FILL);
-                paint.setTextSize(15f*density);
-                paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                paint.setColor(0xFFFFFFFF);
-                canvas.drawText("N",cx-5f*density,cy-radius-9f*density,paint);
-            }
             if (targetPointIndex >= 0) {
                 // No black information card: only the target point symbol and a
                 // compact distance label, positioned at the projected AR target.
@@ -951,57 +921,51 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     }
                 }
             }
-            // Compass rose styled to match the supplied red-and-charcoal reference.
+            // Medium-sized bottom-left radar indicator restored; no duplicate upper compass.
             if (targetPointIndex >= 0) {
                 float density = getResources().getDisplayMetrics().density;
-                float radius = 74f * density;
+                float radius = 86f * density;
                 float cx = radius + 18f * density;
                 float cy = getHeight() - radius - 150f * density;
-                float ringOuter = radius;
-                float ringInner = radius * 0.79f;
-
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(0xFF20232B);
-                canvas.drawCircle(cx, cy, ringOuter + 4f*density, paint);
-                paint.setColor(0xFF98252D);
-                canvas.drawCircle(cx, cy, ringOuter, paint);
-                paint.setColor(0xFF20232B);
-                canvas.drawCircle(cx, cy, ringInner, paint);
-
-                // Four-point compass star; rotate with the live device heading.
-                canvas.save();
-                if (!Float.isNaN(heading)) canvas.rotate(-heading, cx, cy);
-                paint.setColor(0xFF34404D);
-                Path star = new Path();
-                star.moveTo(cx, cy-ringInner*0.96f);
-                star.lineTo(cx+ringInner*0.19f, cy-ringInner*0.19f);
-                star.lineTo(cx+ringInner*0.96f, cy);
-                star.lineTo(cx+ringInner*0.19f, cy+ringInner*0.19f);
-                star.lineTo(cx, cy+ringInner*0.96f);
-                star.lineTo(cx-ringInner*0.19f, cy+ringInner*0.19f);
-                star.lineTo(cx-ringInner*0.96f, cy);
-                star.lineTo(cx-ringInner*0.19f, cy-ringInner*0.19f);
-                star.close();
-                canvas.drawPath(star, paint);
-
+                paint.setColor(0x99071118);
+                canvas.drawCircle(cx, cy, radius + 4f*density, paint);
                 paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2.5f*density);
+                paint.setColor(0xFFE8EEF2);
+                canvas.drawCircle(cx, cy, radius, paint);
                 paint.setStrokeWidth(1.5f*density);
-                paint.setColor(0xFF10151D);
-                canvas.drawCircle(cx, cy, ringOuter, paint);
-                canvas.drawCircle(cx, cy, ringInner, paint);
+                paint.setColor(0x667F929B);
+                canvas.drawCircle(cx, cy, radius*0.66f, paint);
+                canvas.drawCircle(cx, cy, radius*0.33f, paint);
+                canvas.drawLine(cx-radius*0.82f,cy,cx+radius*0.82f,cy,paint);
+                canvas.drawLine(cx,cy-radius*0.82f,cx,cy+radius*0.82f,paint);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
-                paint.setTextSize(29f*density);
-                paint.setShadowLayer(2f*density, 1f, 2f, 0xFF000000);
                 paint.setColor(0xFFFFFFFF);
-                canvas.drawText("N", cx-paint.measureText("N")/2f, cy-ringInner+1f*density, paint);
-                canvas.drawText("S", cx-paint.measureText("S")/2f, cy+ringInner+25f*density, paint);
-                canvas.drawText("W", cx-ringInner-25f*density, cy+10f*density, paint);
-                canvas.drawText("E", cx+ringInner+5f*density, cy+10f*density, paint);
-                canvas.restore();
-
-                // Central red medallion and white map-pin silhouette.
-                paint.clearShadowLayer();
+                canvas.drawCircle(cx,cy,5f*density,paint);
+                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
+                    float relative=(targetBearing-heading+360f)%360f;
+                    double a=Math.toRadians(relative-90f);
+                    float tx=cx+(float)Math.cos(a)*radius*0.78f;
+                    float ty=cy+(float)Math.sin(a)*radius*0.78f;
+                    paint.setColor(0xFFFFC83D);
+                    paint.setStrokeWidth(3f*density);
+                    canvas.drawLine(cx,cy,tx,ty,paint);
+                    canvas.drawCircle(tx,ty,7f*density,paint);
+                    paint.setTextSize(18f*density);
+                    paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                    String bearingText=String.format(java.util.Locale.US,"%03.0f°",targetBearing);
+                    float tw=paint.measureText(bearingText);
+                    paint.setColor(0xFFFFFFFF);
+                    canvas.drawText(bearingText,cx-tw/2f,cy+radius+20f*density,paint);
+                } else {
+                    paint.setTextSize(17f*density);
+                    paint.setColor(0xFFFFFFFF);
+                    canvas.drawText("—",cx-5f*density,cy+radius+20f*density,paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
+            paint.clearShadowLayer();
                 paint.setColor(0xFF98252D);
                 canvas.drawCircle(cx, cy, radius*0.27f, paint);
                 paint.setStyle(Paint.Style.STROKE);
