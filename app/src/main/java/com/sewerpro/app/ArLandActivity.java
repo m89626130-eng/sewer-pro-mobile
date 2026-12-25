@@ -215,22 +215,110 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private void parseGeometry() {
         try {
             JSONObject root = new JSONObject(geometryJson);
+            utmZone = Math.max(1, Math.min(60, root.optInt("zone", 38)));
+            utmSouth = "S".equalsIgnoreCase(root.optString("hemisphere", "N"));
+            targetPointName = root.optString("targetName", "");
             JSONArray points = root.optJSONArray("points");
             if (points == null || points.length() < 3) throw new IllegalArgumentException("أدخل إحداثيات ثلاث نقاط على الأقل.");
             double e0 = points.getJSONObject(0).getDouble("e");
             double n0 = points.getJSONObject(0).getDouble("n");
             for (int i = 0; i < points.length(); i++) {
                 JSONObject p = points.getJSONObject(i);
-                double east = p.getDouble("e") - e0;
-                double north = p.getDouble("n") - n0;
+                double eastValue = p.getDouble("e"), northValue = p.getDouble("n");
+                double east = eastValue - e0, north = northValue - n0;
                 if (Math.abs(east) > 10000 || Math.abs(north) > 10000) throw new IllegalArgumentException("الإحداثيات غير متجانسة أو ليست بالمتر.");
+                String name = p.optString("name", "P" + (i + 1));
                 localPoints.add(new float[]{(float)east, 0f, (float)-north});
-                pointNames.add(p.optString("name", "P" + (i + 1)));
+                pointNames.add(name);
+                if (!targetPointName.isEmpty() && targetPointName.equalsIgnoreCase(name)) targetPointIndex = i;
+            }
+            if (!targetPointName.isEmpty()) {
+                if (targetPointIndex < 0) throw new IllegalArgumentException("النقطة المطلوبة غير موجودة ضمن الإحداثيات.");
+                JSONObject target = points.getJSONObject(targetPointIndex);
+                double[] ll = utmToLatLon(target.getDouble("e"), target.getDouble("n"), utmZone, utmSouth);
+                targetLatitude = ll[0]; targetLongitude = ll[1];
             }
         } catch (Exception e) {
             Toast.makeText(this, e.getMessage() == null ? "تعذر قراءة الإحداثيات" : e.getMessage(), Toast.LENGTH_LONG).show();
             finish();
         }
+    }
+
+    private static double[] utmToLatLon(double easting, double northing, int zone, boolean south) {
+        final double a = 6378137.0, ecc = 0.0066943799901413165, k0 = 0.9996;
+        double x = easting - 500000.0, y = northing;
+        if (south) y -= 10000000.0;
+        double ep2 = ecc / (1.0 - ecc), m = y / k0;
+        double mu = m / (a * (1 - ecc/4 - 3*ecc*ecc/64 - 5*ecc*ecc*ecc/256));
+        double e1 = (1 - Math.sqrt(1-ecc)) / (1 + Math.sqrt(1-ecc));
+        double j1 = 3*e1/2 - 27*Math.pow(e1,3)/32;
+        double j2 = 21*e1*e1/16 - 55*Math.pow(e1,4)/32;
+        double j3 = 151*Math.pow(e1,3)/96, j4 = 1097*Math.pow(e1,4)/512;
+        double fp = mu + j1*Math.sin(2*mu) + j2*Math.sin(4*mu) + j3*Math.sin(6*mu) + j4*Math.sin(8*mu);
+        double sinFp = Math.sin(fp), cosFp = Math.cos(fp), tanFp = Math.tan(fp);
+        double c1 = ep2*cosFp*cosFp, t1 = tanFp*tanFp;
+        double n1 = a / Math.sqrt(1 - ecc*sinFp*sinFp), r1 = a*(1-ecc)/Math.pow(1-ecc*sinFp*sinFp,1.5);
+        double d = x/(n1*k0), q1=n1*tanFp/r1, q2=d*d/2;
+        double q3=(5+3*t1+10*c1-4*c1*c1-9*ep2)*Math.pow(d,4)/24;
+        double q4=(61+90*t1+298*c1+45*t1*t1-252*ep2-3*c1*c1)*Math.pow(d,6)/720;
+        double lat=fp-q1*(q2-q3+q4);
+        double lon=(d-(1+2*t1+c1)*Math.pow(d,3)/6+(5-2*c1+28*t1-3*c1*c1+8*ep2+24*t1*t1)*Math.pow(d,5)/120)/cosFp;
+        lon += Math.toRadians((zone-1)*6-180+3);
+        return new double[]{Math.toDegrees(lat),Math.toDegrees(lon)};
+    }
+
+    private void startTargetLocationUpdates() {
+        if (targetPointIndex < 0 || locationManager != null) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION_REQUEST);
+            updateStatus("اسمح بالموقع لتوجيهك إلى النقطة " + targetPointName + ".");
+            return;
+        }
+        locationManager = (LocationManager)getSystemService(LOCATION_SERVICE);
+        if (locationManager == null) { updateStatus("خدمة GPS غير متاحة."); return; }
+        targetLocationListener = new android.location.LocationListener() {
+            @Override public void onLocationChanged(Location location) {
+                float[] result = new float[3];
+                Location.distanceBetween(location.getLatitude(), location.getLongitude(), targetLatitude, targetLongitude, result);
+                targetDistanceMeters = result[0];
+                targetBearingDegrees = result[1] < 0 ? result[1] + 360f : result[1];
+                targetAccuracyMeters = location.hasAccuracy() ? location.getAccuracy() : Float.NaN;
+                targetLocationReady = true;
+                if (arOverlay != null) arOverlay.setTargetData(targetPointName, targetDistanceMeters, targetBearingDegrees, trueAzimuth, targetAccuracyMeters);
+                String acc = Float.isNaN(targetAccuracyMeters) ? "غير معروفة" : String.format(java.util.Locale.US, "%.1f م", targetAccuracyMeters);
+                String dist = String.format(java.util.Locale.US, "%.1f م", targetDistanceMeters);
+                updateStatus("النقطة " + targetPointName + " — المتبقي " + dist + " — دقة GPS ±" + acc);
+            }
+            @Override public void onProviderEnabled(String provider) { updateStatus("تم تفعيل " + provider + "؛ جارٍ تحديد الموقع."); }
+            @Override public void onProviderDisabled(String provider) { updateStatus("فعّل GPS للحصول على اتجاه ومسافة النقطة."); }
+            @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        };
+        try {
+            boolean requested = false;
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0.5f, targetLocationListener, getMainLooper());
+                requested = true;
+            }
+            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 1f, targetLocationListener, getMainLooper());
+                requested = true;
+            }
+            if (!requested) updateStatus("فعّل GPS وخدمات الموقع لتوجيه النقطة " + targetPointName + ".");
+        } catch (SecurityException e) {
+            locationManager = null;
+            updateStatus("لم تُمنح صلاحية الموقع؛ لا يمكن حساب اتجاه النقطة.");
+        } catch (Exception e) {
+            updateStatus("تعذر تشغيل تحديثات GPS: " + e.getMessage());
+        }
+    }
+
+    private void stopTargetLocationUpdates() {
+        if (locationManager != null && targetLocationListener != null) {
+            try { locationManager.removeUpdates(targetLocationListener); } catch (Exception ignored) {}
+        }
+        locationManager = null;
+        targetLocationListener = null;
     }
 
     private void calibrateNorth() {
@@ -421,6 +509,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         activityResumed = true;
         if (sensorManager != null && rotationSensor != null) sensorManager.registerListener(this, rotationSensor, SensorManager.SENSOR_DELAY_GAME);
         if (surface != null) surface.onResume();
+        startTargetLocationUpdates();
         if (session == null && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) initializeAr();
         else if (cameraTextureCreated && cameraTexture >= 0) surface.queueEvent(() -> configureCameraTextureAndResume());
         else resumePending = true;
@@ -465,6 +554,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
 
     @Override protected void onPause() {
         activityResumed = false;
+        stopTargetLocationUpdates();
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (session != null && sessionRunning) {
             try { session.pause(); } catch (Exception ignored) {}
@@ -475,6 +565,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     }
 
     @Override protected void onDestroy() {
+        stopTargetLocationUpdates();
         if (originAnchor != null) originAnchor.detach();
         if (session != null) {
             session.close();
@@ -728,6 +819,11 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         private boolean[] shown = new boolean[0];
         private String[] names = new String[0];
         private float[] sideLengths = new float[0];
+        private String targetName = "";
+        private float targetDistance = Float.NaN, targetBearing = Float.NaN, heading = Float.NaN, targetAccuracy = Float.NaN;
+        void setTargetData(String name, float distance, float bearing, float azimuth, float accuracy) {
+            targetName=name; targetDistance=distance; targetBearing=bearing; heading=azimuth; targetAccuracy=accuracy; postInvalidate();
+        }
         ArOverlayView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         void clearData() { points = new float[0]; shown = new boolean[0]; names = new String[0]; sideLengths = new float[0]; postInvalidate(); }
         void setData(float[] p, boolean[] v, String[] n, float[] d) {
@@ -762,6 +858,27 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     paint.setTextSize(27f); paint.setColor(0xFFFFFFFF);
                     String dim = i < sideLengths.length ? String.format(java.util.Locale.US, "%.2f m", sideLengths[i]) : "";
                     canvas.drawText(dim, mx + 6f, my - 8f, paint);
+                }
+            }
+            if (targetPointIndex >= 0) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xDD08264B);
+                canvas.drawRoundRect(18f, Math.max(180f, getHeight()-150f), getWidth()-18f, Math.max(236f, getHeight()-88f), 18f, 18f, paint);
+                paint.setColor(0xFFFFFFFF); paint.setTextSize(30f); paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                String d = Float.isNaN(targetDistance) ? "بانتظار GPS" : String.format(java.util.Locale.US, "%.1f m", targetDistance);
+                canvas.drawText("الهدف " + targetPointName + "   المتبقي " + d, 34f, Math.max(220f, getHeight()-110f), paint);
+                paint.setTextSize(23f); paint.setColor(0xFFFFD54F);
+                String acc = Float.isNaN(targetAccuracy) ? "دقة GPS: —" : String.format(java.util.Locale.US, "دقة GPS ±%.1f m", targetAccuracy);
+                canvas.drawText(acc, 34f, Math.max(252f, getHeight()-72f), paint);
+                if (!Float.isNaN(targetBearing) && !Float.isNaN(heading)) {
+                    float relative=(targetBearing-heading+360f)%360f;
+                    float cx=getWidth()-72f, cy=Math.max(212f,getHeight()-118f);
+                    canvas.save(); canvas.rotate(relative,cx,cy);
+                    paint.setColor(0xFF53E38B); paint.setStrokeWidth(7f); paint.setStyle(Paint.Style.STROKE);
+                    canvas.drawLine(cx,cy+25f,cx,cy-27f,paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    Path arrow=new Path(); arrow.moveTo(cx,cy-39f); arrow.lineTo(cx-15f,cy-17f); arrow.lineTo(cx+15f,cy-17f); arrow.close(); canvas.drawPath(arrow,paint);
+                    canvas.restore();
                 }
             }
             paint.clearShadowLayer();
