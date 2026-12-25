@@ -835,7 +835,9 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            if (points.length < 6) return;
+            // Draw parcel geometry only after an AR plane anchor is established.
+            // Target guidance HUD must remain visible even before the user anchors a plane.
+            if (points.length >= 6) {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3.5f);
             paint.setColor(0xFFFFD54F);
             Path path = new Path();
@@ -863,6 +865,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
                     String dim = i < sideLengths.length ? String.format(java.util.Locale.US, "%.2f m", sideLengths[i]) : "";
                     canvas.drawText(dim, mx + 6f, my - 8f, paint);
                 }
+            }
             }
             if (targetPointIndex >= 0) {
                 paint.setStyle(Paint.Style.FILL);
