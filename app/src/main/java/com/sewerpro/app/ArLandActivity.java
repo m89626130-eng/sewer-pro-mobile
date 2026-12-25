@@ -571,12 +571,15 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private void drawCamera(Frame frame) {
         if (cameraTexture < 0) return;
         float[] transformed = new float[8];
-        // ARCore transformDisplayUvCoords expects normalized texture coordinates
-        // in the 0..1 range (not OpenGL clip-space/NDC coordinates).
-        // Keep the same corner order as the camera triangle strip and let ARCore
-        // rotate/crop these UVs for the current device display orientation.
-        float[] cameraTextureCoordinates = {0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f};
-        frame.transformDisplayUvCoords(buffer(cameraTextureCoordinates), buffer(transformed));
+        // Use the current ARCore API: convert display-normalized coordinates
+        // (origin at top-left) to camera texture coordinates. The input order
+        // matches the GL triangle strip: bottom-left, bottom-right, top-left, top-right.
+        float[] displayCoordinates = {0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f};
+        frame.transformCoordinates2d(
+                com.google.ar.core.Coordinates2d.VIEW_NORMALIZED,
+                buffer(displayCoordinates),
+                com.google.ar.core.Coordinates2d.TEXTURE_NORMALIZED,
+                buffer(transformed));
         cameraUvs = buffer(transformed);
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glUseProgram(cameraProgram);
