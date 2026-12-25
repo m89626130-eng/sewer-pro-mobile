@@ -5128,7 +5128,9 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
     }
     if(status) status.textContent='جارٍ فتح كاميرا الواقع المعزز...';
     try{
-      var zoneEl=document.getElementById('coordZone'),hemEl=document.getElementById('coordHemisphere');\n      var zone=zoneEl?Number(zoneEl.value):38,hemisphere=hemEl?hemEl.value:'N';\n      window.SewerNative.openLandAr(JSON.stringify({points:pts,targetName:targetName||'',zone:Number.isFinite(zone)&&zone>=1&&zone<=60?zone:38,hemisphere:hemisphere==='S'?'S':'N'}));
+      var zoneEl=document.getElementById('coordZone'),hemEl=document.getElementById('coordHemisphere');
+      var zone=zoneEl?Number(zoneEl.value):38,hemisphere=hemEl?hemEl.value:'N';
+      window.SewerNative.openLandAr(JSON.stringify({points:pts,targetName:targetName||'',zone:Number.isFinite(zone)&&zone>=1&&zone<=60?zone:38,hemisphere:hemisphere==='S'?'S':'N'}));
     }catch(err){
       if(status) status.textContent='فشل فتح شاشة AR: '+(err && err.message ? err.message : err);
       alert('تعذر فتح شاشة AR: '+(err && err.message ? err.message : err));
