@@ -2123,12 +2123,7 @@ document.head.appendChild(style);document.body.appendChild(overlay);
    #landReportOverlay tr,#landReportOverlay th,#landReportOverlay td{break-inside:avoid;page-break-inside:avoid}
    #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions{display:none!important;visibility:hidden!important}
   `;
-  const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div><script id="arkan-map-only-pdf-callback">
-window.arkanMapPdfFinished=function(ok){
- document.querySelectorAll('#map .section-export-status').forEach(x=>x.textContent=ok?'تم تجهيز PDF للخريطة فقط.':'تعذر إنشاء PDF للخريطة.');
-};
-<\/script>
-</body></html>';
+  const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div></body></html>';
   if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
   else window.print();
  }catch(e){alert('تعذر تنفيذ طلب PDF: '+(e&&e.message?e.message:e));}
