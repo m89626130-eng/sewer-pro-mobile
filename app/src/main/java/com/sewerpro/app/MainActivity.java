@@ -732,7 +732,7 @@ public class MainActivity extends Activity {
                     webView.layout(0, 0, width, Math.max(contentHeight, webView.getMeasuredHeight()));
                     int fullHeight = Math.max(contentHeight, webView.getHeight());
                     android.graphics.pdf.PdfDocument document = new android.graphics.pdf.PdfDocument();
-                    final int pageWidth = 595, pageHeight = 842;
+                    final int pageWidth = 842, pageHeight = 595; // A4 landscape
                     float scale = pageWidth / (float) width;
                     int sourcePageHeight = Math.max(1, (int) (pageHeight / scale));
                     int pageCount = (int) Math.ceil(fullHeight / (double) sourcePageHeight);
@@ -778,7 +778,7 @@ public class MainActivity extends Activity {
                 final WebView reportView = new WebView(MainActivity.this);
                 final android.widget.FrameLayout host = findViewById(android.R.id.content);
                 final int width = Math.max(600, webView.getWidth());
-                reportView.setBackgroundColor(android.graphics.Color.WHITE);
+                reportView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
                 // WebView hardware-accelerated draw(Canvas) can produce blank PDF pages.
                 reportView.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
                 reportView.getSettings().setJavaScriptEnabled(false);
@@ -819,7 +819,7 @@ public class MainActivity extends Activity {
                                             new android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo + 1).create();
                                     android.graphics.pdf.PdfDocument.Page page = document.startPage(info);
                                     Canvas canvas = page.getCanvas();
-                                    canvas.drawColor(android.graphics.Color.WHITE);
+                                    // Do not paint a forced white page; retain the report's own rendered background and colors.
                                     canvas.save();
                                     canvas.scale(scale, scale);
                                     canvas.translate(0, -pageNo * sourcePageHeight);
