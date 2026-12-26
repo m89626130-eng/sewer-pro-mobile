@@ -5255,13 +5255,23 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
    return Math.acos(d)*180/Math.PI;
  }
  let currentFeatures=[],selectedDrawingId=null,deleteMarker=null;
- function hideDeleteMarker(){if(deleteMarker){deleteMarker.remove();deleteMarker=null;}selectedDrawingId=null;}
+ function hideDeleteMarker(){
+   if(deleteMarker){deleteMarker.remove();deleteMarker=null;}
+   selectedDrawingId=null;
+   const selectedSource=map.getSource('arkan-coordinate-sheet-selected');
+   if(selectedSource)selectedSource.setData({type:'FeatureCollection',features:[]});
+ }
  function ensureLayers(map){
    const empty={type:'FeatureCollection',features:[]};
    if(!map.getSource('arkan-coordinate-sheet'))map.addSource('arkan-coordinate-sheet',{type:'geojson',data:empty});
+   if(!map.getSource('arkan-coordinate-sheet-selected'))map.addSource('arkan-coordinate-sheet-selected',{type:'geojson',data:empty});
    if(!map.getLayer('arkan-coordinate-sheet-fill'))map.addLayer({id:'arkan-coordinate-sheet-fill',type:'fill',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#00d084','fill-opacity':0.18}});
    if(!map.getLayer('arkan-coordinate-sheet-line'))map.addLayer({id:'arkan-coordinate-sheet-line',type:'line',source:'arkan-coordinate-sheet',paint:{'line-color':'#ffcf24','line-width':3,'line-dasharray':[2,1]}});
    if(!map.getLayer('arkan-coordinate-sheet-points'))map.addLayer({id:'arkan-coordinate-sheet-points',type:'circle',source:'arkan-coordinate-sheet',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':6,'circle-color':'#e11d48','circle-stroke-color':'#fff','circle-stroke-width':2}});
+   // One selection highlights the whole drawing group in red.
+   if(!map.getLayer('arkan-coordinate-sheet-selected-fill'))map.addLayer({id:'arkan-coordinate-sheet-selected-fill',type:'fill',source:'arkan-coordinate-sheet-selected',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#ef2020','fill-opacity':0.28}});
+   if(!map.getLayer('arkan-coordinate-sheet-selected-line'))map.addLayer({id:'arkan-coordinate-sheet-selected-line',type:'line',source:'arkan-coordinate-sheet-selected',paint:{'line-color':'#ff1717','line-width':6}});
+   if(!map.getLayer('arkan-coordinate-sheet-selected-points'))map.addLayer({id:'arkan-coordinate-sheet-selected-points',type:'circle',source:'arkan-coordinate-sheet-selected',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':9,'circle-color':'#ef2020','circle-stroke-color':'#fff','circle-stroke-width':3}});
    if(map.__arkanCoordinateDeleteBound)return;
    map.__arkanCoordinateDeleteBound=true;
    const selectable=['arkan-coordinate-sheet-fill','arkan-coordinate-sheet-line','arkan-coordinate-sheet-points'];
@@ -5269,6 +5279,9 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
      const f=e.features&&e.features[0];if(!f)return;
      const id=f.properties&&f.properties.drawingId;if(!id)return;
      hideDeleteMarker();selectedDrawingId=id;
+     const wholeDrawing=currentFeatures.filter(x=>String(x.properties&&x.properties.drawingId)===String(id));
+     const selectedSource=map.getSource('arkan-coordinate-sheet-selected');
+     if(selectedSource)selectedSource.setData({type:'FeatureCollection',features:wholeDrawing});
      const button=document.createElement('button');button.type='button';button.textContent='🗑️';button.title='حذف هذا الرسم المحدد فقط';
      button.style.cssText='width:44px;height:44px;border:2px solid #fff;border-radius:50%;background:#dc2626;color:#fff;font-size:22px;box-shadow:0 2px 9px #0009;cursor:pointer;z-index:9999';
      button.addEventListener('click',ev=>{
