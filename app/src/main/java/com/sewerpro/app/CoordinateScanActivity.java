@@ -37,6 +37,8 @@ public class CoordinateScanActivity extends Activity {
     private TextView status;
     private Spinner zoneSpinner, hemisphereSpinner;
     private EditText planDimensions;
+    private LinearLayout settingsPanel;
+    private Button readButton;
     private boolean planMode = false;
 
     @Override public void onCreate(Bundle state) {
@@ -87,6 +89,7 @@ public class CoordinateScanActivity extends Activity {
         root.addView(actions);
 
         LinearLayout settings = new LinearLayout(this);
+        settingsPanel = settings;
         settings.setOrientation(LinearLayout.HORIZONTAL);
         settings.setGravity(Gravity.CENTER_VERTICAL);
         zoneSpinner = new Spinner(this);
@@ -123,7 +126,7 @@ public class CoordinateScanActivity extends Activity {
         planDimensions.setVisibility(View.GONE);
         root.addView(planDimensions, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        Button read = new Button(this); read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xffd97706);
+        Button read = new Button(this); readButton = read; read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xffd97706);
         Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة"); styleActionButton(accept, 0xff5b9f20);
         // Compact horizontal action row: approval on the left, OCR reading on the right.
         LinearLayout bottomActions = new LinearLayout(this);
@@ -157,12 +160,10 @@ public class CoordinateScanActivity extends Activity {
         // Keep camera/gallery shared, but never mix the two modes' input panels.
         if (planDimensions != null) planDimensions.setVisibility(paperPlan ? View.VISIBLE : View.GONE);
         if (rows != null) rows.setVisibility(paperPlan ? View.GONE : View.VISIBLE);
-        if (zoneSpinner != null && zoneSpinner.getParent() instanceof View) {
-            View settingsRow = (View) zoneSpinner.getParent().getParent();
-            settingsRow.setVisibility(paperPlan ? View.GONE : View.VISIBLE);
-        }
+        if (settingsPanel != null) settingsPanel.setVisibility(paperPlan ? View.GONE : View.VISIBLE);
+        if (readButton != null) readButton.setText(paperPlan ? "قراءة نص وأبعاد المخطط" : "قراءة الإحداثيات");
         if (status != null) status.setText(paperPlan
-                ? "مسح مخطط ورقي: صوّر المخطط أو اختر صورة، ثم اقرأ النص وراجع الأبعاد قبل الاعتماد."
+                ? "مسح مخطط ورقي: صوّر المخطط أو اختر صورة، ثم استخرج النص وراجع الأبعاد المقروءة قبل الاعتماد."
                 : "تسقيط نقاط: صوّر جدول الإحداثيات أو اختر صورة، ثم راجع E وN.");
     }
 
