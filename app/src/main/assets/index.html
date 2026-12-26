@@ -5441,6 +5441,34 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 let state=null,canvas=null,ctx=null,img=null,drag=-1,previewResult=null;
 const cornerNames=['A','B','C','D'];
 function status(t){const n=$('pgStatus');if(n)n.textContent=t;}
+function detectParcelVertices(image){
+ // Find the largest connected dark-ink component on the sheet, then approximate its convex outline.
+ const max=640,scale=Math.min(1,max/Math.max(image.width,image.height)),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
+ const rgba=g.getImageData(0,0,w,h).data,n=w*h,mask=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n);
+ for(let y=Math.floor(h*.08);y<Math.ceil(h*.92);y++)for(let x=Math.floor(w*.08);x<Math.ceil(w*.92);x++){const i=y*w+x,k=i*4,L=.299*rgba[k]+.587*rgba[k+1]+.114*rgba[k+2];if(L<105)mask[i]=1;}
+ let best=null,bestCount=0;
+ for(let i=0;i<n;i++){if(!mask[i]||seen[i])continue;let head=0,tail=0;queue[tail++]=i;seen[i]=1;let minX=w,maxX=0,minY=h,maxY=0,count=0,pts=[];
+  while(head<tail){const q=queue[head++],x=q%w,y=(q/w)|0;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);if(count<16000)pts.push([x,y]);
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<1||yy<1||xx>=w-1||yy>=h-1)continue;const z=yy*w+xx;if(mask[z]&&!seen[z]){seen[z]=1;queue[tail++]=z;}}
+  }
+  const bw=maxX-minX,bh=maxY-minY;if(count>bestCount&&count>Math.max(80,n*.0015)&&bw>w*.12&&bh>h*.08&&bw<w*.92&&bh<h*.92){bestCount=count;best=pts;}
+ }
+ if(!best)return [];
+ const sorted=best.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ function hull(points){const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);let lo=[],up=[];for(const p of points){while(lo.length>1&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(let i=points.length-1;i>=0;i--){const p=points[i];while(up.length>1&&cross(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}lo.pop();up.pop();return lo.concat(up);}
+ const hullPts=hull(sorted);if(hullPts.length<3)return [];
+ const perimeter=hullPts.reduce((z,p,i)=>z+Math.hypot(p[0]-hullPts[(i+1)%hullPts.length][0],p[1]-hullPts[(i+1)%hullPts.length][1]),0);
+ function simplify(poly,eps){if(poly.length<=3)return poly;let maxD=0,idx=0,a=poly[0],b=poly[poly.length-1];for(let i=1;i<poly.length-1;i++){const d=Math.abs((b[0]-a[0])*(a[1]-poly[i][1])-(a[0]-poly[i][0])*(b[1]-a[1]))/(Math.hypot(b[0]-a[0],b[1]-a[1])||1);if(d>maxD){maxD=d;idx=i;}}if(maxD>eps){const l=simplify(poly.slice(0,idx+1),eps),r=simplify(poly.slice(idx),eps);return l.slice(0,-1).concat(r);}return[a,b];}
+ let poly=simplify(hullPts.concat([hullPts[0]]),Math.max(2,perimeter*.025));if(poly.length>1&&poly[0][0]===poly[poly.length-1][0]&&poly[0][1]===poly[poly.length-1][1])poly.pop();
+ if(poly.length<3)return [];
+ if(poly.length>20){poly=poly.filter((_,i)=>i%Math.ceil(poly.length/20)===0);}
+ // Start at the upper-left-most vertex and retain clockwise image order.
+ let start=0;for(let i=1;i<poly.length;i++)if(poly[i][1]<poly[start][1]||(poly[i][1]===poly[start][1]&&poly[i][0]<poly[start][0]))start=i;
+ poly=poly.slice(start).concat(poly.slice(0,start));
+ let area=poly.reduce((z,p,i)=>z+p[0]*poly[(i+1)%poly.length][1]-poly[(i+1)%poly.length][0]*p[1],0);if(area<0)poly.reverse();
+ return poly.map(p=>[p[0]/scale,p[1]/scale]);
+}
 function detectCorners(image){
  const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
  c.width=Math.max(1,Math.round(image.width*sc));c.height=Math.max(1,Math.round(image.height*sc));
@@ -5456,20 +5484,20 @@ function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
  state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);renderEditor();
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
 }
 function renderEditor(){
  $('paperGeoDialog')?.remove();
  const root=document.createElement('div');root.id='paperGeoDialog';
- root.innerHTML='<div class="pg-card"><h2>مراجعة المخطط الورقي</h2><div class="pg-help">تم ترقيم الأركان تلقائياً. إدخال الإحداثيات اختياري: أدخل E وN للركن إذا كانت متوفرة، واتركها فارغة إذا لم تكن متوفرة. لا يتوقف العمل بسبب غيابها.</div><canvas id="pgCanvas" class="pg-preview"></canvas><div class="pg-help">الأركان A/B/C/D مرتبة حول المخطط، ويمكن سحب العلامات لتصحيح مواضعها.</div><div id="pgRows" class="pg-grid"></div><div class="inline"><button id="pgAdd" class="pg-secondary">+ إضافة نقطة ربط</button><button id="pgFit" class="pg-secondary">حساب ومعاينة الإسقاط</button></div><div id="pgStatus" class="pg-status">إحداثيات UTM اختيارية — Zone '+state.zone+state.hem+'.</div><div class="field full"><label>الأبعاد والنص المستخرج (قابل للتعديل)</label><textarea id="pgDimensions" rows="3" style="width:100%;padding:9px;border-radius:8px;background:#fff;color:#17283b">'+esc(state.dimensions)+'</textarea></div><div class="inline" style="justify-content:flex-end;margin-top:10px"><button id="pgCancel" class="pg-cancel">إلغاء</button><button id="pgLocalContinue" class="pg-secondary">متابعة بدون إحداثيات</button><button id="pgCommit" class="pg-primary" disabled>اعتماد الإسقاط على الصورة الجوية</button></div></div>';
+ root.innerHTML='<div class="pg-card"><h2>مراجعة المخطط الورقي</h2><div class="pg-help">تم ترقيم الأركان تلقائياً. إدخال الإحداثيات اختياري: أدخل E وN للركن إذا كانت متوفرة، واتركها فارغة إذا لم تكن متوفرة. لا يتوقف العمل بسبب غيابها.</div><canvas id="pgCanvas" class="pg-preview"></canvas><div class="pg-help">حدود الورقة ظاهرة باللون الأصفر. يحاول التطبيق أيضاً اكتشاف حدود القطعة المرسومة تلقائياً؛ راجع العلامات البنفسجية قبل نقلها.</div><div id="pgRows" class="pg-grid"></div><div class="inline"><button id="pgAdd" class="pg-secondary">+ إضافة نقطة ربط</button><button id="pgFit" class="pg-secondary">حساب ومعاينة الإسقاط</button></div><div id="pgStatus" class="pg-status">إحداثيات UTM اختيارية — Zone '+state.zone+state.hem+'.</div><div class="field full"><label>الأبعاد والنص المستخرج (قابل للتعديل)</label><textarea id="pgDimensions" rows="3" style="width:100%;padding:9px;border-radius:8px;background:#fff;color:#17283b">'+esc(state.dimensions)+'</textarea></div><div class="inline" style="justify-content:flex-end;margin-top:10px"><button id="pgCancel" class="pg-cancel">إلغاء</button><button id="pgLocalContinue" class="pg-secondary">متابعة بدون إحداثيات</button><button id="pgCommit" class="pg-primary" disabled>اعتماد الإسقاط على الصورة الجوية</button></div></div>';
  document.body.appendChild(root);canvas=$('pgCanvas');ctx=canvas.getContext('2d');
  const ratio=Math.min(1,1000/state.width);canvas.width=Math.round(state.width*ratio);canvas.height=Math.round(state.height*ratio);canvas.dataset.ratio=ratio;
  const rows=$('pgRows');
  rows.innerHTML=state.points.map((p,i)=>rowHtml(p,i)).join('');
  $('pgAdd').onclick=()=>{state.points.push({name:'P'+(state.points.length+1),e:0,n:0,corner:cornerNames[Math.min(3,state.points.length)]});renderRows();};
  $('pgFit').onclick=calculatePreview;
- $('pgLocalContinue').onclick=()=>{const draft={imageUrl:state.imageUrl,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,corners:state.corners.map(p=>p.slice()),cornerNames:cornerNames.slice(),points:state.points.filter(p=>Number.isFinite(p.e)&&Number.isFinite(p.n))};try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));$('paperGeoDialog')?.remove();alert('تم حفظ المخطط كمسودة هندسية. لم تُدخل إحداثيات، لذلك لم يتم وضعه جغرافياً على الصورة الجوية. يمكنك متابعة الرسم والتقسيم من قسم تقسيم الأراضي.');}catch(e){status('تعذر حفظ مسودة المخطط: '+e.message);}};
+ $('pgLocalContinue').onclick=()=>{const verts=state.parcelVertices&&state.parcelVertices.length>=3?state.parcelVertices:state.corners;const draft={imageUrl:state.imageUrl,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,corners:state.corners.map(p=>p.slice()),vertices:verts.map(p=>p.slice()),cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),points:state.points.filter(p=>Number.isFinite(p.e)&&Number.isFinite(p.n)),scaleKnown:false};try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));const sync=window.arkanLandSyncCoordinateFields;if(typeof sync!=='function')throw new Error('محرك الرسم الهندسي غير متاح');sync(verts.length);const ids=window.arkanLandGetCoordinateIds();verts.forEach((p,i)=>{const pair=ids[i],e=document.getElementById(pair[0]),n=document.getElementById(pair[1]);if(e)e.value=Number(p[0]).toFixed(2);if(n)n.value=Number(p[1]).toFixed(2);[e,n].forEach(el=>el&&el.dispatchEvent(new Event('input',{bubbles:true})));});const shape=document.getElementById('landShapeType');if(shape){shape.value='quadrilateral';shape.dispatchEvent(new Event('change',{bubbles:true}));}const metrics=document.getElementById('landNewMetrics');if(metrics){const note=document.createElement('div');note.className='status warn';note.id='paperPlanScaleWarning';note.textContent='تم نقل '+verts.length+' أركان إلى الرسم الهندسي. الإحداثيات الحالية بوحدات صورة مؤقتة وليست أمتاراً؛ أدخل إحداثيات UTM أو طولاً حقيقياً معروفاً لمعايرة المقياس قبل اعتماد المساحة والأطوال.';metrics.prepend(note);}if(typeof window.showPage==='function')window.showPage('landdivision');$('paperGeoDialog')?.remove();alert('تم نقل حدود المخطط المكتشفة إلى الرسم الهندسي وقسم تقسيم الأراضي. تنبيه: المقياس مؤقت، فلا تعتمد الأطوال أو المساحة بالمتر قبل المعايرة بإحداثيات أو بُعد حقيقي معروف.');}catch(e){status('تعذر نقل المخطط إلى الرسم الهندسي: '+e.message);}};
  $('pgCommit').onclick=commit;
  $('pgCancel').onclick=()=>{$('paperGeoDialog')?.remove();};
  rows.addEventListener('input',onRowEdit);rows.addEventListener('change',onRowEdit);rows.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;state.pickIndex=Number(b.dataset.pick);status('اضغط على موضع نقطة الربط '+state.points[state.pickIndex].name+' داخل صورة الورقة.');});
@@ -5482,7 +5510,7 @@ function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;
 function drawCanvas(){
  if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
  state.corners.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r;ctx.beginPath();ctx.arc(x,y,Math.max(10,canvas.width/65),0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.stroke();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(12,canvas.width/35)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(cornerNames[i],x,y);});
- state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
+ if(state.parcelVertices&&state.parcelVertices.length>=3){ctx.beginPath();state.parcelVertices.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#c084fc';ctx.lineWidth=Math.max(3,canvas.width/260);ctx.stroke();state.parcelVertices.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r;ctx.beginPath();ctx.arc(x,y,Math.max(7,canvas.width/95),0,Math.PI*2);ctx.fillStyle='#c084fc';ctx.fill();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(10,canvas.width/45)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(i<26?String.fromCharCode(65+i):'P'+(i+1),x,y);});}\n state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
  ctx.beginPath();state.corners.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=2;ctx.stroke();
 }
 function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;state.corners.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
