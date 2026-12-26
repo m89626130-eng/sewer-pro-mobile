@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.content.ActivityNotFoundException;
 import android.content.res.ColorStateList;
 import android.net.Uri;
+import android.util.Base64;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.Gravity;
@@ -352,6 +353,24 @@ public class CoordinateScanActivity extends Activity {
                 .addOnFailureListener(error -> status.setText("فشلت قراءة الصورة: " + error.getMessage()));
     }
 
+    private String encodePaperPlanImageDataUrl() throws Exception {
+        if (photo == null) return "";
+        int maxSide = 1100;
+        float scale = Math.min(1f, maxSide / (float) Math.max(photo.getWidth(), photo.getHeight()));
+        int width = Math.max(1, Math.round(photo.getWidth() * scale));
+        int height = Math.max(1, Math.round(photo.getHeight() * scale));
+        Bitmap scaled = (width == photo.getWidth() && height == photo.getHeight())
+                ? photo : Bitmap.createScaledBitmap(photo, width, height, true);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        scaled.compress(Bitmap.CompressFormat.JPEG, 78, out);
+        if (out.size() > 650 * 1024) {
+            out.reset();
+            scaled.compress(Bitmap.CompressFormat.JPEG, 62, out);
+        }
+        if (scaled != photo) scaled.recycle();
+        return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+    }
+
     private void acceptPoints() {
         JSONArray points = new JSONArray();
         String[] lines = rows.getText().toString().split("\\r?\\n");
@@ -394,6 +413,7 @@ public class CoordinateScanActivity extends Activity {
                 plan.put("hemisphere", hemisphereSpinner.getSelectedItemPosition() == 0 ? "N" : "S");
                 plan.put("dimensions_text", planDimensions.getText().toString());
                 plan.put("points", points);
+                if (photo != null) plan.put("image_data_url", encodePaperPlanImageDataUrl());
                 result.putExtra("paper_plan", plan.toString());
             }
             if (points.length() > 0) result.putExtra("coordinate_points", payload.toString());
