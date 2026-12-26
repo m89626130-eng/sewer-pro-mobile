@@ -5637,7 +5637,7 @@ function applyCommitted(data){
  if(map.isStyleLoaded())apply();else map.once('style.load',apply);
 }
 window.onPaperPlanImported=openEditor;
-window.addEventListener('load',()=>{try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&saved.feature&&saved.imageUrl){const wait=()=>{const m=window.arkanSurveyMap;if(m&&m.isStyleLoaded()){applyCommitted(saved);return;}setTimeout(wait,400);};wait();}}catch(e){}},{once:true});
+window.addEventListener('load',()=>{try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&saved.feature&&Array.isArray(saved.corners)&&saved.corners.length>=3){const wait=()=>{const m=window.arkanSurveyMap;if(m&&m.isStyleLoaded()){applyCommitted(saved);return;}setTimeout(wait,400);};wait();}}catch(e){}},{once:true});
 })();
 </script>
 </body></html>
