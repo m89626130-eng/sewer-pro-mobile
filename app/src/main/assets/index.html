@@ -2295,7 +2295,7 @@ function commit(){
 }
 function applyCommitted(data){
  const map=window.arkanSurveyMap;if(!map)return;
- try{if(typeof window.arkanLandSyncCoordinateFields==='function')window.arkanLandSyncCoordinateFields(4);const ids=typeof window.arkanLandGetCoordinateIds==='function'?window.arkanLandGetCoordinateIds():[];data.utmCorners?.forEach((p,i)=>{const pair=ids[i];if(pair){const e=$(pair[0]),n=$(pair[1]);if(e)e.value=Number(p.E).toFixed(3);if(n)n.value=Number(p.N).toFixed(3);}});ids.slice(0,4).forEach(pair=>pair.forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true}))));}catch(e){console.warn('Paper plan engineering drawing sync',e);}
+ try{const zoneField=$('mapZone');if(zoneField){zoneField.value=String(data.zone||38);zoneField.dispatchEvent(new Event('change',{bubbles:true}));}if(typeof window.arkanLandSyncCoordinateFields==='function')window.arkanLandSyncCoordinateFields(4);const ids=typeof window.arkanLandGetCoordinateIds==='function'?window.arkanLandGetCoordinateIds():[];data.utmCorners?.forEach((p,i)=>{const pair=ids[i];if(pair){const e=$(pair[0]),n=$(pair[1]);if(e)e.value=Number(p.E).toFixed(3);if(n)n.value=Number(p.N).toFixed(3);}});ids.slice(0,4).forEach(pair=>pair.forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true}))));}catch(e){console.warn('Paper plan engineering drawing sync',e);}
  const apply=()=>{try{
   const fid='arkan-paper-plan-boundary',sid='arkan-paper-plan-image';
   if(map.getLayer(fid+'-line'))map.removeLayer(fid+'-line');if(map.getLayer(fid+'-fill'))map.removeLayer(fid+'-fill');if(map.getSource(fid))map.removeSource(fid);
