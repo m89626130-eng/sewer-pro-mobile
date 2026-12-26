@@ -5264,10 +5264,11 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
    return Math.acos(d)*180/Math.PI;
  }
  let currentFeatures=[],selectedDrawingId=null,deleteMarker=null;
- function hideDeleteMarker(){
+ function hideDeleteMarker(mapInstance){
    if(deleteMarker){deleteMarker.remove();deleteMarker=null;}
    selectedDrawingId=null;
-   const selectedSource=map.getSource('arkan-coordinate-sheet-selected');
+   const activeMap=mapInstance||window.arkanSurveyMap;
+   const selectedSource=activeMap&&activeMap.getSource('arkan-coordinate-sheet-selected');
    if(selectedSource)selectedSource.setData({type:'FeatureCollection',features:[]});
  }
  function ensureLayers(map){
@@ -5287,7 +5288,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
    map.on('click',selectable,e=>{
      const f=e.features&&e.features[0];if(!f)return;
      const id=f.properties&&f.properties.drawingId;if(!id)return;
-     hideDeleteMarker();selectedDrawingId=id;
+     hideDeleteMarker(map);selectedDrawingId=id;
      const wholeDrawing=currentFeatures.filter(x=>String(x.properties&&x.properties.drawingId)===String(id));
      const selectedSource=map.getSource('arkan-coordinate-sheet-selected');
      if(selectedSource)selectedSource.setData({type:'FeatureCollection',features:wholeDrawing});
@@ -5300,14 +5301,14 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
        const removed=selectedDrawingId;
        currentFeatures=currentFeatures.filter(x=>String(x.properties&&x.properties.drawingId)!==String(removed));
        src.setData({type:'FeatureCollection',features:currentFeatures});
-       hideDeleteMarker();map.getCanvas().style.cursor='';
+       hideDeleteMarker(map);map.getCanvas().style.cursor='';
        const st=byId('mapStatus');if(st)st.textContent='تم حذف الرسم المحدد فقط من الصورة الجوية.';
      });
      deleteMarker=new maptilersdk.Marker({element:button,anchor:'bottom'}).setLngLat(e.lngLat).addTo(map);
      map.getCanvas().style.cursor='pointer';
      const st=byId('mapStatus');if(st)st.textContent='تم تحديد الرسم. اضغط أيقونة سلة المهملات لحذفه.';
    });
-   map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:selectable}).length)hideDeleteMarker();});
+   map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:selectable}).length)hideDeleteMarker(map);});
    map.on('mouseenter','arkan-coordinate-sheet-fill',()=>map.getCanvas().style.cursor='pointer');
    map.on('mouseenter','arkan-coordinate-sheet-line',()=>map.getCanvas().style.cursor='pointer');
    map.on('mouseenter','arkan-coordinate-sheet-points',()=>map.getCanvas().style.cursor='pointer');
@@ -5349,7 +5350,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
          try{
            ensureLayers(map);
            currentFeatures=features.slice();
-           hideDeleteMarker();
+           hideDeleteMarker(map);
            const source=map.getSource('arkan-coordinate-sheet');
            if(!source)throw new Error('تعذر تجهيز طبقة الرسم على الخريطة');
            source.setData({type:'FeatureCollection',features:currentFeatures});
