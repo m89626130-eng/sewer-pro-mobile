@@ -337,12 +337,16 @@ public class CoordinateScanActivity extends Activity {
                         if (candidates.length() > 0) candidates.append(pendingLine).append('\n');
                     }
                     if (planMode) {
-                        rows.setText("");
+                        // Keep coordinate-pair candidates: acceptPoints() packages them into
+                        // the paper-plan payload so the map can be georeferenced after review.
+                        rows.setText(candidates.toString().trim());
                         StringBuilder measurements = new StringBuilder();
-                        if (rawText.length() > 0) measurements.append("النص المقروء من المخطط — راجع الأبعاد واربطها بالأضلاع يدوياً:\\n").append(rawText);
+                        if (rawText.length() > 0) measurements.append("النص المقروء من المخطط — راجع الأبعاد قبل اعتمادها:\\n").append(rawText);
                         planDimensions.setText(measurements.toString().trim());
                         status.setText(rawText.length() > 0
-                                ? "تم استخراج النص من المخطط. راجع الأبعاد واكتبها مقابل AB وBC وCD وDA؛ لا تعتمد القراءة قبل التأكد."
+                                ? (found > 0
+                                  ? "تم استخراج النص ووجدت "+found+" سطر/أزواج أرقام مرشحة للإحداثيات. راجع E وN والأبعاد قبل الاعتماد."
+                                  : "تم استخراج النص، لكن لم أجد أزواج إحداثيات واضحة. لا يمكن تحديد موقع القطعة على الخريطة دون نقاط ربط أو تحديد موقعها يدوياً.")
                                 : "لم يتم التعرف على نص واضح. حسّن الإضاءة وصوّر الورقة من الأعلى.");
                         return;
                     }
