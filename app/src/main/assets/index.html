@@ -1909,7 +1909,8 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
     const tx=mx+nx*13,ty=my+ny*13;
     let vx=v.x-center.x,vy=v.y-center.y,vl=Math.hypot(vx,vy)||1;vx/=vl;vy/=vl;
     const lx=v.x+vx*13,ly=v.y+vy*13;
-    h+='<g data-land-layer="lengths"><text x="'+tx+'" y="'+ty+'" text-anchor="middle" dominant-baseline="middle" font-size="12" font-family="Arial,sans-serif" font-weight="700" fill="#fff" stroke="#071b36" stroke-width="3" paint-order="stroke" transform="rotate('+rotationText+' '+tx+' '+ty+')">'+ln.toFixed(2)+' m</text></g>';
+    const sideLabel=name(i)+'–'+name((i+1)%q.length)+' : '+ln.toFixed(2)+' m';
+     h+='<g data-land-layer="lengths"><text x="'+tx+'" y="'+ty+'" text-anchor="middle" dominant-baseline="middle" font-size="12" font-family="Arial,sans-serif" font-weight="800" fill="#ffe28a" stroke="#071b36" stroke-width="3.5" paint-order="stroke" transform="rotate('+rotationText+' '+tx+' '+ty+')">'+sideLabel+'</text></g>';
     h+='<g data-land-layer="corners"><text x="'+lx+'" y="'+ly+'" text-anchor="middle" dominant-baseline="middle" font-size="12" font-family="Arial,sans-serif" font-weight="800" fill="#fff" stroke="#071b36" stroke-width="3" paint-order="stroke">'+name(i)+'</text></g>';
    });
   }
