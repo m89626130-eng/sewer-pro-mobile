@@ -2137,183 +2137,6 @@ document.head.appendChild(style);document.body.appendChild(overlay);
    #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions{display:none!important;visibility:hidden!important}
   `;
   const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div>
-<script id="arkan-paper-plan-review-v1">
-(function(){
- 'use strict';
- window.onPaperPlanImported=function(plan){
-   try{
-     if(!plan||!Array.isArray(plan.points))throw new Error('بيانات المخطط غير مكتملة');
-     var points=plan.points;
-     var panel=document.getElementById('coordinateSheetResultPanel');
-     var title=panel&&panel.querySelector('.card-head h3');
-     var count=document.getElementById('coordinateSheetPointCount');
-     var summary=document.getElementById('coordinateSheetSummary');
-     var details=document.getElementById('coordinateSheetDetails');
-     if(!panel||!summary||!details)throw new Error('لوحة مراجعة المخطط غير متاحة');
-     if(title)title.textContent='مراجعة المخطط الورقي';
-     if(count)count.textContent=points.length+' إحداثية مرجعية';
-     var zone=Number(plan.zone)||38,hem=plan.hemisphere==='S'?'S':'N';
-     summary.textContent='تم استلام المخطط الورقي. UTM Zone '+zone+hem+'. '+(points.length>=3?'توجد إحداثيات مرجعية ويمكن متابعة التسقيط الجغرافي بعد مراجعتها.':'لا توجد إحداثيات كافية للتسقيط الجغرافي؛ يمكن ضبط الرسم الهندسي محلياً بعد تحديد الأبعاد.');
-     var rows=points.map(function(p,i){return '<tr><td>'+(p.name||String.fromCharCode(65+i))+'</td><td>'+Number(p.e).toFixed(3)+'</td><td>'+Number(p.n).toFixed(3)+'</td></tr>';}).join('');
-     details.innerHTML='<div style="white-space:pre-wrap;direction:rtl;margin-bottom:12px">'+String(plan.dimensions_text||'لم يتم استخراج نص واضح من الصورة.').replace(/[&<>]/g,function(x){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[x];})+'</div>'+(points.length?'<table class="report-table"><thead><tr><th>الركن</th><th>E</th><th>N</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>أدخل إحداثيات الأركان A وB وC وD إذا أردت إسقاط المخطط على الصورة الجوية.</p>');
-     panel.hidden=false;
-     panel.scrollIntoView({behavior:'smooth',block:'nearest'});
-     if(points.length>=3 && typeof window.onCoordinateSheetImported==='function'){
-       window.onCoordinateSheetImported({zone:zone,hemisphere:hem,points:points});
-     }
-   }catch(e){alert('تعذر تجهيز المخطط الورقي: '+(e.message||e));}
- };
-})();
-</script>
-
-
-<style id="ARKAN_PAPER_PLAN_GEOREFERENCE_STYLE_V1">
-#paperGeoDialog{position:fixed;inset:0;z-index:1000005;background:#07182df2;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
-#paperGeoDialog .pg-card{width:min(980px,100%);max-height:96vh;overflow:auto;background:#17283b;color:#f3f7fb;border:1px solid #65778a;border-radius:14px;padding:14px;direction:rtl}
-#paperGeoDialog h2{font-size:19px;margin:0 0 8px;color:#ffe28a}
-#paperGeoDialog .pg-help{font-size:12px;line-height:1.7;color:#c6d3e1;margin:6px 0 12px}
-#paperGeoDialog .pg-preview{width:100%;max-height:42vh;object-fit:contain;background:#0b1420;border:1px solid #63778b;border-radius:9px;touch-action:none}
-#paperGeoDialog .pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#paperGeoDialog .pg-row{display:grid;grid-template-columns:48px 1fr 1fr 1fr;gap:6px;align-items:center;background:#26394d;border-radius:8px;padding:7px}
-#paperGeoDialog input,#paperGeoDialog select{min-width:0;width:100%;height:37px;border:1px solid #73869a;border-radius:7px;background:#fff;color:#152538;padding:5px;font-size:12px}
-#paperGeoDialog button{margin:3px;padding:8px 11px;border-radius:8px;font-weight:800}
-#paperGeoDialog .pg-primary{background:#16834f;color:white}
-#paperGeoDialog .pg-secondary{background:#e5b72b;color:#17283b}
-#paperGeoDialog .pg-cancel{background:#526174;color:white}
-#paperGeoDialog .pg-status{padding:9px;border-radius:8px;background:#26394d;color:#ffe28a;font-size:12px;line-height:1.6;margin:9px 0}
-@media(max-width:650px){#paperGeoDialog .pg-grid{grid-template-columns:1fr}#paperGeoDialog .pg-row{grid-template-columns:40px 1fr 1fr}#paperGeoDialog .pg-row .pg-assignment{grid-column:2/4}}
-</style>
-<script id="ARKAN_PAPER_PLAN_GEOREFERENCE_V1">
-(function(){
-'use strict';
-const KEY='arkan_paper_plan_georef_v1';
-const $=id=>document.getElementById(id);
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state=null,canvas=null,ctx=null,img=null,drag=-1,previewResult=null;
-const cornerNames=['A','B','C','D'];
-function status(t){const n=$('pgStatus');if(n)n.textContent=t;}
-function detectCorners(image){
- const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
- c.width=Math.max(1,Math.round(image.width*sc));c.height=Math.max(1,Math.round(image.height*sc));
- const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0,c.width,c.height);
- const d=x.getImageData(0,0,c.width,c.height).data;let minX=c.width,minY=c.height,maxX=-1,maxY=-1;
- // Detect the bright paper region against a darker desk/background. Fall back to full image.
- for(let y=0;y<c.height;y+=2)for(let xx=0;xx<c.width;xx+=2){const i=(y*c.width+xx)*4,lum=.299*d[i]+.587*d[i+1]+.114*d[i+2];if(lum>190){minX=Math.min(minX,xx);maxX=Math.max(maxX,xx);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}}
- if(maxX-minX<c.width*.35||maxY-minY<c.height*.35)return [[0,0],[image.width,0],[image.width,image.height],[0,image.height]];
- const padX=(maxX-minX)*.015,padY=(maxY-minY)*.015;
- return [[minX-padX,minY-padY],[maxX+padX,minY-padY],[maxX+padX,maxY+padY],[minX-padX,maxY+padY]].map(p=>[Math.max(0,Math.min(image.width,p[0]/sc)),Math.max(0,Math.min(image.height,p[1]/sc))]);
-}
-function openEditor(plan){
- if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
- state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};
- img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);renderEditor();
- };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
-}
-function renderEditor(){
- $('paperGeoDialog')?.remove();
- const root=document.createElement('div');root.id='paperGeoDialog';
- root.innerHTML='<div class="pg-card"><h2>مطابقة المخطط الورقي مع الصورة الجوية</h2><div class="pg-help">راجع الأركان A/B/C/D واسحب الدوائر لتصحيحها. اربط كل إحداثية بالركن المطابق لها. يجب أن تكون نقاط الربط موزعة حول المخطط قدر الإمكان.</div><canvas id="pgCanvas" class="pg-preview"></canvas><div class="pg-help">الأركان بالترتيب: A أعلى يسار، B أعلى يمين، C أسفل يمين، D أسفل يسار (يمكن تعديل مواقعها بالسحب).</div><div id="pgRows" class="pg-grid"></div><div class="inline"><button id="pgAdd" class="pg-secondary">+ إضافة إحداثية ربط</button><button id="pgFit" class="pg-secondary">حساب ومعاينة الإسقاط</button></div><div id="pgStatus" class="pg-status">عدد نقاط الربط: '+state.points.length+' — Zone '+state.zone+state.hem+'.</div><div class="field full"><label>الأبعاد والنص المستخرج (قابل للتعديل)</label><textarea id="pgDimensions" rows="3" style="width:100%;padding:9px;border-radius:8px;background:#fff;color:#17283b">'+esc(state.dimensions)+'</textarea></div><div class="inline" style="justify-content:flex-end;margin-top:10px"><button id="pgCancel" class="pg-cancel">إلغاء</button><button id="pgCommit" class="pg-primary" disabled>اعتماد وحفظ على الخريطة والرسم الهندسي</button></div></div>';
- document.body.appendChild(root);canvas=$('pgCanvas');ctx=canvas.getContext('2d');
- const ratio=Math.min(1,1000/state.width);canvas.width=Math.round(state.width*ratio);canvas.height=Math.round(state.height*ratio);canvas.dataset.ratio=ratio;
- const rows=$('pgRows');
- rows.innerHTML=state.points.map((p,i)=>rowHtml(p,i)).join('');
- $('pgAdd').onclick=()=>{state.points.push({name:'P'+(state.points.length+1),e:0,n:0,corner:cornerNames[Math.min(3,state.points.length)]});renderRows();};
- $('pgFit').onclick=calculatePreview;
- $('pgCommit').onclick=commit;
- $('pgCancel').onclick=()=>{$('paperGeoDialog')?.remove();};
- rows.addEventListener('input',onRowEdit);rows.addEventListener('change',onRowEdit);rows.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;state.pickIndex=Number(b.dataset.pick);status('اضغط على موضع نقطة الربط '+state.points[state.pickIndex].name+' داخل صورة الورقة.');});
- canvas.addEventListener('pointerdown',onPointerDown);canvas.addEventListener('pointermove',onPointerMove);canvas.addEventListener('pointerup',()=>drag=-1);canvas.addEventListener('pointercancel',()=>drag=-1);
- drawCanvas();renderRows();
-}
-function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-row" data-index="'+i+'"><b>'+esc(p.name||('P'+(i+1)))+'</b><input data-key="e" type="number" step="0.001" placeholder="E" value="'+(Number.isFinite(p.e)&&p.e!==0?p.e:'')+'"><input data-key="n" type="number" step="0.001" placeholder="N" value="'+(Number.isFinite(p.n)&&p.n!==0?p.n:'')+'"><select class="pg-assignment" data-key="corner">'+cornerNames.map(c=>'<option value="'+c+'" '+(p.corner===c?'selected':'')+'>'+c+' — الركن</option>').join('')+'<option value="manual" '+(manual?'selected':'')+'>موضع يدوي على الورقة</option></select>'+(manual?'<button type="button" data-pick="'+i+'" class="pg-secondary">'+(Number.isFinite(p.x)&&Number.isFinite(p.y)?'تعديل موضع الصورة':'حدد موضعها')+'</button>':'')+'</div>';}
-function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
-function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
-function drawCanvas(){
- if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
- state.corners.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r;ctx.beginPath();ctx.arc(x,y,Math.max(10,canvas.width/65),0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.stroke();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(12,canvas.width/35)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(cornerNames[i],x,y);});
- state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
- ctx.beginPath();state.corners.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=2;ctx.stroke();
-}
-function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;state.corners.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
-function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
-function onPointerMove(e){if(drag<0)return;const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();$('pgCommit').disabled=true;}
-function solve(A,b){const n=b.length,m=A.map((r,i)=>r.slice().concat([b[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[p][i]))p=j;if(Math.abs(m[p][i])<1e-12)throw new Error('نقاط الربط متقاربة أو على خط واحد؛ اختر أركاناً متباعدة.');[m[i],m[p]]=[m[p],m[i]];const d=m[i][i];for(let k=i;k<=n;k++)m[i][k]/=d;for(let j=0;j<n;j++)if(j!==i){const f=m[j][i];for(let k=i;k<=n;k++)m[j][k]-=f*m[i][k];}}return m.map(r=>r[n]);}
-function fitModel(ties,mode){
- if(mode==='similarity'){
-  const a=ties[0],b=ties[1],px=b.x-a.x,py=b.y-a.y,ux=b.E-a.E,uy=b.N-a.N,den=px*px+py*py;if(den<1)throw new Error('اختر نقطتين مختلفتين على الورقة.');
-  const c=(ux*px+uy*py)/den,d=(uy*px-ux*py)/den;return {mode,apply:(x,y)=>({E:a.E+c*(x-a.x)-d*(y-a.y),N:a.N+d*(x-a.x)+c*(y-a.y)})};
- }
- if(mode==='affine'){
-  const A=[],bx=[],by=[];ties.forEach(t=>{A.push([t.x,t.y,1]);bx.push(t.E);by.push(t.N);});const sx=solve(A.slice(0,3),bx.slice(0,3)),sy=solve(A.slice(0,3),by.slice(0,3));return {mode,apply:(x,y)=>({E:sx[0]*x+sx[1]*y+sx[2],N:sy[0]*x+sy[1]*y+sy[2]})};
- }
- const A=[],b=[];ties.forEach(t=>{A.push([t.x,t.y,1,0,0,0,-t.E*t.x,-t.E*t.y]);b.push(t.E);A.push([0,0,0,t.x,t.y,1,-t.N*t.x,-t.N*t.y]);b.push(t.N);});const h=solveLeastSquares(A,b,8);return {mode,apply:(x,y)=>{const d=h[6]*x+h[7]*y+1;if(Math.abs(d)<1e-12)throw new Error('التحويل المنظوري غير مستقر.');return {E:(h[0]*x+h[1]*y+h[2])/d,N:(h[3]*x+h[4]*y+h[5])/d};}};
-}
-function solveLeastSquares(A,b,n){const normal=Array.from({length:n},()=>Array(n).fill(0)),rhs=Array(n).fill(0);for(let r=0;r<A.length;r++)for(let i=0;i<n;i++){rhs[i]+=A[r][i]*b[r];for(let j=0;j<n;j++)normal[i][j]+=A[r][i]*A[r][j];}return solve(normal,rhs);}
-function rectifyPaperImage(){
- const q=state.corners,wTop=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),wBot=Math.hypot(q[2][0]-q[3][0],q[2][1]-q[3][1]),hLeft=Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]),hRight=Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]);
- const w=Math.max(320,Math.min(1800,Math.round((wTop+wBot)/2))),h=Math.max(320,Math.min(1800,Math.round((hLeft+hRight)/2)));
- const out=document.createElement('canvas');out.width=w;out.height=h;const c=out.getContext('2d');
- function tri(src,dst){
-  const [p0,p1,p2]=src,[d0,d1,d2]=dst,den=p0[0]*(p1[1]-p2[1])+p1[0]*(p2[1]-p0[1])+p2[0]*(p0[1]-p1[1]);if(Math.abs(den)<1e-6)return;
-  const a=(d0[0]*(p1[1]-p2[1])+d1[0]*(p2[1]-p0[1])+d2[0]*(p0[1]-p1[1]))/den,b=(d0[1]*(p1[1]-p2[1])+d1[1]*(p2[1]-p0[1])+d2[1]*(p0[1]-p1[1]))/den,cc=(d0[0]*(p2[0]-p1[0])+d1[0]*(p0[0]-p2[0])+d2[0]*(p1[0]-p0[0]))/den,d=(d0[1]*(p2[0]-p1[0])+d1[1]*(p0[0]-p2[0])+d2[1]*(p1[0]-p0[0]))/den,e=(d0[0]*(p1[0]*p2[1]-p2[0]*p1[1])+d1[0]*(p2[0]*p0[1]-p0[0]*p2[1])+d2[0]*(p0[0]*p1[1]-p1[0]*p0[1]))/den,f=(d0[1]*(p1[0]*p2[1]-p2[0]*p1[1])+d1[1]*(p2[0]*p0[1]-p0[0]*p2[1])+d2[1]*(p0[0]*p1[1]-p1[0]*p0[1]))/den;
-  c.save();c.beginPath();c.moveTo(d0[0],d0[1]);c.lineTo(d1[0],d1[1]);c.lineTo(d2[0],d2[1]);c.closePath();c.clip();c.setTransform(a,b,cc,d,e,f);c.drawImage(img,0,0);c.restore();
- }
- const src=q,dst=[[0,0],[w,0],[w,h],[0,h]];tri([src[0],src[1],src[2]],[dst[0],dst[1],dst[2]]);tri([src[0],src[2],src[3]],[dst[0],dst[2],dst[3]]);
- return out.toDataURL('image/jpeg',.86);
-}
-function calculatePreview(){
- try{
-  const assigned=new Set(),ties=[];
-  state.points.forEach(p=>{if(!Number.isFinite(p.e)||!Number.isFinite(p.n)||p.e<100000||p.e>900000||p.n<0||p.n>10000000)throw new Error('أدخل إحداثيات E وN صحيحة لكل نقطة ربط.');if(assigned.has(p.corner))throw new Error('لا تربط أكثر من إحداثية بالركن نفسه.');assigned.add(p.corner);const idx=cornerNames.indexOf(p.corner),xy=p.corner==='manual'?[p.x,p.y]:state.corners[idx];if(!xy||!Number.isFinite(xy[0])||!Number.isFinite(xy[1]))throw new Error('حدد موضع النقطة اليدوية '+p.name+' على صورة الورقة.');ties.push({x:xy[0],y:xy[1],E:p.e,N:p.n,name:p.name,corner:p.corner});});
-  if(ties.length<2)throw new Error('تحتاج نقطتي ربط على الأقل.');if(ties.length===3){const cross=(ties[1].x-ties[0].x)*(ties[2].y-ties[0].y)-(ties[2].x-ties[0].x)*(ties[1].y-ties[0].y);if(Math.abs(cross)<10)throw new Error('ثلاث نقاط الربط يجب ألا تقع على خط واحد.');}
-  const mode=ties.length===2?'similarity':ties.length===3?'affine':'homography',model=fitModel(ties,mode);
-  const residuals=ties.map(t=>{const q=model.apply(t.x,t.y);return Math.hypot(q.E-t.E,q.N-t.N);}),rms=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)/residuals.length);
-  const pixels=state.corners.map(p=>p.slice()),corners=pixels.map(p=>model.apply(p[0],p[1]));
-  const converted=corners.map(p=>{const q=window.inverseUtm(p.E,p.N-(state.hem==='S'?10000000:0),state.zone);if(!q||!Number.isFinite(q.lon)||!Number.isFinite(q.lat))throw new Error('فشل تحويل UTM إلى الموقع الجغرافي.');return [q.lon,q.lat];});
-  if(converted.some(p=>Math.abs(p[1])>85||Math.abs(p[0])>180))throw new Error('نتيجة الإسقاط خارج النطاق الجغرافي المقبول.');
-  previewResult={model,mode,rms,corners:converted,utmCorners:corners,ties};
-  status('التحويل: '+(mode==='similarity'?'تشابهي (نقطتان)':mode==='affine'?'أفيني (3 نقاط)':'منظوري Homography (4 نقاط أو أكثر)')+' — خطأ RMS: '+rms.toFixed(3)+' متر. '+(rms>5?'تحذير: الخطأ مرتفع، راجع الربط.':'المعاينة جاهزة.'));$('pgCommit').disabled=false;
-  const map=window.arkanSurveyMap;if(map){map.once('idle',()=>drawPreviewOnMap());if(map.isStyleLoaded())drawPreviewOnMap();}
- }catch(e){previewResult=null;$('pgCommit').disabled=true;status('لم ينجح الحساب: '+e.message);}
-}
-function drawPreviewOnMap(){
- if(!previewResult)return;const map=window.arkanSurveyMap;if(!map||!map.isStyleLoaded())return;
- try{const id='arkan-paper-plan-preview',imageId=id+'-image';['-line','-fill'].forEach(suffix=>{if(map.getLayer(id+suffix))map.removeLayer(id+suffix);});if(map.getLayer(imageId))map.removeLayer(imageId);if(map.getSource(id))map.removeSource(id);if(map.getSource(imageId))map.removeSource(imageId);const imageUrl=rectifyPaperImage();map.addSource(imageId,{type:'image',url:imageUrl,coordinates:previewResult.corners});map.addLayer({id:imageId,type:'raster',source:imageId,paint:{'raster-opacity':.58,'raster-fade-duration':0}});map.addSource(id,{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...previewResult.corners,previewResult.corners[0]]]}}});map.addLayer({id:id+'-fill',type:'fill',source:id,paint:{'fill-color':'#e9b923','fill-opacity':.14}});map.addLayer({id:id+'-line',type:'line',source:id,paint:{'line-color':'#ffcf24','line-width':3,'line-dasharray':[2,1]}});map.fitBounds(previewResult.corners.reduce((b,p)=>b.extend(p),new maptilersdk.LngLatBounds(previewResult.corners[0],previewResult.corners[0])),{padding:70,duration:600});status('معاينة المخطط الورقي ظهرت فوق الصورة الجوية بشفافية. راجع الاتجاه والموقع ثم اعتمد.');}catch(e){status('تعذر عرض المعاينة على الخريطة: '+e.message);}
-}
-function commit(){
- if(!previewResult){status('احسب المعاينة أولاً.');return;}if(previewResult.rms>25&&!confirm('خطأ المطابقة '+previewResult.rms.toFixed(2)+' متر. هل تريد المتابعة رغم الخطأ؟'))return;
- const map=window.arkanSurveyMap;if(!map){status('افتح الصورة الجوية أولاً.');return;}
- const id='paper-plan-'+Date.now(),ring=previewResult.corners.concat([previewResult.corners[0]]);
- const feature={type:'Feature',id,properties:{drawingId:id,kind:'paper-plan',label:'مخطط ورقي',dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,method:previewResult.mode,rms:previewResult.rms},geometry:{type:'Polygon',coordinates:[ring]}};
- const stored={imageUrl:rectifyPaperImage(),corners:previewResult.corners,feature:feature,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:previewResult.utmCorners};
- try{localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){status('مساحة التخزين غير كافية لحفظ صورة المخطط. قلل دقة الصورة ثم أعد المحاولة.');return;}
- applyCommitted(stored);$('paperGeoDialog')?.remove();
- const msg='تم اعتماد المخطط وحفظ حدوده وأبعاده على الصورة الجوية. طريقة التحويل: '+previewResult.mode+'، RMS '+previewResult.rms.toFixed(2)+' م.';
- const st=$('mapStatus');if(st)st.textContent=msg;alert(msg);
- window.dispatchEvent(new CustomEvent('arkanPaperPlanCommitted',{detail:stored}));
-}
-function applyCommitted(data){
- const map=window.arkanSurveyMap;if(!map)return;
- try{const zoneField=$('mapZone');if(zoneField){zoneField.value=String(data.zone||38);zoneField.dispatchEvent(new Event('change',{bubbles:true}));}if(typeof window.arkanLandSyncCoordinateFields==='function')window.arkanLandSyncCoordinateFields(4);const ids=typeof window.arkanLandGetCoordinateIds==='function'?window.arkanLandGetCoordinateIds():[];data.utmCorners?.forEach((p,i)=>{const pair=ids[i];if(pair){const e=$(pair[0]),n=$(pair[1]);if(e)e.value=Number(p.E).toFixed(3);if(n)n.value=Number(p.N).toFixed(3);}});ids.slice(0,4).forEach(pair=>pair.forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true}))));}catch(e){console.warn('Paper plan engineering drawing sync',e);}
- const apply=()=>{try{
-  const fid='arkan-paper-plan-boundary',sid='arkan-paper-plan-image';
-  if(map.getLayer(fid+'-line'))map.removeLayer(fid+'-line');if(map.getLayer(fid+'-fill'))map.removeLayer(fid+'-fill');if(map.getSource(fid))map.removeSource(fid);
-  map.addSource(fid,{type:'geojson',data:{type:'FeatureCollection',features:[data.feature]}});
-  map.addLayer({id:fid+'-fill',type:'fill',source:fid,paint:{'fill-color':'#e7b923','fill-opacity':.12}});
-  map.addLayer({id:fid+'-line',type:'line',source:fid,paint:{'line-color':'#ffd21f','line-width':3}});
-  if(map.getLayer(fid+'-labels'))map.removeLayer(fid+'-labels');map.addLayer({id:fid+'-labels',type:'symbol',source:fid,layout:{'text-field':data.dimensions||'مخطط ورقي','text-size':13,'text-allow-overlap':true},paint:{'text-color':'#17283b','text-halo-color':'#fff','text-halo-width':2}});
-  if(map.getLayer(sid))map.removeLayer(sid);if(map.getSource(sid))map.removeSource(sid);
-  map.addSource(sid,{type:'image',url:data.imageUrl,coordinates:data.corners});
-  map.addLayer({id:sid,type:'raster',source:sid,paint:{'raster-opacity':.68,'raster-fade-duration':0}},fid+'-line');
-  const bounds=data.corners.reduce((b,p)=>b.extend(p),new maptilersdk.LngLatBounds(data.corners[0],data.corners[0]));map.fitBounds(bounds,{padding:70,duration:650});
- }catch(e){console.error('Paper plan map overlay',e);const st=$('mapStatus');if(st)st.textContent='تم حفظ بيانات المخطط، لكن تعذر إظهار طبقة الصورة: '+e.message;}};
- if(map.isStyleLoaded())apply();else map.once('style.load',apply);
-}
-window.onPaperPlanImported=openEditor;
-window.addEventListener('load',()=>{try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&saved.feature&&saved.imageUrl){const wait=()=>{const m=window.arkanSurveyMap;if(m&&m.isStyleLoaded()){applyCommitted(saved);return;}setTimeout(wait,400);};wait();}}catch(e){}},{once:true});
-})();
-</script>
 
 </body></html>';
   if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
@@ -5581,6 +5404,155 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
 </script>
 
 
+
+<style id="ARKAN_PAPER_PLAN_GEOREFERENCE_STYLE_V1">
+#paperGeoDialog{position:fixed;inset:0;z-index:1000005;background:#07182df2;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
+#paperGeoDialog .pg-card{width:min(980px,100%);max-height:96vh;overflow:auto;background:#17283b;color:#f3f7fb;border:1px solid #65778a;border-radius:14px;padding:14px;direction:rtl}
+#paperGeoDialog h2{font-size:19px;margin:0 0 8px;color:#ffe28a}
+#paperGeoDialog .pg-help{font-size:12px;line-height:1.7;color:#c6d3e1;margin:6px 0 12px}
+#paperGeoDialog .pg-preview{width:100%;max-height:42vh;object-fit:contain;background:#0b1420;border:1px solid #63778b;border-radius:9px;touch-action:none}
+#paperGeoDialog .pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#paperGeoDialog .pg-row{display:grid;grid-template-columns:48px 1fr 1fr 1fr;gap:6px;align-items:center;background:#26394d;border-radius:8px;padding:7px}
+#paperGeoDialog input,#paperGeoDialog select{min-width:0;width:100%;height:37px;border:1px solid #73869a;border-radius:7px;background:#fff;color:#152538;padding:5px;font-size:12px}
+#paperGeoDialog button{margin:3px;padding:8px 11px;border-radius:8px;font-weight:800}
+#paperGeoDialog .pg-primary{background:#16834f;color:white}
+#paperGeoDialog .pg-secondary{background:#e5b72b;color:#17283b}
+#paperGeoDialog .pg-cancel{background:#526174;color:white}
+#paperGeoDialog .pg-status{padding:9px;border-radius:8px;background:#26394d;color:#ffe28a;font-size:12px;line-height:1.6;margin:9px 0}
+@media(max-width:650px){#paperGeoDialog .pg-grid{grid-template-columns:1fr}#paperGeoDialog .pg-row{grid-template-columns:40px 1fr 1fr}#paperGeoDialog .pg-row .pg-assignment{grid-column:2/4}}
+</style>
+
+<script id="ARKAN_PAPER_PLAN_GEOREFERENCE_V1">
+(function(){
+'use strict';
+const KEY='arkan_paper_plan_georef_v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state=null,canvas=null,ctx=null,img=null,drag=-1,previewResult=null;
+const cornerNames=['A','B','C','D'];
+function status(t){const n=$('pgStatus');if(n)n.textContent=t;}
+function detectCorners(image){
+ const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
+ c.width=Math.max(1,Math.round(image.width*sc));c.height=Math.max(1,Math.round(image.height*sc));
+ const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0,c.width,c.height);
+ const d=x.getImageData(0,0,c.width,c.height).data;let minX=c.width,minY=c.height,maxX=-1,maxY=-1;
+ // Detect the bright paper region against a darker desk/background. Fall back to full image.
+ for(let y=0;y<c.height;y+=2)for(let xx=0;xx<c.width;xx+=2){const i=(y*c.width+xx)*4,lum=.299*d[i]+.587*d[i+1]+.114*d[i+2];if(lum>190){minX=Math.min(minX,xx);maxX=Math.max(maxX,xx);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}}
+ if(maxX-minX<c.width*.35||maxY-minY<c.height*.35)return [[0,0],[image.width,0],[image.width,image.height],[0,image.height]];
+ const padX=(maxX-minX)*.015,padY=(maxY-minY)*.015;
+ return [[minX-padX,minY-padY],[maxX+padX,minY-padY],[maxX+padX,maxY+padY],[minX-padX,maxY+padY]].map(p=>[Math.max(0,Math.min(image.width,p[0]/sc)),Math.max(0,Math.min(image.height,p[1]/sc))]);
+}
+function openEditor(plan){
+ if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
+ state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};
+ img=new Image();img.onload=()=>{
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);renderEditor();
+ };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
+}
+function renderEditor(){
+ $('paperGeoDialog')?.remove();
+ const root=document.createElement('div');root.id='paperGeoDialog';
+ root.innerHTML='<div class="pg-card"><h2>مطابقة المخطط الورقي مع الصورة الجوية</h2><div class="pg-help">راجع الأركان A/B/C/D واسحب الدوائر لتصحيحها. اربط كل إحداثية بالركن المطابق لها. يجب أن تكون نقاط الربط موزعة حول المخطط قدر الإمكان.</div><canvas id="pgCanvas" class="pg-preview"></canvas><div class="pg-help">الأركان بالترتيب: A أعلى يسار، B أعلى يمين، C أسفل يمين، D أسفل يسار (يمكن تعديل مواقعها بالسحب).</div><div id="pgRows" class="pg-grid"></div><div class="inline"><button id="pgAdd" class="pg-secondary">+ إضافة إحداثية ربط</button><button id="pgFit" class="pg-secondary">حساب ومعاينة الإسقاط</button></div><div id="pgStatus" class="pg-status">عدد نقاط الربط: '+state.points.length+' — Zone '+state.zone+state.hem+'.</div><div class="field full"><label>الأبعاد والنص المستخرج (قابل للتعديل)</label><textarea id="pgDimensions" rows="3" style="width:100%;padding:9px;border-radius:8px;background:#fff;color:#17283b">'+esc(state.dimensions)+'</textarea></div><div class="inline" style="justify-content:flex-end;margin-top:10px"><button id="pgCancel" class="pg-cancel">إلغاء</button><button id="pgCommit" class="pg-primary" disabled>اعتماد وحفظ على الخريطة والرسم الهندسي</button></div></div>';
+ document.body.appendChild(root);canvas=$('pgCanvas');ctx=canvas.getContext('2d');
+ const ratio=Math.min(1,1000/state.width);canvas.width=Math.round(state.width*ratio);canvas.height=Math.round(state.height*ratio);canvas.dataset.ratio=ratio;
+ const rows=$('pgRows');
+ rows.innerHTML=state.points.map((p,i)=>rowHtml(p,i)).join('');
+ $('pgAdd').onclick=()=>{state.points.push({name:'P'+(state.points.length+1),e:0,n:0,corner:cornerNames[Math.min(3,state.points.length)]});renderRows();};
+ $('pgFit').onclick=calculatePreview;
+ $('pgCommit').onclick=commit;
+ $('pgCancel').onclick=()=>{$('paperGeoDialog')?.remove();};
+ rows.addEventListener('input',onRowEdit);rows.addEventListener('change',onRowEdit);rows.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;state.pickIndex=Number(b.dataset.pick);status('اضغط على موضع نقطة الربط '+state.points[state.pickIndex].name+' داخل صورة الورقة.');});
+ canvas.addEventListener('pointerdown',onPointerDown);canvas.addEventListener('pointermove',onPointerMove);canvas.addEventListener('pointerup',()=>drag=-1);canvas.addEventListener('pointercancel',()=>drag=-1);
+ drawCanvas();renderRows();
+}
+function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-row" data-index="'+i+'"><b>'+esc(p.name||('P'+(i+1)))+'</b><input data-key="e" type="number" step="0.001" placeholder="E" value="'+(Number.isFinite(p.e)&&p.e!==0?p.e:'')+'"><input data-key="n" type="number" step="0.001" placeholder="N" value="'+(Number.isFinite(p.n)&&p.n!==0?p.n:'')+'"><select class="pg-assignment" data-key="corner">'+cornerNames.map(c=>'<option value="'+c+'" '+(p.corner===c?'selected':'')+'>'+c+' — الركن</option>').join('')+'<option value="manual" '+(manual?'selected':'')+'>موضع يدوي على الورقة</option></select>'+(manual?'<button type="button" data-pick="'+i+'" class="pg-secondary">'+(Number.isFinite(p.x)&&Number.isFinite(p.y)?'تعديل موضع الصورة':'حدد موضعها')+'</button>':'')+'</div>';}
+function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
+function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
+function drawCanvas(){
+ if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ state.corners.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r;ctx.beginPath();ctx.arc(x,y,Math.max(10,canvas.width/65),0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.stroke();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(12,canvas.width/35)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(cornerNames[i],x,y);});
+ state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
+ ctx.beginPath();state.corners.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=2;ctx.stroke();
+}
+function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;state.corners.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
+function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
+function onPointerMove(e){if(drag<0)return;const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();$('pgCommit').disabled=true;}
+function solve(A,b){const n=b.length,m=A.map((r,i)=>r.slice().concat([b[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[p][i]))p=j;if(Math.abs(m[p][i])<1e-12)throw new Error('نقاط الربط متقاربة أو على خط واحد؛ اختر أركاناً متباعدة.');[m[i],m[p]]=[m[p],m[i]];const d=m[i][i];for(let k=i;k<=n;k++)m[i][k]/=d;for(let j=0;j<n;j++)if(j!==i){const f=m[j][i];for(let k=i;k<=n;k++)m[j][k]-=f*m[i][k];}}return m.map(r=>r[n]);}
+function fitModel(ties,mode){
+ if(mode==='similarity'){
+  const a=ties[0],b=ties[1],px=b.x-a.x,py=b.y-a.y,ux=b.E-a.E,uy=b.N-a.N,den=px*px+py*py;if(den<1)throw new Error('اختر نقطتين مختلفتين على الورقة.');
+  const c=(ux*px+uy*py)/den,d=(uy*px-ux*py)/den;return {mode,apply:(x,y)=>({E:a.E+c*(x-a.x)-d*(y-a.y),N:a.N+d*(x-a.x)+c*(y-a.y)})};
+ }
+ if(mode==='affine'){
+  const A=[],bx=[],by=[];ties.forEach(t=>{A.push([t.x,t.y,1]);bx.push(t.E);by.push(t.N);});const sx=solve(A.slice(0,3),bx.slice(0,3)),sy=solve(A.slice(0,3),by.slice(0,3));return {mode,apply:(x,y)=>({E:sx[0]*x+sx[1]*y+sx[2],N:sy[0]*x+sy[1]*y+sy[2]})};
+ }
+ const A=[],b=[];ties.forEach(t=>{A.push([t.x,t.y,1,0,0,0,-t.E*t.x,-t.E*t.y]);b.push(t.E);A.push([0,0,0,t.x,t.y,1,-t.N*t.x,-t.N*t.y]);b.push(t.N);});const h=solveLeastSquares(A,b,8);return {mode,apply:(x,y)=>{const d=h[6]*x+h[7]*y+1;if(Math.abs(d)<1e-12)throw new Error('التحويل المنظوري غير مستقر.');return {E:(h[0]*x+h[1]*y+h[2])/d,N:(h[3]*x+h[4]*y+h[5])/d};}};
+}
+function solveLeastSquares(A,b,n){const normal=Array.from({length:n},()=>Array(n).fill(0)),rhs=Array(n).fill(0);for(let r=0;r<A.length;r++)for(let i=0;i<n;i++){rhs[i]+=A[r][i]*b[r];for(let j=0;j<n;j++)normal[i][j]+=A[r][i]*A[r][j];}return solve(normal,rhs);}
+function rectifyPaperImage(){
+ const q=state.corners,wTop=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),wBot=Math.hypot(q[2][0]-q[3][0],q[2][1]-q[3][1]),hLeft=Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]),hRight=Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]);
+ const w=Math.max(320,Math.min(1800,Math.round((wTop+wBot)/2))),h=Math.max(320,Math.min(1800,Math.round((hLeft+hRight)/2)));
+ const out=document.createElement('canvas');out.width=w;out.height=h;const c=out.getContext('2d');
+ function tri(src,dst){
+  const [p0,p1,p2]=src,[d0,d1,d2]=dst,den=p0[0]*(p1[1]-p2[1])+p1[0]*(p2[1]-p0[1])+p2[0]*(p0[1]-p1[1]);if(Math.abs(den)<1e-6)return;
+  const a=(d0[0]*(p1[1]-p2[1])+d1[0]*(p2[1]-p0[1])+d2[0]*(p0[1]-p1[1]))/den,b=(d0[1]*(p1[1]-p2[1])+d1[1]*(p2[1]-p0[1])+d2[1]*(p0[1]-p1[1]))/den,cc=(d0[0]*(p2[0]-p1[0])+d1[0]*(p0[0]-p2[0])+d2[0]*(p1[0]-p0[0]))/den,d=(d0[1]*(p2[0]-p1[0])+d1[1]*(p0[0]-p2[0])+d2[1]*(p1[0]-p0[0]))/den,e=(d0[0]*(p1[0]*p2[1]-p2[0]*p1[1])+d1[0]*(p2[0]*p0[1]-p0[0]*p2[1])+d2[0]*(p0[0]*p1[1]-p1[0]*p0[1]))/den,f=(d0[1]*(p1[0]*p2[1]-p2[0]*p1[1])+d1[1]*(p2[0]*p0[1]-p0[0]*p2[1])+d2[1]*(p0[0]*p1[1]-p1[0]*p0[1]))/den;
+  c.save();c.beginPath();c.moveTo(d0[0],d0[1]);c.lineTo(d1[0],d1[1]);c.lineTo(d2[0],d2[1]);c.closePath();c.clip();c.setTransform(a,b,cc,d,e,f);c.drawImage(img,0,0);c.restore();
+ }
+ const src=q,dst=[[0,0],[w,0],[w,h],[0,h]];tri([src[0],src[1],src[2]],[dst[0],dst[1],dst[2]]);tri([src[0],src[2],src[3]],[dst[0],dst[2],dst[3]]);
+ return out.toDataURL('image/jpeg',.86);
+}
+function calculatePreview(){
+ try{
+  const assigned=new Set(),ties=[];
+  state.points.forEach(p=>{if(!Number.isFinite(p.e)||!Number.isFinite(p.n)||p.e<100000||p.e>900000||p.n<0||p.n>10000000)throw new Error('أدخل إحداثيات E وN صحيحة لكل نقطة ربط.');if(assigned.has(p.corner))throw new Error('لا تربط أكثر من إحداثية بالركن نفسه.');assigned.add(p.corner);const idx=cornerNames.indexOf(p.corner),xy=p.corner==='manual'?[p.x,p.y]:state.corners[idx];if(!xy||!Number.isFinite(xy[0])||!Number.isFinite(xy[1]))throw new Error('حدد موضع النقطة اليدوية '+p.name+' على صورة الورقة.');ties.push({x:xy[0],y:xy[1],E:p.e,N:p.n,name:p.name,corner:p.corner});});
+  if(ties.length<2)throw new Error('تحتاج نقطتي ربط على الأقل.');if(ties.length===3){const cross=(ties[1].x-ties[0].x)*(ties[2].y-ties[0].y)-(ties[2].x-ties[0].x)*(ties[1].y-ties[0].y);if(Math.abs(cross)<10)throw new Error('ثلاث نقاط الربط يجب ألا تقع على خط واحد.');}
+  const mode=ties.length===2?'similarity':ties.length===3?'affine':'homography',model=fitModel(ties,mode);
+  const residuals=ties.map(t=>{const q=model.apply(t.x,t.y);return Math.hypot(q.E-t.E,q.N-t.N);}),rms=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)/residuals.length);
+  const pixels=state.corners.map(p=>p.slice()),corners=pixels.map(p=>model.apply(p[0],p[1]));
+  const converted=corners.map(p=>{const q=window.inverseUtm(p.E,p.N-(state.hem==='S'?10000000:0),state.zone);if(!q||!Number.isFinite(q.lon)||!Number.isFinite(q.lat))throw new Error('فشل تحويل UTM إلى الموقع الجغرافي.');return [q.lon,q.lat];});
+  if(converted.some(p=>Math.abs(p[1])>85||Math.abs(p[0])>180))throw new Error('نتيجة الإسقاط خارج النطاق الجغرافي المقبول.');
+  previewResult={model,mode,rms,corners:converted,utmCorners:corners,ties};
+  status('التحويل: '+(mode==='similarity'?'تشابهي (نقطتان)':mode==='affine'?'أفيني (3 نقاط)':'منظوري Homography (4 نقاط أو أكثر)')+' — خطأ RMS: '+rms.toFixed(3)+' متر. '+(rms>5?'تحذير: الخطأ مرتفع، راجع الربط.':'المعاينة جاهزة.'));$('pgCommit').disabled=false;
+  const map=window.arkanSurveyMap;if(map){map.once('idle',()=>drawPreviewOnMap());if(map.isStyleLoaded())drawPreviewOnMap();}
+ }catch(e){previewResult=null;$('pgCommit').disabled=true;status('لم ينجح الحساب: '+e.message);}
+}
+function drawPreviewOnMap(){
+ if(!previewResult)return;const map=window.arkanSurveyMap;if(!map||!map.isStyleLoaded())return;
+ try{const id='arkan-paper-plan-preview',imageId=id+'-image';['-line','-fill'].forEach(suffix=>{if(map.getLayer(id+suffix))map.removeLayer(id+suffix);});if(map.getLayer(imageId))map.removeLayer(imageId);if(map.getSource(id))map.removeSource(id);if(map.getSource(imageId))map.removeSource(imageId);const imageUrl=rectifyPaperImage();map.addSource(imageId,{type:'image',url:imageUrl,coordinates:previewResult.corners});map.addLayer({id:imageId,type:'raster',source:imageId,paint:{'raster-opacity':.58,'raster-fade-duration':0}});map.addSource(id,{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...previewResult.corners,previewResult.corners[0]]]}}});map.addLayer({id:id+'-fill',type:'fill',source:id,paint:{'fill-color':'#e9b923','fill-opacity':.14}});map.addLayer({id:id+'-line',type:'line',source:id,paint:{'line-color':'#ffcf24','line-width':3,'line-dasharray':[2,1]}});map.fitBounds(previewResult.corners.reduce((b,p)=>b.extend(p),new maptilersdk.LngLatBounds(previewResult.corners[0],previewResult.corners[0])),{padding:70,duration:600});status('معاينة المخطط الورقي ظهرت فوق الصورة الجوية بشفافية. راجع الاتجاه والموقع ثم اعتمد.');}catch(e){status('تعذر عرض المعاينة على الخريطة: '+e.message);}
+}
+function commit(){
+ if(!previewResult){status('احسب المعاينة أولاً.');return;}if(previewResult.rms>25&&!confirm('خطأ المطابقة '+previewResult.rms.toFixed(2)+' متر. هل تريد المتابعة رغم الخطأ؟'))return;
+ const map=window.arkanSurveyMap;if(!map){status('افتح الصورة الجوية أولاً.');return;}
+ const id='paper-plan-'+Date.now(),ring=previewResult.corners.concat([previewResult.corners[0]]);
+ const feature={type:'Feature',id,properties:{drawingId:id,kind:'paper-plan',label:'مخطط ورقي',dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,method:previewResult.mode,rms:previewResult.rms},geometry:{type:'Polygon',coordinates:[ring]}};
+ const stored={imageUrl:rectifyPaperImage(),corners:previewResult.corners,feature:feature,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:previewResult.utmCorners};
+ try{localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){status('مساحة التخزين غير كافية لحفظ صورة المخطط. قلل دقة الصورة ثم أعد المحاولة.');return;}
+ applyCommitted(stored);$('paperGeoDialog')?.remove();
+ const msg='تم اعتماد المخطط وحفظ حدوده وأبعاده على الصورة الجوية. طريقة التحويل: '+previewResult.mode+'، RMS '+previewResult.rms.toFixed(2)+' م.';
+ const st=$('mapStatus');if(st)st.textContent=msg;alert(msg);
+ window.dispatchEvent(new CustomEvent('arkanPaperPlanCommitted',{detail:stored}));
+}
+function applyCommitted(data){
+ const map=window.arkanSurveyMap;if(!map)return;
+ try{const zoneField=$('mapZone');if(zoneField){zoneField.value=String(data.zone||38);zoneField.dispatchEvent(new Event('change',{bubbles:true}));}if(typeof window.arkanLandSyncCoordinateFields==='function')window.arkanLandSyncCoordinateFields(4);const ids=typeof window.arkanLandGetCoordinateIds==='function'?window.arkanLandGetCoordinateIds():[];data.utmCorners?.forEach((p,i)=>{const pair=ids[i];if(pair){const e=$(pair[0]),n=$(pair[1]);if(e)e.value=Number(p.E).toFixed(3);if(n)n.value=Number(p.N).toFixed(3);}});ids.slice(0,4).forEach(pair=>pair.forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true}))));}catch(e){console.warn('Paper plan engineering drawing sync',e);}
+ const apply=()=>{try{
+  const fid='arkan-paper-plan-boundary',sid='arkan-paper-plan-image';
+  if(map.getLayer(fid+'-line'))map.removeLayer(fid+'-line');if(map.getLayer(fid+'-fill'))map.removeLayer(fid+'-fill');if(map.getSource(fid))map.removeSource(fid);
+  map.addSource(fid,{type:'geojson',data:{type:'FeatureCollection',features:[data.feature]}});
+  map.addLayer({id:fid+'-fill',type:'fill',source:fid,paint:{'fill-color':'#e7b923','fill-opacity':.12}});
+  map.addLayer({id:fid+'-line',type:'line',source:fid,paint:{'line-color':'#ffd21f','line-width':3}});
+  if(map.getLayer(fid+'-labels'))map.removeLayer(fid+'-labels');map.addLayer({id:fid+'-labels',type:'symbol',source:fid,layout:{'text-field':data.dimensions||'مخطط ورقي','text-size':13,'text-allow-overlap':true},paint:{'text-color':'#17283b','text-halo-color':'#fff','text-halo-width':2}});
+  if(map.getLayer(sid))map.removeLayer(sid);if(map.getSource(sid))map.removeSource(sid);
+  map.addSource(sid,{type:'image',url:data.imageUrl,coordinates:data.corners});
+  map.addLayer({id:sid,type:'raster',source:sid,paint:{'raster-opacity':.68,'raster-fade-duration':0}},fid+'-line');
+  const bounds=data.corners.reduce((b,p)=>b.extend(p),new maptilersdk.LngLatBounds(data.corners[0],data.corners[0]));map.fitBounds(bounds,{padding:70,duration:650});
+ }catch(e){console.error('Paper plan map overlay',e);const st=$('mapStatus');if(st)st.textContent='تم حفظ بيانات المخطط، لكن تعذر إظهار طبقة الصورة: '+e.message;}};
+ if(map.isStyleLoaded())apply();else map.once('style.load',apply);
+}
+window.onPaperPlanImported=openEditor;
+window.addEventListener('load',()=>{try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&saved.feature&&saved.imageUrl){const wait=()=>{const m=window.arkanSurveyMap;if(m&&m.isStyleLoaded()){applyCommitted(saved);return;}setTimeout(wait,400);};wait();}}catch(e){}},{once:true});
+})();
+</script>
 </body></html>
 
 
