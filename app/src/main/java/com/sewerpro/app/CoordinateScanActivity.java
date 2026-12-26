@@ -165,7 +165,7 @@ public class CoordinateScanActivity extends Activity {
                                     .replace('٬', ',')
                                     .trim();
                             if (value.isEmpty()) continue;
-                            if (rawText.length() > 0) rawText.append('\\n');
+                            if (rawText.length() > 0) rawText.append('\n');
                             rawText.append(value);
 
                             Matcher matcher = NUMBER.matcher(value);
@@ -173,16 +173,16 @@ public class CoordinateScanActivity extends Activity {
                             while (matcher.find()) nums.add(matcher.group().replace(",", ""));
                             if (nums.size() >= 2) {
                                 if (pendingLine != null) {
-                                    candidates.append(pendingLine).append('\\n');
+                                    candidates.append(pendingLine).append('\n');
                                     pendingLine = null;
                                 }
-                                candidates.append(value).append('\\n');
+                                candidates.append(value).append('\n');
                                 found++;
                             } else if (nums.size() == 1) {
                                 if (pendingLine == null) {
                                     pendingLine = value;
                                 } else {
-                                    candidates.append(pendingLine).append(' ').append(value).append('\\n');
+                                    candidates.append(pendingLine).append(' ').append(value).append('\n');
                                     pendingLine = null;
                                     found++;
                                 }
@@ -190,7 +190,7 @@ public class CoordinateScanActivity extends Activity {
                         }
                     }
                     if (pendingLine != null) {
-                        if (candidates.length() > 0) candidates.append(pendingLine).append('\\n');
+                        if (candidates.length() > 0) candidates.append(pendingLine).append('\n');
                     }
                     if (candidates.length() > 0) {
                         rows.setText(candidates.toString().trim());
