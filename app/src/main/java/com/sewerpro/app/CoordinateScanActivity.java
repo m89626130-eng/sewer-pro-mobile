@@ -76,11 +76,32 @@ public class CoordinateScanActivity extends Activity {
         zoneSpinner = new Spinner(this);
         String[] zones = new String[60];
         for (int i = 0; i < 60; i++) zones[i] = "UTM Zone " + (i + 1);
-        zoneSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, zones));
-        zoneSpinner.setSelection(37);
+        ArrayAdapter<String> zoneAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, zones) {
+            @Override public android.view.View getView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView label = (TextView) super.getView(position, convertView, parent);
+                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(12,10,12,10); return label;
+            }
+            @Override public android.view.View getDropDownView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView label = (TextView) super.getDropDownView(position, convertView, parent);
+                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(16,14,16,14); return label;
+            }
+        };
+        zoneAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        zoneSpinner.setAdapter(zoneAdapter); zoneSpinner.setBackgroundColor(0xff26384b); zoneSpinner.setSelection(37);
         hemisphereSpinner = new Spinner(this);
-        hemisphereSpinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"نصف الكرة الشمالي (N)", "نصف الكرة الجنوبي (S)"}));
+        ArrayAdapter<String> hemisphereAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
+                new String[]{"نصف الكرة الشمالي (N)", "نصف الكرة الجنوبي (S)"}) {
+            @Override public android.view.View getView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView label = (TextView) super.getView(position, convertView, parent);
+                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(12,10,12,10); return label;
+            }
+            @Override public android.view.View getDropDownView(int position, android.view.View convertView, android.view.ViewGroup parent) {
+                TextView label = (TextView) super.getDropDownView(position, convertView, parent);
+                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(16,14,16,14); return label;
+            }
+        };
+        hemisphereAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        hemisphereSpinner.setAdapter(hemisphereAdapter); hemisphereSpinner.setBackgroundColor(0xff26384b);
         settings.addView(zoneSpinner, new LinearLayout.LayoutParams(0, -2, 1));
         settings.addView(hemisphereSpinner, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(settings);
@@ -126,7 +147,11 @@ public class CoordinateScanActivity extends Activity {
             photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", image);
             Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             camera.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+            camera.setClipData(android.content.ClipData.newRawUri("coordinate photo", photoUri));
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (camera.resolveActivity(getPackageManager()) == null) {
+                status.setText("لا يوجد تطبيق كاميرا متاح على الجهاز."); return;
+            }
             startActivityForResult(camera, CAM);
         } catch (Exception e) {
             status.setText("تعذر فتح الكاميرا: " + e.getMessage());
@@ -229,8 +254,9 @@ public class CoordinateScanActivity extends Activity {
         JSONArray points = new JSONArray();
         String[] lines = rows.getText().toString().split("\\r?\\n");
         for (String raw : lines) {
-            String line = normalizeDigits(raw.trim()).replace(',', '.');
-            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\.[0-9]+)?").matcher(line);
+            String line = normalizeDigits(raw.trim()).replace('٫', '.').replace('٬', ',');
+            line = line.replaceAll("(?<=\\\\d),(?=\\\\d{3}(?:\\\\D|$))", "").replace(',', '.');
+            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?").matcher(line);
             ArrayList<Double> values = new ArrayList<>();
             while (matcher.find()) {
                 try { values.add(Double.parseDouble(matcher.group())); }
