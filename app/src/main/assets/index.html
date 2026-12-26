@@ -2136,7 +2136,37 @@ document.head.appendChild(style);document.body.appendChild(overlay);
    #landReportOverlay tr,#landReportOverlay th,#landReportOverlay td{break-inside:avoid;page-break-inside:avoid}
    #landReportOverlay .no-print,#landReportOverlay .report-actions,#landReportOverlay .land-report-actions{display:none!important;visibility:hidden!important}
   `;
-  const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div></body></html>';
+  const doc='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير تقسيم الأراضي</title><style>'+style.textContent+'</style><style>'+printCss+'</style></head><body class="land-report-open"><div id="landReportOverlay">'+report+'</div>
+<script id="arkan-paper-plan-review-v1">
+(function(){
+ 'use strict';
+ window.onPaperPlanImported=function(plan){
+   try{
+     if(!plan||!Array.isArray(plan.points))throw new Error('بيانات المخطط غير مكتملة');
+     var points=plan.points;
+     var panel=document.getElementById('coordinateSheetResultPanel');
+     var title=panel&&panel.querySelector('.card-head h3');
+     var count=document.getElementById('coordinateSheetPointCount');
+     var summary=document.getElementById('coordinateSheetSummary');
+     var details=document.getElementById('coordinateSheetDetails');
+     if(!panel||!summary||!details)throw new Error('لوحة مراجعة المخطط غير متاحة');
+     if(title)title.textContent='مراجعة المخطط الورقي';
+     if(count)count.textContent=points.length+' إحداثية مرجعية';
+     var zone=Number(plan.zone)||38,hem=plan.hemisphere==='S'?'S':'N';
+     summary.textContent='تم استلام المخطط الورقي. UTM Zone '+zone+hem+'. '+(points.length>=3?'توجد إحداثيات مرجعية ويمكن متابعة التسقيط الجغرافي بعد مراجعتها.':'لا توجد إحداثيات كافية للتسقيط الجغرافي؛ يمكن ضبط الرسم الهندسي محلياً بعد تحديد الأبعاد.');
+     var rows=points.map(function(p,i){return '<tr><td>'+(p.name||String.fromCharCode(65+i))+'</td><td>'+Number(p.e).toFixed(3)+'</td><td>'+Number(p.n).toFixed(3)+'</td></tr>';}).join('');
+     details.innerHTML='<div style="white-space:pre-wrap;direction:rtl;margin-bottom:12px">'+String(plan.dimensions_text||'لم يتم استخراج نص واضح من الصورة.').replace(/[&<>]/g,function(x){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[x];})+'</div>'+(points.length?'<table class="report-table"><thead><tr><th>الركن</th><th>E</th><th>N</th></tr></thead><tbody>'+rows+'</tbody></table>':'<p>أدخل إحداثيات الأركان A وB وC وD إذا أردت إسقاط المخطط على الصورة الجوية.</p>');
+     panel.hidden=false;
+     panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+     if(points.length>=3 && typeof window.onCoordinateSheetImported==='function'){
+       window.onCoordinateSheetImported({zone:zone,hemisphere:hem,points:points});
+     }
+   }catch(e){alert('تعذر تجهيز المخطط الورقي: '+(e.message||e));}
+ };
+})();
+</script>
+
+</body></html>';
   if(window.SewerNative&&typeof window.SewerNative.exportLandReportHtml==='function')window.SewerNative.exportLandReportHtml(doc,'LandDivision_Report.pdf',!!share);
   else window.print();
  }catch(e){alert('تعذر تنفيذ طلب PDF: '+(e&&e.message?e.message:e));}
