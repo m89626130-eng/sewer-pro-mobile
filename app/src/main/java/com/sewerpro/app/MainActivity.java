@@ -490,16 +490,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> { Intent intent = new Intent(MainActivity.this, CoordinateScanActivity.class); intent.putExtra("paper_plan_mode", true); startActivityForResult(intent, REQUEST_COORDINATE_SCAN); }); }
 
         @JavascriptInterface public void openLandAr(String geometryJson) {
-            runOnUiThread(() -> {
-                try {
-                    Intent intent = new Intent(MainActivity.this, ArLandActivity.class);
-                    intent.putExtra("geometry", geometryJson == null ? "{}" : geometryJson);
-                    startActivity(intent);
-                } catch (Exception e) {
-                    Log.e("SEWER_AR", "Cannot launch AR land activity", e);
-                    Toast.makeText(MainActivity.this, "تعذر فتح الواقع المعزز: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                }
-            });
+            runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("اختر وظيفة AR")
+                    .setItems(new String[]{"إسقاط AR", "العدّ التلقائي"}, (dialog, which) -> {
+                        try {
+                            Intent intent = new Intent(MainActivity.this,
+                                    which == 0 ? ArLandActivity.class : AutoCountActivity.class);
+                            if (which == 0) intent.putExtra("geometry", geometryJson == null ? "{}" : geometryJson);
+                            startActivity(intent);
+                        } catch (Exception e) {
+                            Log.e("SEWER_AR", "Cannot launch AR feature", e);
+                            Toast.makeText(MainActivity.this, "تعذر فتح الميزة: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        }
+                    }).setNegativeButton("إلغاء", null).show());
         }
 
         @JavascriptInterface public void startSpeechRecognition(String language) {
