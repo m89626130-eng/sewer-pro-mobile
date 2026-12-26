@@ -137,6 +137,9 @@ public class CoordinateScanActivity extends Activity {
         root.addView(bottomActions);
         setContentView(root);
 
+        // Start in paper-plan mode when launched from land division.
+        setMode(getIntent() != null && getIntent().getBooleanExtra("paper_plan_mode", false));
+
         pointsMode.setOnClickListener(v -> setMode(false));
         planModeButton.setOnClickListener(v -> setMode(true));
         camera.setOnClickListener(v -> takePhoto());
@@ -151,12 +154,15 @@ public class CoordinateScanActivity extends Activity {
 
     private void setMode(boolean paperPlan) {
         planMode = paperPlan;
+        // Keep camera/gallery shared, but never mix the two modes' input panels.
         if (planDimensions != null) planDimensions.setVisibility(paperPlan ? View.VISIBLE : View.GONE);
-        if (rows != null) rows.setHint(paperPlan
-                ? "إحداثيات اختيارية للأركان: A E N ثم B E N ثم C E N ثم D E N"
-                : "راجع وعدّل كل نقطة بسطر مستقل: الاسم E N");
+        if (rows != null) rows.setVisibility(paperPlan ? View.GONE : View.VISIBLE);
+        if (zoneSpinner != null && zoneSpinner.getParent() instanceof View) {
+            View settingsRow = (View) zoneSpinner.getParent().getParent();
+            settingsRow.setVisibility(paperPlan ? View.GONE : View.VISIBLE);
+        }
         if (status != null) status.setText(paperPlan
-                ? "مسح مخطط ورقي: صوّر المخطط، ثم اقرأ النص والأبعاد، وراجع الأركان والأبعاد قبل الاعتماد."
+                ? "مسح مخطط ورقي: صوّر المخطط أو اختر صورة، ثم اقرأ النص وراجع الأبعاد قبل الاعتماد."
                 : "تسقيط نقاط: صوّر جدول الإحداثيات أو اختر صورة، ثم راجع E وN.");
     }
 
@@ -397,8 +403,8 @@ public class CoordinateScanActivity extends Activity {
             status.setText("أدخل نقطة واحدة على الأقل، وكل نقطة تحتوي E وN بالمتر.");
             return;
         }
-        if (planMode && planDimensions.getText().toString().trim().isEmpty() && points.length() < 1) {
-            status.setText("اقرأ المخطط أو أدخل الأبعاد يدوياً، ويمكن إضافة إحداثيات الأركان اختيارياً.");
+        if (planMode && photo == null) {
+            status.setText("اختر صورة المخطط أو التقطها بالكاميرا أولاً، ثم اضغط اعتماد وإرسال.");
             return;
         }
         try {
