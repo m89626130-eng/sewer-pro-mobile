@@ -90,7 +90,7 @@ public class CoordinateScanActivity extends Activity {
         hemisphereSpinner.setAdapter(hemisphereAdapter);
         settings.addView(createDropdownControl("UTM Zone", zoneSpinner, 0xff7046a8),
                 new LinearLayout.LayoutParams(0, -2, 1));
-        settings.addView(createDropdownControl("نصف الكرة", hemisphereSpinner, 0xff2e8b57),
+        settings.addView(createDropdownControl("نصف الكرة", hemisphereSpinner, 0xff1976d2),
                 new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(settings);
         rows = new EditText(this);
