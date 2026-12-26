@@ -416,7 +416,7 @@ public class CoordinateScanActivity extends Activity {
                 if (photo != null) plan.put("image_data_url", encodePaperPlanImageDataUrl());
                 result.putExtra("paper_plan", plan.toString());
             }
-            if (points.length() > 0) result.putExtra("coordinate_points", payload.toString());
+            if (points.length() > 0 && !planMode) result.putExtra("coordinate_points", payload.toString());
             setResult(RESULT_OK, result);
             finish();
         } catch (Exception e) {
