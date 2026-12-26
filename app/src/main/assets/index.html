@@ -2222,20 +2222,21 @@ function renderEditor(){
  $('pgFit').onclick=calculatePreview;
  $('pgCommit').onclick=commit;
  $('pgCancel').onclick=()=>{$('paperGeoDialog')?.remove();};
- rows.addEventListener('input',onRowEdit);rows.addEventListener('change',onRowEdit);
+ rows.addEventListener('input',onRowEdit);rows.addEventListener('change',onRowEdit);rows.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;state.pickIndex=Number(b.dataset.pick);status('اضغط على موضع نقطة الربط '+state.points[state.pickIndex].name+' داخل صورة الورقة.');});
  canvas.addEventListener('pointerdown',onPointerDown);canvas.addEventListener('pointermove',onPointerMove);canvas.addEventListener('pointerup',()=>drag=-1);canvas.addEventListener('pointercancel',()=>drag=-1);
  drawCanvas();renderRows();
 }
-function rowHtml(p,i){return '<div class="pg-row" data-index="'+i+'"><b>'+esc(p.name||('P'+(i+1)))+'</b><input data-key="e" type="number" step="0.001" placeholder="E" value="'+(Number.isFinite(p.e)&&p.e!==0?p.e:'')+'"><input data-key="n" type="number" step="0.001" placeholder="N" value="'+(Number.isFinite(p.n)&&p.n!==0?p.n:'')+'"><select class="pg-assignment" data-key="corner">'+cornerNames.map(c=>'<option value="'+c+'" '+(p.corner===c?'selected':'')+'>'+c+' — الركن</option>').join('')+'</select></div>';}
+function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-row" data-index="'+i+'"><b>'+esc(p.name||('P'+(i+1)))+'</b><input data-key="e" type="number" step="0.001" placeholder="E" value="'+(Number.isFinite(p.e)&&p.e!==0?p.e:'')+'"><input data-key="n" type="number" step="0.001" placeholder="N" value="'+(Number.isFinite(p.n)&&p.n!==0?p.n:'')+'"><select class="pg-assignment" data-key="corner">'+cornerNames.map(c=>'<option value="'+c+'" '+(p.corner===c?'selected':'')+'>'+c+' — الركن</option>').join('')+'<option value="manual" '+(manual?'selected':'')+'>موضع يدوي على الورقة</option></select>'+(manual?'<button type="button" data-pick="'+i+'" class="pg-secondary">'+(Number.isFinite(p.x)&&Number.isFinite(p.y)?'تعديل موضع الصورة':'حدد موضعها')+'</button>':'')+'</div>';}
 function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
-function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner')p.corner=e.target.value;$('pgCommit').disabled=true;}
+function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
 function drawCanvas(){
  if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
  state.corners.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r;ctx.beginPath();ctx.arc(x,y,Math.max(10,canvas.width/65),0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.stroke();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(12,canvas.width/35)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(cornerNames[i],x,y);});
+ state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
  ctx.beginPath();state.corners.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=2;ctx.stroke();
 }
 function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;state.corners.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
-function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
+function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
 function onPointerMove(e){if(drag<0)return;const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();$('pgCommit').disabled=true;}
 function solve(A,b){const n=b.length,m=A.map((r,i)=>r.slice().concat([b[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[p][i]))p=j;if(Math.abs(m[p][i])<1e-12)throw new Error('نقاط الربط متقاربة أو على خط واحد؛ اختر أركاناً متباعدة.');[m[i],m[p]]=[m[p],m[i]];const d=m[i][i];for(let k=i;k<=n;k++)m[i][k]/=d;for(let j=0;j<n;j++)if(j!==i){const f=m[j][i];for(let k=i;k<=n;k++)m[j][k]-=f*m[i][k];}}return m.map(r=>r[n]);}
 function fitModel(ties,mode){
@@ -2264,7 +2265,7 @@ function rectifyPaperImage(){
 function calculatePreview(){
  try{
   const assigned=new Set(),ties=[];
-  state.points.forEach(p=>{if(!Number.isFinite(p.e)||!Number.isFinite(p.n)||p.e<100000||p.e>900000||p.n<0||p.n>10000000)throw new Error('أدخل إحداثيات E وN صحيحة لكل نقطة ربط.');if(assigned.has(p.corner))throw new Error('لا تربط أكثر من إحداثية بالركن نفسه.');assigned.add(p.corner);const idx=cornerNames.indexOf(p.corner),xy=state.corners[idx];ties.push({x:xy[0],y:xy[1],E:p.e,N:p.n,name:p.name,corner:p.corner});});
+  state.points.forEach(p=>{if(!Number.isFinite(p.e)||!Number.isFinite(p.n)||p.e<100000||p.e>900000||p.n<0||p.n>10000000)throw new Error('أدخل إحداثيات E وN صحيحة لكل نقطة ربط.');if(assigned.has(p.corner))throw new Error('لا تربط أكثر من إحداثية بالركن نفسه.');assigned.add(p.corner);const idx=cornerNames.indexOf(p.corner),xy=p.corner==='manual'?[p.x,p.y]:state.corners[idx];if(!xy||!Number.isFinite(xy[0])||!Number.isFinite(xy[1]))throw new Error('حدد موضع النقطة اليدوية '+p.name+' على صورة الورقة.');ties.push({x:xy[0],y:xy[1],E:p.e,N:p.n,name:p.name,corner:p.corner});});
   if(ties.length<2)throw new Error('تحتاج نقطتي ربط على الأقل.');if(ties.length===3){const cross=(ties[1].x-ties[0].x)*(ties[2].y-ties[0].y)-(ties[2].x-ties[0].x)*(ties[1].y-ties[0].y);if(Math.abs(cross)<10)throw new Error('ثلاث نقاط الربط يجب ألا تقع على خط واحد.');}
   const mode=ties.length===2?'similarity':ties.length===3?'affine':'homography',model=fitModel(ties,mode);
   const residuals=ties.map(t=>{const q=model.apply(t.x,t.y);return Math.hypot(q.E-t.E,q.N-t.N);}),rms=Math.sqrt(residuals.reduce((s,v)=>s+v*v,0)/residuals.length);
@@ -2294,6 +2295,7 @@ function commit(){
 }
 function applyCommitted(data){
  const map=window.arkanSurveyMap;if(!map)return;
+ try{if(typeof window.arkanLandSyncCoordinateFields==='function')window.arkanLandSyncCoordinateFields(4);const ids=typeof window.arkanLandGetCoordinateIds==='function'?window.arkanLandGetCoordinateIds():[];data.utmCorners?.forEach((p,i)=>{const pair=ids[i];if(pair){const e=$(pair[0]),n=$(pair[1]);if(e)e.value=Number(p.E).toFixed(3);if(n)n.value=Number(p.N).toFixed(3);}});ids.slice(0,4).forEach(pair=>pair.forEach(id=>$(id)?.dispatchEvent(new Event('input',{bubbles:true}))));}catch(e){console.warn('Paper plan engineering drawing sync',e);}
  const apply=()=>{try{
   const fid='arkan-paper-plan-boundary',sid='arkan-paper-plan-image';
   if(map.getLayer(fid+'-line'))map.removeLayer(fid+'-line');if(map.getLayer(fid+'-fill'))map.removeLayer(fid+'-fill');if(map.getSource(fid))map.removeSource(fid);
