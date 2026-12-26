@@ -10,6 +10,8 @@ import android.provider.MediaStore;
 import android.view.Gravity;
 import android.widget.*;
 import androidx.core.content.FileProvider;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -37,6 +39,14 @@ public class CoordinateScanActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16, 14, 16, 14);
         root.setBackgroundColor(0xff152231);
+        // Keep the bottom action buttons above Android's gesture/navigation bar.
+        final int baseLeft = 16, baseTop = 14, baseRight = 16, baseBottom = 14;
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            int navBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+            view.setPadding(baseLeft, baseTop, baseRight,
+                    baseBottom + navBottom + (int) (12 * getResources().getDisplayMetrics().density));
+            return insets;
+        });
         TextView title = new TextView(this);
         title.setText("استيراد إحداثيات من صورة");
         title.setTextColor(0xffffffff);
