@@ -35,6 +35,8 @@ public class CoordinateScanActivity extends Activity {
     private EditText rows;
     private TextView status;
     private Spinner zoneSpinner, hemisphereSpinner;
+    private EditText planDimensions;
+    private boolean planMode = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -56,6 +58,14 @@ public class CoordinateScanActivity extends Activity {
         title.setTextSize(21);
         title.setGravity(Gravity.CENTER);
         root.addView(title);
+
+        LinearLayout modeRow = new LinearLayout(this);
+        modeRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button pointsMode = new Button(this); pointsMode.setText("تسقيط نقاط"); styleActionButton(pointsMode, 0xff1976d2);
+        Button planModeButton = new Button(this); planModeButton.setText("مسح مخطط ورقي"); styleActionButton(planModeButton, 0xff7046a8);
+        modeRow.addView(pointsMode, new LinearLayout.LayoutParams(0, -2, 1));
+        modeRow.addView(planModeButton, new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(modeRow);
 
         preview = new ImageView(this);
         preview.setAdjustViewBounds(true);
@@ -102,6 +112,15 @@ public class CoordinateScanActivity extends Activity {
         rows.setGravity(Gravity.TOP | Gravity.START);
         rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         root.addView(rows, new LinearLayout.LayoutParams(-1, 0, 2));
+        planDimensions = new EditText(this);
+        planDimensions.setTextColor(0xffffffff);
+        planDimensions.setHintTextColor(0xffb8c4d2);
+        planDimensions.setHint("الأبعاد المستخرجة: AB=... m، BC=... m، CD=... m، DA=... m. راجعها وعدّلها.");
+        planDimensions.setMinLines(3);
+        planDimensions.setGravity(Gravity.TOP | Gravity.START);
+        planDimensions.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        planDimensions.setVisibility(View.GONE);
+        root.addView(planDimensions, new LinearLayout.LayoutParams(-1, 0, 1));
 
         Button read = new Button(this); read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xffd97706);
         Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة"); styleActionButton(accept, 0xff5b9f20);
@@ -117,6 +136,8 @@ public class CoordinateScanActivity extends Activity {
         root.addView(bottomActions);
         setContentView(root);
 
+        pointsMode.setOnClickListener(v -> setMode(false));
+        planModeButton.setOnClickListener(v -> setMode(true));
         camera.setOnClickListener(v -> takePhoto());
         gallery.setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
@@ -125,6 +146,17 @@ public class CoordinateScanActivity extends Activity {
         });
         read.setOnClickListener(v -> recognize());
         accept.setOnClickListener(v -> acceptPoints());
+    }
+
+    private void setMode(boolean paperPlan) {
+        planMode = paperPlan;
+        if (planDimensions != null) planDimensions.setVisibility(paperPlan ? View.VISIBLE : View.GONE);
+        if (rows != null) rows.setHint(paperPlan
+                ? "إحداثيات اختيارية للأركان: A E N ثم B E N ثم C E N ثم D E N"
+                : "راجع وعدّل كل نقطة بسطر مستقل: الاسم E N");
+        if (status != null) status.setText(paperPlan
+                ? "مسح مخطط ورقي: صوّر المخطط، ثم اقرأ النص والأبعاد، وراجع الأركان والأبعاد قبل الاعتماد."
+                : "تسقيط نقاط: صوّر جدول الإحداثيات أو اختر صورة، ثم راجع E وN.");
     }
 
     private LinearLayout createDropdownControl(String title, Spinner source, int buttonColor) {
@@ -296,6 +328,16 @@ public class CoordinateScanActivity extends Activity {
                     if (pendingLine != null) {
                         if (candidates.length() > 0) candidates.append(pendingLine).append('\n');
                     }
+                    if (planMode) {
+                        rows.setText("");
+                        StringBuilder measurements = new StringBuilder();
+                        if (rawText.length() > 0) measurements.append("النص المقروء من المخطط — راجع الأبعاد واربطها بالأضلاع يدوياً:\\n").append(rawText);
+                        planDimensions.setText(measurements.toString().trim());
+                        status.setText(rawText.length() > 0
+                                ? "تم استخراج النص من المخطط. راجع الأبعاد واكتبها مقابل AB وBC وCD وDA؛ لا تعتمد القراءة قبل التأكد."
+                                : "لم يتم التعرف على نص واضح. حسّن الإضاءة وصوّر الورقة من الأعلى.");
+                        return;
+                    }
                     if (candidates.length() > 0) {
                         rows.setText(candidates.toString().trim());
                         status.setText("تم التقاط " + found + " سطر/أزواج محتملة. راجع E وN وصححها قبل الاعتماد.");
@@ -332,8 +374,12 @@ public class CoordinateScanActivity extends Activity {
                 points.put(point);
             } catch (Exception ignored) { }
         }
-        if (points.length() < 1) {
+        if (points.length() < 1 && !planMode) {
             status.setText("أدخل نقطة واحدة على الأقل، وكل نقطة تحتوي E وN بالمتر.");
+            return;
+        }
+        if (planMode && planDimensions.getText().toString().trim().isEmpty() && points.length() < 1) {
+            status.setText("اقرأ المخطط أو أدخل الأبعاد يدوياً، ويمكن إضافة إحداثيات الأركان اختيارياً.");
             return;
         }
         try {
@@ -342,7 +388,15 @@ public class CoordinateScanActivity extends Activity {
             payload.put("hemisphere", hemisphereSpinner.getSelectedItemPosition() == 0 ? "N" : "S");
             payload.put("points", points);
             Intent result = new Intent();
-            result.putExtra("coordinate_points", payload.toString());
+            if (planMode) {
+                JSONObject plan = new JSONObject();
+                plan.put("zone", zoneSpinner.getSelectedItemPosition() + 1);
+                plan.put("hemisphere", hemisphereSpinner.getSelectedItemPosition() == 0 ? "N" : "S");
+                plan.put("dimensions_text", planDimensions.getText().toString());
+                plan.put("points", points);
+                result.putExtra("paper_plan", plan.toString());
+            }
+            if (points.length() > 0) result.putExtra("coordinate_points", payload.toString());
             setResult(RESULT_OK, result);
             finish();
         } catch (Exception e) {
