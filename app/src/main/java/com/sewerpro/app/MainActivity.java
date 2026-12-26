@@ -487,7 +487,7 @@ public class MainActivity extends Activity {
     }
 
     private class SewerNativeBridge {
-        @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, CoordinateScanActivity.class), REQUEST_COORDINATE_SCAN)); }
+        @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> { Intent intent = new Intent(MainActivity.this, CoordinateScanActivity.class); intent.putExtra("paper_plan_mode", true); startActivityForResult(intent, REQUEST_COORDINATE_SCAN); }); }
 
         @JavascriptInterface public void openLandAr(String geometryJson) {
             runOnUiThread(() -> {
