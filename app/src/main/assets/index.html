@@ -1082,7 +1082,7 @@ a{color:#f0a0ae}
 </section>
 <section class="page" id="landdivision">
   <div class="page-head"><div><h2>تقسيم الأراضي</h2><p>إدخال أبعاد الأرض وإحداثياتها وحساب المساحة.</p></div><span class="tag">LAND DIVISION</span></div>
-   <div class="ld-drawing-tools no-print" style="display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="landArLaunchBtn" class="btn" style="background:#ffd22e;color:#111;border:2px solid #111;font-weight:900;min-width:92px" title="عرض حدود الأرض في الواقع المعزز">AR</button><span id="landArStatus" class="help">وجّه الكاميرا نحو الأرض ثم المس سطحاً مستوياً لتثبيت حدود القطعة.</span></div>
+   <div class="ld-drawing-tools no-print" style="display:flex;justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="landArLaunchBtn" class="btn" style="background:#ffd22e;color:#111;border:2px solid #111;font-weight:900;min-width:92px" title="عرض حدود الأرض في الواقع المعزز">AR</button><span id="landArStatus" class="help">وجّه الكاميرا نحو الأرض ثم المس سطحاً مستوياً لتثبيت حدود القطعة.</span><button type="button" id="landPaperScanBtn" class="btn" style="background:#7046a8;color:#fff;font-weight:900">📷 مسح مخطط ورقي</button></div>
    <div class="ld-drawing-tools no-print" style="justify-content:flex-start;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="landGpsCaptureBtn" class="btn btn-primary" title="تحديد أركان الأرض على الصورة الجوية">GPS</button><button type="button" id="landGpsCaptureCancel" class="btn btn-ghost" hidden>إلغاء</button><span id="landGpsCaptureStatus" class="help">اضغط GPS لتحديد أركان الأرض A وB وC وD من صورة Esri.</span></div>
    <div class="ld-drawing-tools no-print" style="justify-content:flex-start"><button type="button" class="btn btn-primary" id="landShowOnAerialBtn" title="إسقاط القطع على الصورة الجوية من Esri">إسقاط</button><span id="landAerialStatus" class="help">بعد تحديد الأرض وتقسيمها، اعرض القطع على الخريطة.</span></div>
   <div class="ld-live-preview" aria-label="المخطط الهندسي المباشر">
@@ -5394,7 +5394,8 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
    };
    run();
  };
- byId('mapCoordinateSheetBtn')?.addEventListener('click',()=>{
+ byId('landPaperScanBtn')?.addEventListener('click',()=>{if(window.SewerNative&&typeof window.SewerNative.openCoordinateScanner==='function')window.SewerNative.openCoordinateScanner();else alert('مسح المخطط الورقي متاح داخل تطبيق Android فقط.');});
+  byId('mapCoordinateSheetBtn')?.addEventListener('click',()=>{
    if(window.SewerNative&&typeof window.SewerNative.openCoordinateScanner==='function')window.SewerNative.openCoordinateScanner();
    else alert('ميزة تصوير الإحداثيات متاحة داخل تطبيق Android فقط.');
  });
