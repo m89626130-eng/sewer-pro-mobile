@@ -255,8 +255,8 @@ public class CoordinateScanActivity extends Activity {
         String[] lines = rows.getText().toString().split("\\r?\\n");
         for (String raw : lines) {
             String line = normalizeDigits(raw.trim()).replace('٫', '.').replace('٬', ',');
-            line = line.replaceAll("(?<=\\\\d),(?=\\\\d{3}(?:\\\\D|$))", "").replace(',', '.');
-            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\\\.[0-9]+)?").matcher(line);
+            line = line.replaceAll("(?<=\\d),(?=\\d{3}(?:\\D|$))", "").replace(',', '.');
+            Matcher matcher = Pattern.compile("[-+]?(?:[0-9]{4,})(?:\\.[0-9]+)?").matcher(line);
             ArrayList<Double> values = new ArrayList<>();
             while (matcher.find()) {
                 try { values.add(Double.parseDouble(matcher.group())); }
