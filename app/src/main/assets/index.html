@@ -5631,14 +5631,15 @@ function applyCommitted(data){
  }catch(e){console.warn('Paper plan engineering drawing sync',e);}
  const apply=()=>{try{
   const fid='arkan-paper-plan-boundary',pid=fid+'-vertices',sid=fid+'-side-labels';
-  [fid+'-line',fid+'-fill',fid+'-labels',pid+'-labels',sid+'-labels'].forEach(id=>{if(map.getLayer(id))map.removeLayer(id);});
+  [fid+'-line',fid+'-fill',fid+'-labels',pid+'-labels',pid+'-circles',sid+'-labels'].forEach(id=>{if(map.getLayer(id))map.removeLayer(id);});
   [fid,pid,sid].forEach(id=>{if(map.getSource(id))map.removeSource(id);});
   map.addSource(fid,{type:'geojson',data:{type:'FeatureCollection',features:[data.feature]}});
   map.addLayer({id:fid+'-fill',type:'fill',source:fid,paint:{'fill-color':'#e7b923','fill-opacity':0.08}});
   map.addLayer({id:fid+'-line',type:'line',source:fid,paint:{'line-color':'#ffd21f','line-width':3}});
   const vertexFeatures=data.corners.map((p,i)=>({type:'Feature',properties:{label:names[i]},geometry:{type:'Point',coordinates:p}}));
   map.addSource(pid,{type:'geojson',data:{type:'FeatureCollection',features:vertexFeatures}});
-  map.addLayer({id:pid+'-labels',type:'symbol',source:pid,layout:{'text-field':['get','label'],'text-size':15,'text-font':['Open Sans Bold'],'text-offset':[0,1.1],'text-allow-overlap':true},paint:{'text-color':'#ffdf45','text-halo-color':'#142033','text-halo-width':2}});
+  map.addLayer({id:pid+'-circles',type:'circle',source:pid,paint:{'circle-radius':6,'circle-color':'#ffdf45','circle-stroke-color':'#142033','circle-stroke-width':2}});
+  map.addLayer({id:pid+'-labels',type:'symbol',source:pid,layout:{'text-field':['get','label'],'text-size':16,'text-offset':[0,1.1],'text-allow-overlap':true},paint:{'text-color':'#ffdf45','text-halo-color':'#142033','text-halo-width':2}});
   const sideFeatures=data.corners.map((p,i)=>{const q=data.corners[(i+1)%data.corners.length],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];return {type:'Feature',properties:{label:names[i]+'–'+names[(i+1)%names.length]+' '+Number(data.sideLengths[i]).toFixed(2)+' m'},geometry:{type:'Point',coordinates:mid}};});
   map.addSource(sid,{type:'geojson',data:{type:'FeatureCollection',features:sideFeatures}});
   map.addLayer({id:sid+'-labels',type:'symbol',source:sid,layout:{'text-field':['get','label'],'text-size':11,'text-allow-overlap':true},paint:{'text-color':'#ffffff','text-halo-color':'#17283b','text-halo-width':2}});
