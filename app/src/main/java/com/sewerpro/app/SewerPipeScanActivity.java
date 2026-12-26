@@ -30,7 +30,7 @@ public class SewerPipeScanActivity extends Activity {
  private static final Pattern NUM=Pattern.compile("[-+]?[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?");
  @Override public void onCreate(Bundle b){super.onCreate(b);
   getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,8,12,8);root.setBackgroundColor(0xff152231);
+  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,8,12,18);root.setBackgroundColor(0xff152231);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout content=new LinearLayout(this);content.setOrientation(1);
   TextView title=label("مسح مخطط شبكة الصرف الصحي",20);title.setGravity(Gravity.CENTER);content.addView(title);
@@ -38,7 +38,7 @@ public class SewerPipeScanActivity extends Activity {
   status=label("صوّر المخطط بدقة أو اختر صورة واضحة، ثم اقرأ النص وراجع القيم.",13);content.addView(status);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setWeightSum(3);
   Button cam=button("📷 كاميرا",0xffa3263c),gal=button("🖼️ صورة",0xff285b86),pdf=button("📑 PDF",0xff6a4c93);
-  for(Button actionButton:new Button[]{cam,gal,pdf}){actionButton.setTextSize(11);actionButton.setPadding(2,4,2,4);actionButton.setMinHeight(48);actionButton.setMaxLines(2);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,52,1);bp.setMargins(3,2,3,2);actions.addView(actionButton,bp);}content.addView(actions);
+  for(Button actionButton:new Button[]{cam,gal,pdf}){actionButton.setTextSize(14);actionButton.setPadding(8,6,8,6);actionButton.setMinHeight(56);actionButton.setMinWidth(0);actionButton.setMaxLines(1);actionButton.setGravity(Gravity.CENTER);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,58,1);bp.setMargins(4,3,4,3);actions.addView(actionButton,bp);}content.addView(actions);
   LinearLayout range=new LinearLayout(this);start=edit("منهولة البداية MH-01");end=edit("منهولة النهاية MH-05");range.addView(start,new LinearLayout.LayoutParams(0,-2,1));range.addView(end,new LinearLayout.LayoutParams(0,-2,1));content.addView(range);
   Button read=button("قراءة المخطط واستخراج المناهيل",0xffc77b13);content.addView(read);
   content.addView(label("النص المقروء (قابل للتصحيح):",13));raw=edit("النص المستخرج");raw.setMinLines(3);raw.setGravity(Gravity.TOP);raw.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);content.addView(raw,new LinearLayout.LayoutParams(-1,-2));
@@ -46,7 +46,7 @@ public class SewerPipeScanActivity extends Activity {
   scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
   root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   Button approve=button("اعتماد وإرسال إلى جدول المناهيل",0xff27834b);
-  LinearLayout.LayoutParams approveParams=new LinearLayout.LayoutParams(-1,58);approveParams.setMargins(0,8,0,8);root.addView(approve,approveParams);
+  approve.setTextSize(16);approve.setMinHeight(64);approve.setPadding(12,10,12,10);approve.setGravity(Gravity.CENTER);LinearLayout.LayoutParams approveParams=new LinearLayout.LayoutParams(-1,66);approveParams.setMargins(0,8,0,18);root.addView(approve,approveParams);
   setContentView(root);
   cam.setOnClickListener(v->takePhoto());
   gal.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(i,GALLERY);});
