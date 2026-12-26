@@ -3695,6 +3695,8 @@ maptilersdk.config.session = false;
   const lon=lon0+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep+24*T1*T1)*D**5/120)/Math.cos(fp);
   return{lat:lat*180/Math.PI,lon:lon*180/Math.PI};
  }
+ // Expose the projection routine for the native coordinate-sheet import bridge.
+ window.inverseUtm = inverseUtm;
  // Two-sided coordinate conversion: Geo, DMS and UTM in either direction.
  const coordModes={geo:'خطوط الطول والعرض',dms:'الدرجات والدقائق والثواني',utm:'UTM'};
  function coordZone(){const z=Number(el('coordZone')?.value||38);if(!Number.isInteger(z)||z<1||z>60)throw new Error('رقم UTM Zone يجب أن يكون بين 1 و60.');return z;}
