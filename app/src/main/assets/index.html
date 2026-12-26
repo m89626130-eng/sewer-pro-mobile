@@ -1986,7 +1986,7 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
    const d=JSON.parse(localStorage.getItem('arkan_paper_plan_local_draft')||'null'),p=getPaperLocalPolygon();
    if(d&&p&&p.length>=3){
     const xs=p.map(v=>v.x),ys=p.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),sc=Math.min(650/Math.max(maxX-minX,.001),410/Math.max(maxY-minY,.001)),ox=500-(minX+maxX)/2*sc,oy=310+(minY+maxY)/2*sc;
-    let x=pointers.get(e.pointerId).x-500-landPanX,y=pointers.get(e.pointerId).y-310-landPanY;const rad=-rotation*Math.PI/180,rx=(x*Math.cos(rad)-y*Math.sin(rad))/zoom,ry=(x*Math.sin(rad)+y*Math.cos(rad))/zoom;x=500+rx;y=310+ry;
+    let x=pointers.get(e.pointerId).x-500-landPanX,y=pointers.get(e.pointerId).y-310-landPanY;const rad=-rotation*Math.PI/180,rx=(x*Math.cos(rad)+y*Math.sin(rad))/zoom,ry=(-x*Math.sin(rad)+y*Math.cos(rad))/zoom;x=500+rx;y=310+ry;
     d.vertices[vertexDrag]={x:Math.max(0,Math.min(1,(x-ox)/(sc*1000))),y:Math.max(0,Math.min(1,1-(oy-y)/(sc*700)))};
     localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(d));update();
    }return;
