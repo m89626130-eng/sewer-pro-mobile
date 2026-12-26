@@ -5507,12 +5507,13 @@ function renderEditor(){
  $('pgAdd').onclick=()=>{state.points.push({name:'P'+(state.points.length+1),e:0,n:0,corner:cornerNames[Math.min(3,state.points.length)]});renderRows();};
  $('pgFit').onclick=calculatePreview;
  $('pgLocalContinue').onclick=()=>{
-  const verts=state.parcelVertices&&state.parcelVertices.length>=3?state.parcelVertices:state.corners;
-  if(!Array.isArray(verts)||verts.length<3){status('لم يتم اكتشاف ثلاثة أركان على الأقل. عدّل العلامات أو جرّب صورة أوضح.');return;}
+  // Never substitute the paper sheet boundary for the parcel boundary.
+  const verts=state.parcelVertices;
+  if(!Array.isArray(verts)||verts.length<3){status('لم يتم اكتشاف حدود القطعة داخل المخطط. لن ننقل حدود الورقة على أنها حدود الأرض. استخدم صورة أوضح يظهر فيها محيط القطعة مغلقاً.');return;}
   const minX=Math.min(...verts.map(p=>p[0])),maxX=Math.max(...verts.map(p=>p[0])),minY=Math.min(...verts.map(p=>p[1])),maxY=Math.max(...verts.map(p=>p[1]));
   const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY);
   const normalized=verts.map(p=>({x:(p[0]-minX)/spanX,y:(p[1]-minY)/spanY}));
-  const draft={imageUrl:state.imageUrl,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
+  const draft={dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
   try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));localStorage.removeItem('arkan_land_gps_points');}
   catch(e){status('تعذر حفظ مسودة المخطط؛ مساحة التخزين غير كافية.');return;}
   if(typeof window.showPage==='function')window.showPage('landdivision');
