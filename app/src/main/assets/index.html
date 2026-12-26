@@ -1278,8 +1278,7 @@ a{color:#f0a0ae}
   <div class="card-body">
    <p class="help">أدخل كل منهول بالتسلسل. المسافة هي من المنهول السابق، ومنسوب IL هو منسوب المنهول عند المنهول. أول منهول تكون مسافته صفر. يحسب البرنامج الكبسة تلقائياً حسب القطر، ثم يوزع البواري والقراءات عند بداية ونهاية كل بوري.</p>
    <div class="inline" style="gap:8px;flex-wrap:wrap;margin:8px 0">
-    <button type="button" class="btn btn-primary" id="sewerPipeCameraBtn">📷 مسح مخطط بالكاميرا</button>
-    <button type="button" class="btn btn-ghost" id="sewerPipeGalleryBtn">🖼️ اختيار صورة من الجهاز</button>
+    <button type="button" class="btn btn-primary" id="sewerPipeOpenScanBtn">📄 فتح ماسح المخطط (كاميرا / صورة / PDF)</button>
    </div>
    <div class="status" id="sewerPipeScanStatus">صوّر مخطط شبكة الصرف أو اختر صورة. حدّد منهولة البداية والنهاية، ثم راجع القيم قبل اعتمادها.</div>
    <div class="inline" style="justify-content:space-between;margin:7px 0"><b>بيانات المناهيل</b><div class="inline"><button type="button" class="btn btn-ghost" id="pipeManholeAdd">+ إضافة منهول</button><button type="button" class="btn btn-primary" id="pipeRunCalc">حساب البواري</button></div></div>
@@ -1704,8 +1703,7 @@ function update(){
   }catch(e){alert('تعذر استيراد بيانات المسح: '+e.message);}
  };
  const openSewerScan=()=>{if(window.SewerNative&&typeof window.SewerNative.openSewerPipeScanner==='function')window.SewerNative.openSewerPipeScanner();else alert('مسح مخطط شبكة الصرف متاح داخل تطبيق Android فقط.');};
- document.getElementById('sewerPipeCameraBtn')?.addEventListener('click',openSewerScan);
- document.getElementById('sewerPipeGalleryBtn')?.addEventListener('click',openSewerScan);
+ document.getElementById('sewerPipeOpenScanBtn')?.addEventListener('click',openSewerScan);
 
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function draw(){body.innerHTML=rows.map((r,i)=>'<tr><td><input data-i="'+i+'" data-k="name" value="'+esc(r.name)+'" aria-label="اسم المنهول"></td><td><input data-i="'+i+'" data-k="dist" type="number" min="0" step="0.001" value="'+esc(r.dist)+'" '+(i===0?'readonly':'')+' aria-label="المسافة من المنهول السابق"></td><td><input data-i="'+i+'" data-k="il" type="number" step="0.001" value="'+esc(r.il)+'" aria-label="منسوب قاع الأنبوب"></td><td><button type="button" data-del="'+i+'" '+(rows.length<=2?'disabled':'')+'>حذف</button></td></tr>').join('');}
