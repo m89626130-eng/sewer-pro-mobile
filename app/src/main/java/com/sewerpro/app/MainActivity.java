@@ -1017,6 +1017,10 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_COORDINATE_SCAN) {
             if (resultCode == RESULT_OK && data != null && webView != null) {
+                String planJson = data.getStringExtra("paper_plan");
+                if (planJson != null) {
+                    webView.evaluateJavascript("(function(){var p=JSON.parse("+JSONObject.quote(planJson)+");window.__pendingPaperPlan=p;if(typeof window.onPaperPlanImported==='function')window.onPaperPlanImported(p);else alert('تم استلام المخطط. افتح شاشة الخريطة لإكمال تحويله.');})()", null);
+                }
                 String json = data.getStringExtra("coordinate_points");
                 if (json != null) webView.evaluateJavascript("(function(){var p=JSON.parse("+JSONObject.quote(json)+");window.__pendingCoordinateSheet=p;if(typeof window.onCoordinateSheetImported==='function')window.onCoordinateSheetImported(p);else alert('تم استلام النقاط.');})()", null);
             }
