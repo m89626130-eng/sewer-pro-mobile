@@ -47,6 +47,7 @@ import java.net.URL;
 public class MainActivity extends Activity {
     private static final int REQUEST_OPEN_JSON = 701;
     private static final int REQUEST_COORDINATE_SCAN = 707;
+    private static final int REQUEST_SEWER_PIPE_SCAN = 708;
     private static final int REQUEST_SAVE_FILE = 702;
     private static final int REQUEST_MIC_PERMISSION = 703;
     private static final int REQUEST_NATIVE_SPEECH_PERMISSION = 704;
@@ -487,6 +488,7 @@ public class MainActivity extends Activity {
     }
 
     private class SewerNativeBridge {
+        @JavascriptInterface public void openSewerPipeScanner() { runOnUiThread(() -> { Intent intent = new Intent(MainActivity.this, SewerPipeScanActivity.class); startActivityForResult(intent, REQUEST_SEWER_PIPE_SCAN); }); }
         @JavascriptInterface public void openCoordinateScanner() { runOnUiThread(() -> { Intent intent = new Intent(MainActivity.this, CoordinateScanActivity.class); intent.putExtra("paper_plan_mode", true); startActivityForResult(intent, REQUEST_COORDINATE_SCAN); }); }
 
         @JavascriptInterface public void openLandAr(String geometryJson) {
@@ -1015,6 +1017,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SEWER_PIPE_SCAN) {
+            if (resultCode == RESULT_OK && data != null && webView != null) {
+                String json = data.getStringExtra("sewer_pipe_rows");
+                if (json != null) webView.evaluateJavascript("window.onSewerPipeScanImported && window.onSewerPipeScanImported(" + JSONObject.quote(json) + ")", null);
+            }
+            return;
+        }
         if (requestCode == REQUEST_COORDINATE_SCAN) {
             if (resultCode == RESULT_OK && data != null && webView != null) {
                 String planJson = data.getStringExtra("paper_plan");
