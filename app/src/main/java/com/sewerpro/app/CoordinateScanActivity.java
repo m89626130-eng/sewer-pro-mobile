@@ -75,39 +75,24 @@ public class CoordinateScanActivity extends Activity {
         root.addView(actions);
 
         LinearLayout settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.HORIZONTAL);
+        settings.setGravity(Gravity.CENTER_VERTICAL);
         zoneSpinner = new Spinner(this);
         String[] zones = new String[60];
         for (int i = 0; i < 60; i++) zones[i] = "UTM Zone " + (i + 1);
-        ArrayAdapter<String> zoneAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, zones) {
-            @Override public android.view.View getView(int position, android.view.View convertView, android.view.ViewGroup parent) {
-                TextView label = (TextView) super.getView(position, convertView, parent);
-                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(12,10,12,10); return label;
-            }
-            @Override public android.view.View getDropDownView(int position, android.view.View convertView, android.view.ViewGroup parent) {
-                TextView label = (TextView) super.getDropDownView(position, convertView, parent);
-                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(16,14,16,14); return label;
-            }
-        };
+        ArrayAdapter<String> zoneAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, zones);
         zoneAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        zoneSpinner.setAdapter(zoneAdapter); zoneSpinner.setBackgroundColor(0xff26384b); zoneSpinner.setSelection(37);
+        zoneSpinner.setAdapter(zoneAdapter); zoneSpinner.setSelection(37);
         hemisphereSpinner = new Spinner(this);
         ArrayAdapter<String> hemisphereAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item,
-                new String[]{"نصف الكرة الشمالي (N)", "نصف الكرة الجنوبي (S)"}) {
-            @Override public android.view.View getView(int position, android.view.View convertView, android.view.ViewGroup parent) {
-                TextView label = (TextView) super.getView(position, convertView, parent);
-                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(12,10,12,10); return label;
-            }
-            @Override public android.view.View getDropDownView(int position, android.view.View convertView, android.view.ViewGroup parent) {
-                TextView label = (TextView) super.getDropDownView(position, convertView, parent);
-                label.setTextColor(0xffffffff); label.setBackgroundColor(0xff26384b); label.setPadding(16,14,16,14); return label;
-            }
-        };
+                new String[]{"نصف الكرة الشمالي (N)", "نصف الكرة الجنوبي (S)"});
         hemisphereAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        hemisphereSpinner.setAdapter(hemisphereAdapter); hemisphereSpinner.setBackgroundColor(0xff26384b);
-        settings.addView(zoneSpinner, new LinearLayout.LayoutParams(0, -2, 1));
-        settings.addView(hemisphereSpinner, new LinearLayout.LayoutParams(0, -2, 1));
+        hemisphereSpinner.setAdapter(hemisphereAdapter);
+        settings.addView(createDropdownControl("UTM Zone", zoneSpinner, 0xff7046a8),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        settings.addView(createDropdownControl("نصف الكرة", hemisphereSpinner, 0xff087f8c),
+                new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(settings);
-
         rows = new EditText(this);
         rows.setTextColor(0xffffffff);
         rows.setHintTextColor(0xffb8c4d2);
@@ -117,7 +102,7 @@ public class CoordinateScanActivity extends Activity {
         rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         root.addView(rows, new LinearLayout.LayoutParams(-1, 0, 2));
 
-        Button read = new Button(this); read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xff263f58);
+        Button read = new Button(this); read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xffd97706);
         Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة"); styleActionButton(accept, 0xff5b9f20);
         // Compact horizontal action row: approval on the left, OCR reading on the right.
         LinearLayout bottomActions = new LinearLayout(this);
@@ -139,6 +124,60 @@ public class CoordinateScanActivity extends Activity {
         });
         read.setOnClickListener(v -> recognize());
         accept.setOnClickListener(v -> acceptPoints());
+    }
+
+    private LinearLayout createDropdownControl(String title, Spinner source, int buttonColor) {
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setPadding(4, 8, 4, 8);
+        TextView caption = new TextView(this);
+        caption.setText(title);
+        caption.setTextColor(0xffdce7f2);
+        caption.setTextSize(12);
+        caption.setGravity(Gravity.CENTER);
+        group.addView(caption);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        Button choice = new Button(this);
+        choice.setAllCaps(false);
+        choice.setTextColor(0xffffffff);
+        choice.setTextSize(12);
+        choice.setTypeface(null, android.graphics.Typeface.BOLD);
+        choice.setPadding(5, 8, 5, 8);
+        choice.setBackgroundTintList(ColorStateList.valueOf(buttonColor));
+        TextView arrow = new TextView(this);
+        arrow.setText("▼");
+        arrow.setTextColor(0xff172231);
+        arrow.setTextSize(15);
+        arrow.setTypeface(null, android.graphics.Typeface.BOLD);
+        arrow.setGravity(Gravity.CENTER);
+        arrow.setBackgroundTintList(ColorStateList.valueOf(0xffffd21f));
+        arrow.setBackgroundResource(android.R.drawable.btn_default);
+        arrow.setBackgroundTintList(ColorStateList.valueOf(0xffffd21f));
+        arrow.setPadding(10, 10, 10, 10);
+        LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(0, -2, 1);
+        choiceParams.setMargins(0, 0, 4, 0);
+        row.addView(choice, choiceParams);
+        row.addView(arrow, new LinearLayout.LayoutParams(-2, -2));
+        group.addView(row);
+        Runnable updateLabel = () -> choice.setText(String.valueOf(source.getSelectedItem()));
+        updateLabel.run();
+        View.OnClickListener openMenu = v -> {
+            PopupMenu popup = new PopupMenu(CoordinateScanActivity.this, v);
+            for (int i = 0; i < source.getCount(); i++) {
+                popup.getMenu().add(0, i, i, String.valueOf(source.getItemAtPosition(i)));
+            }
+            popup.setOnMenuItemClickListener(item -> {
+                source.setSelection(item.getItemId());
+                updateLabel.run();
+                return true;
+            });
+            popup.show();
+        };
+        choice.setOnClickListener(openMenu);
+        arrow.setOnClickListener(openMenu);
+        return group;
     }
 
     private void styleActionButton(Button button, int color) {
