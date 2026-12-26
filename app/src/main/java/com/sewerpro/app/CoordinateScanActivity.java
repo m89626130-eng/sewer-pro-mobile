@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.content.ActivityNotFoundException;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -66,8 +68,8 @@ public class CoordinateScanActivity extends Activity {
         root.addView(status);
 
         LinearLayout actions = new LinearLayout(this);
-        Button camera = new Button(this); camera.setText("تصوير بالكاميرا");
-        Button gallery = new Button(this); gallery.setText("اختيار صورة");
+        Button camera = new Button(this); camera.setText("تصوير بالكاميرا"); styleActionButton(camera, 0xff7b1838);
+        Button gallery = new Button(this); gallery.setText("اختيار صورة"); styleActionButton(gallery, 0xff263f58);
         actions.addView(camera, new LinearLayout.LayoutParams(0, -2, 1));
         actions.addView(gallery, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(actions);
@@ -115,8 +117,8 @@ public class CoordinateScanActivity extends Activity {
         rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         root.addView(rows, new LinearLayout.LayoutParams(-1, 0, 2));
 
-        Button read = new Button(this); read.setText("قراءة الإحداثيات");
-        Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة");
+        Button read = new Button(this); read.setText("قراءة الإحداثيات"); styleActionButton(read, 0xff263f58);
+        Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة"); styleActionButton(accept, 0xff5b9f20);
         // Compact horizontal action row: approval on the left, OCR reading on the right.
         LinearLayout bottomActions = new LinearLayout(this);
         bottomActions.setOrientation(LinearLayout.HORIZONTAL);
@@ -139,22 +141,31 @@ public class CoordinateScanActivity extends Activity {
         accept.setOnClickListener(v -> acceptPoints());
     }
 
+    private void styleActionButton(Button button, int color) {
+        button.setAllCaps(false);
+        button.setTextColor(0xffffffff);
+        button.setTextSize(14);
+        button.setTypeface(null, android.graphics.Typeface.BOLD);
+        button.setBackgroundTintList(ColorStateList.valueOf(color));
+        button.setPadding(10, 10, 10, 10);
+    }
+
     private void takePhoto() {
         try {
             File dir = new File(getCacheDir(), "coordinate_photos");
             if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("تعذر إنشاء مجلد الصورة");
             File image = new File(dir, "coordinates_" + System.currentTimeMillis() + ".jpg");
+            if (!image.createNewFile()) throw new IllegalStateException("تعذر إنشاء ملف الصورة");
             photoUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", image);
             Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             camera.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
             camera.setClipData(android.content.ClipData.newRawUri("coordinate photo", photoUri));
             camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            if (camera.resolveActivity(getPackageManager()) == null) {
-                status.setText("لا يوجد تطبيق كاميرا متاح على الجهاز."); return;
-            }
             startActivityForResult(camera, CAM);
+        } catch (ActivityNotFoundException e) {
+            status.setText("لم يتم العثور على تطبيق كاميرا. يمكنك اختيار صورة محفوظة.");
         } catch (Exception e) {
-            status.setText("تعذر فتح الكاميرا: " + e.getMessage());
+            status.setText("تعذر فتح الكاميرا: " + e.getClass().getSimpleName() + " - " + e.getMessage());
         }
     }
 
@@ -166,6 +177,15 @@ public class CoordinateScanActivity extends Activity {
                 try (java.io.InputStream in = getContentResolver().openInputStream(photoUri)) {
                     photo = BitmapFactory.decodeStream(in);
                 }
+                if (photo == null) {
+                    File captured = new File(getCacheDir(), "coordinate_photos");
+                    File[] files = captured.listFiles((d, name) -> name.endsWith(".jpg"));
+                    if (files != null && files.length > 0) {
+                        File newest = files[0];
+                        for (File candidate : files) if (candidate.lastModified() > newest.lastModified()) newest = candidate;
+                        photo = BitmapFactory.decodeFile(newest.getAbsolutePath());
+                    }
+                }
             } else if (requestCode == GALLERY && data != null && data.getData() != null) {
                 try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
                     photo = BitmapFactory.decodeStream(in);
@@ -173,7 +193,7 @@ public class CoordinateScanActivity extends Activity {
             }
             if (photo != null) {
                 preview.setImageBitmap(photo);
-                status.setText("تم تحميل الصورة بدقتها المتاحة. اضغط قراءة الإحداثيات.");
+                status.setText("تم تحميل الصورة. اضغط قراءة الإحداثيات.");
             } else status.setText("تعذر قراءة الصورة المختارة.");
         } catch (Exception e) {
             status.setText("تعذر تحميل الصورة: " + e.getMessage());
@@ -272,8 +292,8 @@ public class CoordinateScanActivity extends Activity {
                 points.put(point);
             } catch (Exception ignored) { }
         }
-        if (points.length() < 3) {
-            status.setText("يلزم إدخال ثلاث نقاط على الأقل، وكل نقطة تحتوي E وN بالمتر.");
+        if (points.length() < 1) {
+            status.setText("أدخل نقطة واحدة على الأقل، وكل نقطة تحتوي E وN بالمتر.");
             return;
         }
         try {
