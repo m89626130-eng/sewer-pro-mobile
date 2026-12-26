@@ -153,20 +153,55 @@ public class CoordinateScanActivity extends Activity {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                 .process(InputImage.fromBitmap(photo, 0))
                 .addOnSuccessListener(result -> {
-                    StringBuilder output = new StringBuilder();
+                    StringBuilder rawText = new StringBuilder();
+                    StringBuilder candidates = new StringBuilder();
+                    String pendingLine = null;
+                    int found = 0;
                     for (Text.TextBlock block : result.getTextBlocks()) {
                         for (Text.Line line : block.getLines()) {
-                            String value = normalizeDigits(line.getText()).replace('،', ',');
+                            String value = normalizeDigits(line.getText())
+                                    .replace('،', ',')
+                                    .replace('٫', '.')
+                                    .replace('٬', ',')
+                                    .trim();
+                            if (value.isEmpty()) continue;
+                            if (rawText.length() > 0) rawText.append('\\n');
+                            rawText.append(value);
+
                             Matcher matcher = NUMBER.matcher(value);
-                            int count = 0;
-                            while (matcher.find()) count++;
-                            if (count >= 2) output.append(value.trim()).append('\n');
+                            ArrayList<String> nums = new ArrayList<>();
+                            while (matcher.find()) nums.add(matcher.group().replace(",", ""));
+                            if (nums.size() >= 2) {
+                                if (pendingLine != null) {
+                                    candidates.append(pendingLine).append('\\n');
+                                    pendingLine = null;
+                                }
+                                candidates.append(value).append('\\n');
+                                found++;
+                            } else if (nums.size() == 1) {
+                                if (pendingLine == null) {
+                                    pendingLine = value;
+                                } else {
+                                    candidates.append(pendingLine).append(' ').append(value).append('\\n');
+                                    pendingLine = null;
+                                    found++;
+                                }
+                            }
                         }
                     }
-                    rows.setText(output.toString().trim());
-                    status.setText(output.length() > 0
-                            ? "استخرجت السطور المحتملة. راجع كل اسم وE وN وصححها قبل الاعتماد."
-                            : "لم أجد سطوراً تحتوي إحداثيين على الأقل. جرّب صورة أوضح أو أدخلها يدوياً.");
+                    if (pendingLine != null) {
+                        if (candidates.length() > 0) candidates.append(pendingLine).append('\\n');
+                    }
+                    if (candidates.length() > 0) {
+                        rows.setText(candidates.toString().trim());
+                        status.setText("تم التقاط " + found + " سطر/أزواج محتملة. راجع E وN وصححها قبل الاعتماد.");
+                    } else if (rawText.length() > 0) {
+                        rows.setText(rawText.toString());
+                        status.setText("تمت قراءة النص، لكن لم أتعرف على زوج إحداثيات واضح. النص المستخرج ظاهر أدناه؛ صحح الأرقام يدوياً.");
+                    } else {
+                        rows.setText("");
+                        status.setText("لم يتمكن محرك القراءة من تمييز نص في الصورة. قرّب الورقة، حسّن الإضاءة، واجعل الأرقام واضحة.");
+                    }
                 })
                 .addOnFailureListener(error -> status.setText("فشلت قراءة الصورة: " + error.getMessage()));
     }
