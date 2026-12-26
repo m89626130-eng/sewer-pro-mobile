@@ -5334,7 +5334,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
        }
        const zone=Number(payload&&payload.zone),hem=payload&&payload.hemisphere==='S'?'S':'N';
        if(!Number.isInteger(zone)||zone<1||zone>60)throw new Error('رقم UTM Zone غير صحيح');
-       if(!Array.isArray(payload.points)||payload.points.length<3)throw new Error('يلزم ثلاث نقاط على الأقل');
+       if(!Array.isArray(payload.points)||payload.points.length<1)throw new Error('أدخل نقطة واحدة على الأقل');
        const points=payload.points.map((p,i)=>{
          const e=Number(p.e),n=Number(p.n);
          if(!Number.isFinite(e)||!Number.isFinite(n)||e<100000||e>900000||n<0||n>10000000)throw new Error('إحداثيات E/N غير صالحة عند النقطة '+(p.name||i+1)+': E='+p.e+'، N='+p.n);
@@ -5343,8 +5343,15 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
          return {name:p.name||'P'+(i+1),e,n,lon:ll[0],lat:ll[1]};
        });
        const features=[],drawingId='coordinate-sheet-'+Date.now();
-       const coords=points.map(p=>[p.lon,p.lat]);coords.push(coords[0]);
-       features.push({type:'Feature',properties:{kind:'boundary',drawingId},geometry:{type:'Polygon',coordinates:[coords]}});
+       const coords=points.map(p=>[p.lon,p.lat]);
+       if(points.length===1){
+         features.push({type:'Feature',properties:{kind:'single-point',name:points[0].name,drawingId},geometry:{type:'Point',coordinates:coords[0]}});
+       }else if(points.length===2){
+         features.push({type:'Feature',properties:{kind:'open-line',drawingId},geometry:{type:'LineString',coordinates:coords}});
+       }else{
+         const closed=coords.concat([coords[0]]);
+         features.push({type:'Feature',properties:{kind:'boundary',drawingId},geometry:{type:'Polygon',coordinates:[closed]}});
+       }
        points.forEach(p=>features.push({type:'Feature',properties:{kind:'point',name:p.name,drawingId},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}));
        const apply=()=>{
          if(finished)return;
@@ -5372,11 +5379,15 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
          waitForStyle();
        }
        const rows=points.map((p,i)=>{
-         const q=points[(i+1)%points.length],len=distance(p,q),ang=angle(points[(i-1+points.length)%points.length],p,q);
-         return '<tr><td>'+esc(p.name)+'</td><td>'+p.e.toFixed(3)+'</td><td>'+p.n.toFixed(3)+'</td><td>'+len.toFixed(3)+' م</td><td>'+ang.toFixed(2)+'°</td></tr>';
+         const hasNext=i<points.length-1,hasPrev=i>0;
+         const len=hasNext?distance(p,points[i+1]):(points.length>2?distance(p,points[0]):null);
+         const ang=points.length>2?angle(points[(i-1+points.length)%points.length],p,points[(i+1)%points.length]):null;
+         return '<tr><td>'+esc(p.name)+'</td><td>'+p.e.toFixed(3)+'</td><td>'+p.n.toFixed(3)+'</td><td>'+(len===null?'—':len.toFixed(3)+' م')+'</td><td>'+(ang===null?'—':ang.toFixed(2)+'°')+'</td></tr>';
        }).join('');
        byId('coordinateSheetPointCount').textContent=points.length+' نقطة';
-       byId('coordinateSheetSummary').innerHTML='UTM Zone: '+zone+hem+'<br>المساحة: '+polygonArea(points).toFixed(3)+' م²<br>المحيط: '+points.reduce((v,p,i)=>v+distance(p,points[(i+1)%points.length]),0).toFixed(3)+' م';
+       const perimeter=points.length>2?points.reduce((v,p,i)=>v+distance(p,points[(i+1)%points.length]),0):points.length===2?distance(points[0],points[1]):0;
+       const area=points.length>2?polygonArea(points):0;
+       byId('coordinateSheetSummary').innerHTML='UTM Zone: '+zone+hem+'<br>'+(points.length>2?'المساحة: '+area.toFixed(3)+' م²<br>المحيط: '+perimeter.toFixed(3)+' م':points.length===2?'خط مفتوح — الطول: '+perimeter.toFixed(3)+' م':'نقطة منفردة — لا توجد مساحة أو محيط');
        byId('coordinateSheetDetails').innerHTML='<table class="report-table"><thead><tr><th>النقطة</th><th>E</th><th>N</th><th>الضلع التالي</th><th>الزاوية</th></tr></thead><tbody>'+rows+'</tbody></table>';
        byId('coordinateSheetResultPanel').hidden=false;
        byId('coordinateSheetResultPanel').scrollIntoView({behavior:'smooth',block:'nearest'});
