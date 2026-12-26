@@ -15,6 +15,7 @@
         android:usesCleartextTraffic="true">
         <meta-data android:name="com.google.ar.core" android:value="optional" />
         <activity android:name=".CoordinateScanActivity" android:screenOrientation="portrait" android:exported="false" />
+        <activity android:name=".AutoCountActivity" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".ArLandActivity" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".OfflineMapsActivity" android:exported="false" />
         <activity
