@@ -94,9 +94,18 @@ public class CoordinateScanActivity extends Activity {
         rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         root.addView(rows, new LinearLayout.LayoutParams(-1, 0, 2));
 
-        Button read = new Button(this); read.setText("قراءة الإحداثيات من الصورة");
-        Button accept = new Button(this); accept.setText("اعتماد النقاط وإرسالها للخريطة");
-        root.addView(read); root.addView(accept);
+        Button read = new Button(this); read.setText("قراءة الإحداثيات");
+        Button accept = new Button(this); accept.setText("اعتماد وإرسال للخريطة");
+        // Compact horizontal action row: approval on the left, OCR reading on the right.
+        LinearLayout bottomActions = new LinearLayout(this);
+        bottomActions.setOrientation(LinearLayout.HORIZONTAL);
+        bottomActions.setGravity(Gravity.CENTER_VERTICAL);
+        bottomActions.setWeightSum(2f);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        actionParams.setMargins(4, 6, 4, 6);
+        bottomActions.addView(accept, new LinearLayout.LayoutParams(actionParams));
+        bottomActions.addView(read, new LinearLayout.LayoutParams(actionParams));
+        root.addView(bottomActions);
         setContentView(root);
 
         camera.setOnClickListener(v -> takePhoto());
