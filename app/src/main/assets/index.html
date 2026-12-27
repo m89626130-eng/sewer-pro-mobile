@@ -2020,7 +2020,7 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
    });
   }
   if(!localPaper)h+='<g data-land-layer="areas">'+buildParcelOverlay(p,q,ox,oy,sc)+'</g>';
-  h+='<g data-land-layer="corners">'+q.map((v,i)=>'<circle data-paper-vertex="'+i+'" cx="'+v.x+'" cy="'+v.y+'" r="8" fill="none" stroke="#ffdf45" stroke-width="2.5" vector-effect="non-scaling-stroke" style="cursor:move"/>').join('')+'</g>';
+  h+='<g data-land-layer="corners">'+q.map((v,i)=>'<circle data-paper-vertex="'+i+'" cx="'+v.x+'" cy="'+v.y+'" r="4.5" fill="none" stroke="#ffdf45" stroke-width="1.6" vector-effect="non-scaling-stroke" style="cursor:move"/>').join('')+'</g>';
   h+='</g>';layer.innerHTML=h;applyLandDrawingControls();optimizeLandSvgLabels(layer);
  }
  function landAngles(poly){return poly.map((v,i)=>{const a=poly[(i-1+poly.length)%poly.length],b=poly[(i+1)%poly.length],u={x:a.x-v.x,y:a.y-v.y},w={x:b.x-v.x,y:b.y-v.y},d=Math.hypot(u.x,u.y)*Math.hypot(w.x,w.y)||1;return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/d)))*180/Math.PI;});}
