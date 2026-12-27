@@ -1028,6 +1028,13 @@ a{color:#f0a0ae}
 #landReportOverlay .drawing svg g rect{display:block!important}
 #landReportOverlay .drawing svg text{font-family:Arial,sans-serif!important;font-weight:900!important}
 </style>
+<style id="arkan-hide-guidance">
+/* Remove instructional/help copy throughout the application while preserving live status and calculation results. */
+.help:not([id$="Status"]):not([role="status"]):not([aria-live]),
+.note-box,.pg-help,.land-geometry-guide,.land-guide-label,
+.instruction,.instructions,.guide,.guidance,.hint,.tip,
+[data-guidance],[data-instruction]{display:none!important}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
