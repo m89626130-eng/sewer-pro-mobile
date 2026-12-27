@@ -2631,8 +2631,8 @@ $('roadApplyImport').addEventListener('click',()=>{
 #arkanParcelDistribution .apd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #arkanParcelDistribution label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#d8e2ee}
 #arkanParcelDistribution input,#arkanParcelDistribution select{width:100%;min-height:42px;padding:8px;border-radius:8px;border:1px solid #657487;background:#263443;color:#fff;font:inherit}
-#arkanParcelDistribution .apd-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
-#arkanParcelDistribution .apd-actions button{background:#46586b;color:white;border:1px solid #8392a3}
+#arkanParcelDistribution .apd-actions{display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px;margin-top:11px;width:100%}
+#arkanParcelDistribution .apd-actions button{background:#46586b;color:white;border:1px solid #8392a3;flex:1 1 0;min-width:0;white-space:nowrap;padding:9px 4px;font-size:clamp(11px,2.8vw,14px)}
 #arkanParcelDistribution .apd-status{margin-top:9px;font-size:12px;line-height:1.7;color:#dce8f5}
 @media(max-width:600px){#arkanParcelDistribution .apd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
