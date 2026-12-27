@@ -1222,12 +1222,10 @@ a{color:#f0a0ae}
    <div class="roads-field"><label>سماكة السب بيس (سم)</label><input id="roadSubbaseThk" type="number" min="0" step="0.1" value="20"></div>
    <div class="roads-field"><label>سماكة الجلمود (سم)</label><input id="roadBoulderThk" type="number" min="0" step="0.1" value="30"></div>
    <div class="table-wrap"><table><thead><tr><th>الطبقة</th><th>المساحة م²</th><th>الحجم م³</th></tr></thead><tbody id="roadQtyBody"></tbody></table></div>
-   <button class="btn btn-green" id="roadCsv">تصدير كميات الطرق CSV</button>
    <div class="road-profile-tools">
     <h4>استيراد وتصدير بروفايل الطريق</h4>
     <div class="roads-field"><label>استيراد بروفايل PDF</label><input id="roadPdfInput" type="file" accept=".pdf,application/pdf"></div>
     <div class="roads-field"><label>استيراد بروفايل Excel</label><input id="roadExcelInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></div>
-    <div class="inline"><button class="btn btn-primary" id="roadExportPdf">تصدير البروفايل PDF</button><button class="btn btn-green" id="roadExportExcel">تصدير البروفايل Excel</button></div>
     <div class="status" id="roadProfileStatus">يمكن استيراد جداول Excel مباشرة. استيراد PDF النصي يعتمد على بنية الملف، والملفات المصورة قد تحتاج OCR.</div>
     <div class="table-wrap" id="roadImportReviewWrap" hidden><table><thead><tr><th>المحطة</th><th>الإسفلت</th><th>الكونكريت</th><th>السب بيس</th><th>الجلمود</th></tr></thead><tbody id="roadImportReview"></tbody></table><button class="btn btn-primary" id="roadApplyImport">اعتماد البيانات المستوردة</button></div>
    </div>
@@ -2359,7 +2357,6 @@ $('roadPrev').addEventListener('click',e=>{e.preventDefault();roadMove(-1);});
 $('roadNext').addEventListener('click',e=>{e.preventDefault();roadMove(1);});
 $('roadInputMode').addEventListener('change',roadRender);
 ['roadBM','roadBS','roadLength','roadInterval','roadWidth','roadAsphaltThk','roadConcreteThk','roadSubbaseThk','roadBoulderThk','roadAsphaltInput'].forEach(id=>$(id).addEventListener('input',roadRender));
-$('roadCsv').addEventListener('click',()=>{roadSaveCurrent();const rows=[['المحطة',...roadLabels],...roadStations.map(st=>[st.label,...roadIds.map(n=>{const v=(roadValues[st.key]||{})[n];return v===undefined||v===null?'':roadFmt(v);})])];const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');saveTextFile('ROAD_WORKS_Stations.csv','text/csv',csv);});
 function roadPersist(){
  try{const values={};['roadBM','roadBS','roadLength','roadInterval','roadWidth','roadAsphaltThk','roadConcreteThk','roadSubbaseThk','roadBoulderThk','roadAsphaltInput','roadInputMode'].forEach(id=>values[id]=$(id).value);
  localStorage.setItem('sewerProRoadDraft',JSON.stringify({values,stations:roadStations,index:roadIndex,mode:roadMode,stationValues:roadValues}));}catch(e){}
@@ -2434,32 +2431,7 @@ $('roadApplyImport').addEventListener('click',()=>{
  roadIndex=0;roadLoadCurrent();roadPendingImport=null;$('roadImportReviewWrap').hidden=true;
  roadStatus('تم اعتماد المحطات والمناسيب وحفظها في سجل أعمال الطرق.','ok');
 });
-$('roadExportExcel').addEventListener('click',()=>{
- try{
-  if(!window.XLSX)throw new Error('مكتبة Excel غير متاحة.');
-  roadSaveCurrent();
-  const headers=['Station','Asphalt','Concrete','Subbase','Boulder'];
-  const rows=[headers,...roadStations.map(st=>{const d=roadValues[st.key]||{};return [st.label,...roadIds.map(id=>d[id]??'')];})];
-  const ws=XLSX.utils.aoa_to_sheet(rows),wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'Road Profile');
-  const qty=[['Layer','Area_m2','Volume_m3'],...roadIds.map((id,i)=>{const area=(roadVal('roadLength')||0)*(roadVal('roadWidth')||0),thk=roadVal('road'+id+'Thk')||0;const volume=area*thk/100;return [roadLabels[i],area,volume];})];
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(qty),'Quantities');
-  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});const bytes=new Uint8Array(out);let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
-  window.SewerNative?.saveFile('ROAD_PROFILE.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',btoa(bin));
-  if(!window.SewerNative){const blob=new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ROAD_PROFILE.xlsx';a.click();URL.revokeObjectURL(a.href);}
-  roadStatus('تم تجهيز ملف Excel حقيقي بصيغة XLSX.','ok');
- }catch(err){roadStatus('تعذر تصدير Excel: '+err.message,'error');}
-});
-$('roadExportPdf').addEventListener('click',()=>{
- roadSaveCurrent();
- const rows=roadStations.map(st=>{const d=roadValues[st.key]||{};return '<tr><td>'+st.label+'</td>'+roadIds.map(id=>'<td>'+(d[id]===null||d[id]===undefined?'—':roadFmt(d[id]))+'</td>').join('')+'</tr>';}).join('');
- const title='بروفايل أعمال الطرق';
- const body=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;padding:18px;color:#111}h2{text-align:center}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #555;padding:7px;text-align:center}th{background:#eee}@page{size:A4 landscape;margin:12mm}</style></head><body><h2>${title}</h2><p>BM: ${roadVal('roadBM')??'—'} | BS: ${roadVal('roadBS')??'—'} | HI: ${roadHI()??'—'}</p><table><thead><tr><th>المحطة</th><th>الإسفلت</th><th>الكونكريت</th><th>السب بيس</th><th>الجلمود</th></tr></thead><tbody>${rows}</tbody></table></body></html>`
- const win=window.open('','_blank');
- if(!win){roadStatus('اسمح بفتح نافذة التقرير ثم أعد المحاولة.','error');return;}
- win.document.open();win.document.write(body);win.document.close();
- setTimeout(()=>{try{win.focus();win.print();}catch(e){roadStatus('تعذرت طباعة التقرير: '+e.message,'error');}},350);
-});
+
 </script>
  
 <style id="ARKAN_MAP_CONTROLS_RED_YELLOW_RESTORE_V1">
@@ -3250,10 +3222,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  };
 
  Object.assign(dict,{
- 'شبكة الصرف الصحي':'Sewer Network','تصدير كميات الطرق CSV':'Export Road Quantities CSV',
+ 'شبكة الصرف الصحي':'Sewer Network',
  'استيراد وتصدير بروفايل الطريق':'Road Profile Import & Export','استيراد بروفايل PDF':'Import PDF Profile',
- 'استيراد بروفايل Excel':'Import Excel Profile','تصدير البروفايل PDF':'Export Profile PDF',
- 'تصدير البروفايل Excel':'Export Profile Excel','يمكن استيراد جداول Excel مباشرة. استيراد PDF النصي يعتمد على بنية الملف، والملفات المصورة قد تحتاج OCR.':'Excel tables can be imported directly. Text-based PDF import depends on the file structure; scanned files may require OCR.',
+ 'استيراد بروفايل Excel':'Import Excel Profile',
+ 'يمكن استيراد جداول Excel مباشرة. استيراد PDF النصي يعتمد على بنية الملف، والملفات المصورة قد تحتاج OCR.':'Excel tables can be imported directly. Text-based PDF import depends on the file structure; scanned files may require OCR.',
  'اعتماد البيانات المستوردة':'Apply Imported Data','اختر إدخال قراءة واحدة أو منسوب واحد للإسفلت. سيحسب البرنامج المنسوب والقراءة تلقائياً لكل الطبقات الأربع.':'Choose one staff reading or one asphalt elevation. The app automatically calculates elevations and readings for all four layers.',
  'يُحفظ إدخال كل محطة أثناء التنقل بينها، وتُستعاد بياناتها عند الرجوع إليها.':'Each station entry is saved while navigating and restored when you return.',
  'ملاحظة: التحويل يعتمد مرجع WGS84. تأكد من اختيار Zone ونصف الكرة الصحيحين للموقع.':'Note: Conversion uses the WGS84 datum. Make sure the correct Zone and hemisphere are selected.',
