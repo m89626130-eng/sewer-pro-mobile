@@ -5197,7 +5197,35 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
  $('landGpsAcceptBtn')?.addEventListener('click',()=>{if(points.length<3){status('أضف ثلاث نقاط على الأقل قبل اعتماد المضلع.');return;}active=false;const m=map();if(m)m.getCanvas().style.cursor='';const calc=areaAndLengths(true),ring=points.map(p=>[p.lon,p.lat]);ring.push(ring[0]);addCaptureOverlay({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{parcelId:'arkan-original-land-boundary-'+Date.now(),sourceType:'original',label:'حدود الأرض الأصلية',area:calc.area}}]});setLandInputs();$('landGpsFinishBar').hidden=true;$('landGpsCaptureCancel').hidden=true;window.showPage?.('landdivision');$('landGpsLivePanel').hidden=true;status('تم اعتماد المضلع بعدد '+points.length+' نقاط.');});
  $('landGpsClearBtn')?.addEventListener('click',()=>{active=false;const m=map();if(m)m.getCanvas().style.cursor='';clearPins();points=[];$('landGpsFinishBar').hidden=true;$('landGpsLivePanel').hidden=true;$('landGpsCaptureCancel').hidden=true;status('تم إلغاء الرسم ومسح نقاطه فقط.');});
  $('landGpsCaptureCancel')?.addEventListener('click',()=>{active=false;map()?.getCanvas().style&&(map().getCanvas().style.cursor='');clearPins();points=[];$('landGpsFinishBar').hidden=true;$('landGpsLivePanel').hidden=true;$('landGpsCaptureCancel').hidden=true;status('تم إلغاء تحديد الأرض.');});
- const m=map();if(m)m.on('click',e=>{if(!active)return;const p={lat:e.lngLat.lat,lon:e.lngLat.lng};points.push(p);const label=pointName(points.length-1),node=document.createElement('div');node.style.cssText='width:27px;height:27px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008';node.textContent=label;pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));const calc=areaAndLengths(false),msg='تم تحديد '+label+' — عدد النقاط: '+points.length+(calc.edges.length?' — '+calc.edges[calc.edges.length-1]:'')+'. أضف نقطة أخرى أو اضغط ✓ لإنهاء المضلع.';status(msg);$('landGpsLiveText').textContent=msg;});
+ function redrawGpsPins(){
+  clearPins();
+  const m=map();if(!m)return;
+  points.forEach((p,i)=>{
+   const label=pointName(i),node=document.createElement('button');
+   node.type='button';node.textContent=label;node.title='اضغط لحذف النقطة '+label;
+   node.style.cssText='width:29px;height:29px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008;padding:0;cursor:pointer';
+   node.addEventListener('click',ev=>{
+    ev.preventDefault();ev.stopPropagation();
+    if(!active)return;
+    if(!confirm('هل تريد حذف النقطة '+pointName(i)+'؟'))return;
+    points.splice(i,1);
+    redrawGpsPins();
+    areaAndLengths(false);
+    setLandInputs();
+    const msg='تم حذف النقطة. عدد النقاط المتبقية: '+points.length+'. يمكنك متابعة تحديد النقاط.';
+    status(msg);if($('landGpsLiveText'))$('landGpsLiveText').textContent=msg;
+   });
+   pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));
+  });
+ }
+ const m=map();if(m)m.on('click',e=>{
+  if(!active)return;
+  const p={lat:e.lngLat.lat,lon:e.lngLat.lng};points.push(p);
+  redrawGpsPins();
+  const label=pointName(points.length-1),calc=areaAndLengths(false);
+  const msg='تم تحديد '+label+' — عدد النقاط: '+points.length+(calc.edges.length?' — '+calc.edges[calc.edges.length-1]:'')+'. اضغط على أي نقطة لحذفها أو أضف نقطة أخرى.';
+  status(msg);$('landGpsLiveText').textContent=msg;
+ });
  $('landShowOnAerialBtn')?.addEventListener('click',()=>{const fc=window.landSubdivisionGetMapGeoJSON?.();if(!fc||!fc.features?.length){$('landAerialStatus').textContent='أدخل أو استورد نقاط الأرض وحدد مساحات القطع أولاً.';return;}addMapOverlay(fc);$('landAerialStatus').textContent='تم إسقاط حدود القطع والمتبقي على الصورة الجوية بإحداثيات GPS.';window.showPage?.('map');});
 })();
 </script>
