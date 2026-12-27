@@ -1035,6 +1035,22 @@ a{color:#f0a0ae}
 .instruction,.instructions,.guide,.guidance,.hint,.tip,
 [data-guidance],[data-instruction]{display:none!important}
 </style>
+<style id="arkan-android-navigation-safe-space">
+/* Keep every in-app control clear of Android's system navigation bar. */
+@media (max-width: 700px) {
+  html, body { min-height:100%; }
+  body { padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px)) !important; }
+  .container { padding-bottom:calc(92px + env(safe-area-inset-bottom, 0px)) !important; }
+  .page:last-child { margin-bottom:calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
+  #arkanParcelDistribution {
+    bottom:calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height:calc(100vh - 112px - env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .arkan-map-tool-dock {
+    bottom:calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+</style>
 </head><body>
 <header class="topbar"><div class="brand"><div class="logo">AS</div><div><h1>ARKAN SURVEY</h1><p>برنامج المساحة وأعمال البنية التحتية</p></div></div><div class="top-actions no-print"><button class="language-switch" id="languageSwitch" type="button" aria-label="Switch language" title="Switch language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path></svg><span id="languageSwitchText">EN</span></button></div></header>
 <nav class="nav no-print main-nav" id="mainNav" aria-label="القائمة الرئيسية">
