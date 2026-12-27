@@ -2622,11 +2622,10 @@ $('roadApplyImport').addEventListener('click',()=>{
 
 <!-- ARKAN PARCEL DISTRIBUTION V1 -->
 <style id="arkan-parcel-distribution-style">
-#arkanParcelDistribution{position:fixed;right: max(10px,env(safe-area-inset-right));left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:min(760px,calc(100% - 20px));max-height:44vh;overflow-y:auto;overscroll-behavior:contain;z-index:1200;margin:0 auto;padding:12px;border:1px solid #64748b;border-radius:12px;background:#1b2633;color:#f1f5f9;box-shadow:0 -4px 14px #0009;isolation:isolate}
-#map:not(.active) #arkanParcelDistribution{display:none!important}
-#map.active{padding-bottom:48vh}
-#arkanParcelDistribution .apd-actions{position:sticky;bottom:-12px;background:#1b2633;padding:8px 0 2px}
-@media(max-width:600px){#arkanParcelDistribution{left:8px;right:8px;width:auto;bottom:max(8px,env(safe-area-inset-bottom));max-height:46vh;padding:10px}#map.active{padding-bottom:50vh}}
+#arkanParcelDistribution{position:relative;display:block;width:100%;max-width:100%;max-height:none;overflow:visible;margin:14px 0 18px;padding:12px;border:1px solid #64748b;border-radius:12px;background:#1b2633;color:#f1f5f9;box-shadow:0 3px 12px #0005;isolation:isolate;box-sizing:border-box}
+#landdivision:not(.active) #arkanParcelDistribution{display:none!important}
+#arkanParcelDistribution .apd-actions{position:relative;background:#1b2633;padding:8px 0 2px}
+@media(max-width:600px){#arkanParcelDistribution{width:100%;margin:12px 0;padding:10px}}
 #arkanParcelDistribution h3{margin:0 0 10px;font-size:17px}
 #arkanParcelDistribution .apd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #arkanParcelDistribution label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#d8e2ee}
@@ -2644,7 +2643,7 @@ let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
 const types=[['light','عمود إنارة','#16a34a'],['net','عمود نت','#9333ea'],['lighting','عمود ضوئي','#2563eb'],['mixed','متنوع','#f97316']];
 const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['line','خط'],['manual','يدوي']];
 function ensurePanel(){
- const host=$('map');
+ const host=$('landdivision');
  if(!host||$('arkanParcelDistribution'))return;
  const box=document.createElement('section');box.id='arkanParcelDistribution';box.innerHTML=
  '<h3>توزيع العناصر داخل القطعة</h3><div class="apd-grid">'+
@@ -2656,7 +2655,8 @@ function ensurePanel(){
  '<label>البعد عن حافة الحدود (م)<input id="apdInset" type="number" min="0" step="0.1" value="2"></label>'+
  '</div><div class="apd-actions"><button type="button" id="apdGenerate">حساب وتوزيع</button><button type="button" id="apdManual">تحديد يدوي</button><button type="button" id="apdClear">مسح العلامات</button></div>'+
  '<div class="apd-status" id="apdStatus">اختر القطعة بعد إسقاط التقسيم، ثم حدد نوع العنصر وطريقة النشر والمسافات.</div>';
- host.appendChild(box);
+ const parcelAnchor=host.querySelector('.ld-parcel-panel');
+ if(parcelAnchor)parcelAnchor.insertAdjacentElement('afterend',box);else host.appendChild(box);
  $('apdGenerate').addEventListener('click',generate);
  $('apdManual').addEventListener('click',()=>{if(!choosePolygon())return;manualMode=true;$('apdStatus').textContent='انقر داخل حدود القطعة على الصورة الجوية لإضافة المواقع يدوياً. اضغط زر تحديد يدوي مرة أخرى لإنهاء الوضع.';map.getCanvas().style.cursor='crosshair';});
  $('apdClear').addEventListener('click',clearMarkers);
