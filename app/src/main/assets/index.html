@@ -5217,13 +5217,27 @@ html body .map-layer-bar button.active,html body #mainNav button.active{
    node.style.cssText='width:29px;height:29px;border-radius:50%;background:#0757b8;border:2px solid white;color:white;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px #0008;padding:0;cursor:pointer';
    node.addEventListener('click',ev=>{
     ev.preventDefault();ev.stopPropagation();
-    if(!active)return;
-    if(!confirm('هل تريد حذف النقطة '+pointName(i)+'؟'))return;
+    if(node.dataset.deleteReady!=='1'){
+     node.dataset.deleteReady='1';node.textContent='🗑️';
+     node.title='اضغط مرة ثانية لتأكيد حذف النقطة '+label;
+     node.style.background='#dc2626';node.style.width='36px';node.style.height='36px';
+     return;
+    }
     points.splice(i,1);
     redrawGpsPins();
     areaAndLengths(false);
-    setLandInputs();
-    const msg='تم حذف النقطة. عدد النقاط المتبقية: '+points.length+'. يمكنك متابعة تحديد النقاط.';
+    if(!active){
+     const boundary=savedCaptureFeatures.find(f=>f.properties?.sourceType==='original');
+     if(boundary){
+      if(points.length>=3){const ring=points.map(q=>[q.lon,q.lat]);ring.push(ring[0]);boundary.geometry={type:'Polygon',coordinates:[ring]};const calc=areaAndLengths(true);boundary.properties.area=calc.area;}
+      else savedCaptureFeatures=savedCaptureFeatures.filter(f=>f!==boundary);
+      localStorage.setItem('arkan_saved_capture_features',JSON.stringify(savedCaptureFeatures));
+      const src=map()?.getSource('arkanGpsCaptureSource');if(src)src.setData({type:'FeatureCollection',features:savedCaptureFeatures});
+     }
+    }
+    if(points.length>=3)setLandInputs();
+    else if(!active){localStorage.removeItem('arkan_land_gps_points');window.arkanLandGpsAllPoints=[];}
+    const msg='تم حذف النقطة '+label+'. عدد النقاط المتبقية: '+points.length+'.';
     status(msg);if($('landGpsLiveText'))$('landGpsLiveText').textContent=msg;
    });
    pins.push(new maptilersdk.Marker({element:node,anchor:'center'}).setLngLat([p.lon,p.lat]).addTo(m));
