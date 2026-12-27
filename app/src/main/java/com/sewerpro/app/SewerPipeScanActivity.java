@@ -11,6 +11,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.Gravity;
+import android.view.View;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.widget.*;
 import androidx.core.content.FileProvider;
 import com.google.mlkit.vision.common.InputImage;
@@ -30,7 +33,13 @@ public class SewerPipeScanActivity extends Activity {
  private static final Pattern NUM=Pattern.compile("[-+]?[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?");
  @Override public void onCreate(Bundle b){super.onCreate(b);
   getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,8,12,52);root.setBackgroundColor(0xff152231);
+  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,8,12,8);root.setBackgroundColor(0xff152231);
+  final int baseLeft=12,baseTop=8,baseRight=12,baseBottom=8;
+  ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
+   int navBottom=insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+   view.setPadding(baseLeft,baseTop,baseRight,baseBottom+navBottom+(int)(12*getResources().getDisplayMetrics().density));
+   return insets;
+  });
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout content=new LinearLayout(this);content.setOrientation(1);
   TextView title=label("مسح مخطط شبكة الصرف الصحي",20);title.setGravity(Gravity.CENTER);content.addView(title);
@@ -38,21 +47,26 @@ public class SewerPipeScanActivity extends Activity {
   status=label("صوّر المخطط بدقة أو اختر صورة واضحة، ثم اقرأ النص وراجع القيم.",13);content.addView(status);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setWeightSum(3);
   Button cam=button("📷 كاميرا",0xffa3263c),gal=button("🖼️ صورة",0xff285b86),pdf=button("📑 PDF",0xff6a4c93);
-  for(Button actionButton:new Button[]{cam,gal,pdf}){actionButton.setTextSize(15);actionButton.setPadding(8,8,8,8);actionButton.setMinHeight(64);actionButton.setMinWidth(0);actionButton.setMaxLines(1);actionButton.setGravity(Gravity.CENTER);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,64,1);bp.setMargins(4,4,4,4);actions.addView(actionButton,bp);}content.addView(actions);
+  for(Button actionButton:new Button[]{cam,gal,pdf}){styleScannerButton(actionButton);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMargins(4,4,4,4);actions.addView(actionButton,bp);}content.addView(actions);
   LinearLayout range=new LinearLayout(this);start=edit("منهولة البداية MH-01");end=edit("منهولة النهاية MH-05");range.addView(start,new LinearLayout.LayoutParams(0,-2,1));range.addView(end,new LinearLayout.LayoutParams(0,-2,1));content.addView(range);
-  Button read=button("قراءة المخطط واستخراج المناهيل",0xffc77b13);read.setTextSize(15);read.setMinHeight(64);read.setPadding(12,8,12,8);read.setGravity(Gravity.CENTER);content.addView(read,new LinearLayout.LayoutParams(-1,64));
+  Button read=button("قراءة المخطط واستخراج المناهيل",0xffc77b13);styleScannerButton(read);
   content.addView(label("النص المقروء (قابل للتصحيح):",13));raw=edit("النص المستخرج");raw.setMinLines(3);raw.setGravity(Gravity.TOP);raw.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);content.addView(raw,new LinearLayout.LayoutParams(-1,-2));
   content.addView(label("راجع وعدّل الصفوف: اسم المنهول، المسافة من السابق بالمتر، منسوب IL بالمتر",13));rows=edit("MH-01,0,100.000");rows.setMinLines(4);rows.setGravity(Gravity.TOP);rows.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);content.addView(rows,new LinearLayout.LayoutParams(-1,-2));
   scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
   root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  Button approve=button("اعتماد وإرسال إلى جدول المناهيل",0xff27834b);
-  approve.setTextSize(15);approve.setMinHeight(64);approve.setPadding(12,8,12,8);approve.setGravity(Gravity.CENTER);LinearLayout.LayoutParams approveParams=new LinearLayout.LayoutParams(-1,64);approveParams.setMargins(0,8,0,24);root.addView(approve,approveParams);
+  Button approve=button("اعتماد وإرسال إلى جدول المناهيل",0xff27834b);styleScannerButton(approve);
+  LinearLayout bottomActions=new LinearLayout(this);bottomActions.setOrientation(LinearLayout.HORIZONTAL);bottomActions.setGravity(Gravity.CENTER_VERTICAL);bottomActions.setWeightSum(2f);
+  LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(0,-2,1f);actionParams.setMargins(4,6,4,6);
+  bottomActions.addView(approve,new LinearLayout.LayoutParams(actionParams));
+  bottomActions.addView(read,new LinearLayout.LayoutParams(actionParams));
+  root.addView(bottomActions);
   setContentView(root);
   cam.setOnClickListener(v->takePhoto());
   gal.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(i,GALLERY);});
   pdf.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/pdf");startActivityForResult(i,PDF);});
   read.setOnClickListener(v->recognize());approve.setOnClickListener(v->approveRows());
  }
+ private void styleScannerButton(Button b){b.setAllCaps(false);b.setTextColor(0xffffffff);b.setTextSize(14);b.setTypeface(null,android.graphics.Typeface.BOLD);b.setPadding(10,10,10,10);}
  private TextView label(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextColor(-1);t.setTextSize(size);t.setPadding(3,6,3,5);return t;}
  private EditText edit(String hint){EditText e=new EditText(this);e.setTextColor(-1);e.setHintTextColor(0xffaab7c5);e.setHint(hint);e.setTextSize(14);return e;}
  private Button button(String s,int c){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(-1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(c));return b;}
