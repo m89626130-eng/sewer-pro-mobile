@@ -1644,28 +1644,41 @@ function buildUnifiedSewerScreen(){
    const status=document.createElement('span');status.className='section-export-status';status.setAttribute('aria-live','polite');
    bar.append(share,pdf,status);
    pipeModule.appendChild(bar);
-   const sectionData=()=>{
-    const root=pipeModule.querySelector('#pipeRunCard')||pipeModule;
-    const values=[...root.querySelectorAll('input,select,textarea')].map(x=>{
-     const label=x.closest('label')?.innerText||x.getAttribute('aria-label')||x.placeholder||x.name||x.id||'حقل';
-     return label.trim()+': '+(x.value||'—');
-    });
-    return 'ARKAN SURVEY\\nشبكة الصرف الصحي\\nتاريخ التصدير: '+new Date().toLocaleString()+'\\n\\n'+(root.innerText||'')+'\\n\\nالمدخلات:\\n'+values.join('\\n');
+   const esc=s=>String(s??'—').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+   const val=id=>{const e=document.getElementById(id);return e?(e.value||e.textContent||'—').trim():'—';};
+   const tableHtml=(id,title,dropLast=false)=>{
+    const src=document.getElementById(id);if(!src)return '';
+    const clone=src.cloneNode(true);clone.querySelectorAll('tr').forEach(tr=>{if(dropLast&&tr.cells.length>1)tr.deleteCell(tr.cells.length-1);});
+    clone.querySelectorAll('input,select,textarea,button').forEach(el=>{const td=el.closest('td');if(td)td.textContent=el.value||'—';else el.remove();});
+    return '<h2>'+esc(title)+'</h2>'+clone.outerHTML;
    };
-   share.addEventListener('click',()=>{
+   const buildSewerReport=()=>{
+    const projectFields=['rProject','rLocation','rDate','rEngineer','rContractor'];
+    const projectLabels=['اسم المشروع','موقع المشروع','تاريخ التقرير','المهندس المشرف','المقاول'];
+    const meta=projectFields.map((id,i)=>'<tr><th>'+projectLabels[i]+'</th><td>'+esc(val(id))+'</td></tr>').join('');
+    const metrics=[['منسوب البيج مارك BM',val('bm'),'م'],['قراءة الباك سايت BS',val('bs'),'م'],['منسوب الجهاز HI',val('hiOut'),'م'],['طريقة إدخال البايب',val('pipeMode'),''],['قطر البوري',val('pipeDia'),'ملم'],['قراءة/منسوب البايب',val('pipeValue'),'م'],['منسوب المنهول',val('pipeInvertLevel'),'م'],['قراءة الأسفلت',val('asphaltReading'),'م'],['منسوب الأسفلت',val('asphaltLevel'),'م'],['ارتفاع قاعدة المنهولة',val('baseThk'),'سم'],['ارتفاع السبيس',val('spaceThk'),'سم'],['ارتفاع الجلمود',val('gilmoodThk'),'سم'],['الكبسة المحسوبة',val('pipeSocketOut'),'سم'],['إجمالي المسافة',val('pipeRunDistanceOut'),'م'],['عدد البواري',val('pipeRunCountOut'),'بوري'],['فرق المنسوب الكلي',val('pipeRunDropOut'),'م']];
+    const summary=metrics.map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+esc(x[2])+'</td></tr>').join('');
+    const sections=[
+     tableHtml('pipeManholeTable','جدول المناهيل',true),
+     tableHtml('pipeRunResultTable','جدول قراءات البواري والمناهيل',false),
+     tableHtml('layerHeights','قراءات الطبقات',false)
+    ].filter(Boolean).join('');
+    return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير شبكة الصرف الصحي</title><style>@page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#172334;background:#fff;font-size:12pt;line-height:1.5}h1{text-align:center;color:#173d60;margin:0 0 4px}h2{font-size:15pt;color:#173d60;margin:18px 0 8px;border-bottom:2px solid #9aa9b8;padding-bottom:5px}.sub{text-align:center;margin:0 0 18px;color:#526273}.meta,.data{width:100%;border-collapse:collapse;margin:8px 0 16px;table-layout:auto}.meta th,.meta td,.data th,.data td,table th,table td{border:1px solid #8794a3;padding:7px;text-align:center;vertical-align:middle}.meta th,.data th,table th{background:#e8eef4;font-weight:bold}.meta th{text-align:right;width:22%}table{width:100%;border-collapse:collapse;margin:8px 0 16px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}.foot{margin-top:20px;border-top:1px solid #9aa9b8;padding-top:8px;font-size:10pt;color:#526273}.sign{display:flex;justify-content:space-around;margin-top:30px}button,.no-print{display:none!important}</style></head><body><h1>تقرير شبكة الصرف الصحي</h1><p class="sub">ARKAN SURVEY — تقرير بيانات ومدخلات ونتائج الحساب</p><h2>معلومات المشروع</h2><table class="meta">'+meta+'</table><h2>ملخص المدخلات والنتائج الحسابية</h2><table class="data"><thead><tr><th>البيان</th><th>القيمة</th><th>الوحدة</th></tr></thead><tbody>'+summary+'</tbody></table>'+tableHtml('pipeManholeTable','جدول المناهيل',true)+tableHtml('pipeRunResultTable','جدول نتائج حساب البواري',false)+'<h2>قراءات الطبقات</h2><table class="data"><thead><tr><th>البيان</th><th>القراءة</th></tr></thead><tbody>'+[['قراءة البايب',val('layerPipeReading')],['قراءة قاعدة المنهولة',val('layerBaseReading')],['قراءة السبيس',val('layerSpaceReading')],['قراءة الجلمود',val('layerGilmoodReading')],['عمق الحفر',val('layerExcavationReading')]].map(x=>'<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table><div class="sign"><div>توقيع المهندس: ........................</div><div>ختم المقاول: ........................</div></div><div class="foot">تاريخ ووقت إنشاء التقرير: '+esc(new Date().toLocaleString())+'</div></body></html>';
+   };
+   const exportSewerReport=share=>{
     try{
-     if(window.SewerNative&&typeof SewerNative.sharePageAsPdf==='function'){
-      document.body.classList.add('sewer-pipe-print');window.arkanPdfShareCleanup=()=>document.body.classList.remove('sewer-pipe-print');
-      status.textContent='جارٍ إنشاء ملف PDF...';SewerNative.sharePageAsPdf('Sewer_Network_Report.pdf');
-     }else{document.body.classList.add('sewer-pipe-print');window.print();setTimeout(()=>document.body.classList.remove('sewer-pipe-print'),1500);}
-    }catch(e){document.body.classList.remove('sewer-pipe-print');status.textContent='تعذرت مشاركة PDF: '+(e.message||e);}
-   });
-   pdf.addEventListener('click',()=>{
-    document.body.classList.add('sewer-pipe-print');
-    status.textContent='اختر حفظ كملف PDF من نافذة الطباعة.';
-    if(window.SewerNative&&typeof SewerNative.printPage==='function')SewerNative.printPage();else window.print();
-    setTimeout(()=>document.body.classList.remove('sewer-pipe-print'),1500);
-   });
+     const html=buildSewerReport();
+     status.textContent=share?'جارٍ تجهيز تقرير PDF للمشاركة...':'جارٍ تجهيز تقرير PDF للحفظ...';
+     if(window.SewerNative&&typeof SewerNative.exportLandReportHtml==='function'){
+      SewerNative.exportLandReportHtml(html,'Sewer_Network_Data_Report.pdf',!!share);
+     }else{
+      const w=window.open('','_blank');if(!w)throw new Error('اسمح بفتح نافذة التقرير');
+      w.document.open();w.document.write(html);w.document.close();w.onload=()=>w.print();
+     }
+    }catch(e){status.textContent='تعذر إنشاء التقرير: '+(e.message||e);}
+   };
+   share.addEventListener('click',()=>exportSewerReport(true));
+   pdf.addEventListener('click',()=>exportSewerReport(false));
   }
  }
  // Results/report and excavation modules removed from the Sewer Networks section as requested.
