@@ -2611,7 +2611,7 @@ $('roadExportPdf').addEventListener('click',()=>{
 
 <!-- ARKAN PARCEL DISTRIBUTION V1 -->
 <style id="arkan-parcel-distribution-style">
-#arkanParcelDistribution{margin:12px 0;padding:14px;border:1px solid #64748b;border-radius:12px;background:#1b2633;color:#f1f5f9}
+#arkanParcelDistribution{position:sticky;top:0;z-index:1200;margin:8px 0 12px;padding:12px;border:1px solid #64748b;border-radius:12px;background:#1b2633;color:#f1f5f9;box-shadow:0 4px 14px #0006}
 #arkanParcelDistribution h3{margin:0 0 10px;font-size:17px}
 #arkanParcelDistribution .apd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #arkanParcelDistribution label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#d8e2ee}
@@ -2641,7 +2641,7 @@ function ensurePanel(){
  '<label>البعد عن حافة الحدود (م)<input id="apdInset" type="number" min="0" step="0.1" value="2"></label>'+
  '</div><div class="apd-actions"><button type="button" id="apdGenerate">حساب وتوزيع</button><button type="button" id="apdManual">تحديد يدوي</button><button type="button" id="apdClear">مسح العلامات</button></div>'+
  '<div class="apd-status" id="apdStatus">اختر القطعة بعد إسقاط التقسيم، ثم حدد نوع العنصر وطريقة النشر والمسافات.</div>';
- if(mapEl&&mapEl.parentElement===host)mapEl.insertAdjacentElement('afterend',box);else host.appendChild(box);
+ if(mapEl&&mapEl.parentElement===host)mapEl.insertAdjacentElement('beforebegin',box);else host.insertBefore(box,host.firstChild);
  $('apdGenerate').addEventListener('click',generate);
  $('apdManual').addEventListener('click',()=>{if(!choosePolygon())return;manualMode=true;$('apdStatus').textContent='انقر داخل حدود القطعة على الصورة الجوية لإضافة المواقع يدوياً. اضغط زر تحديد يدوي مرة أخرى لإنهاء الوضع.';map.getCanvas().style.cursor='crosshair';});
  $('apdClear').addEventListener('click',clearMarkers);
