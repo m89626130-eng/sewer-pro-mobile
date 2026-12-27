@@ -3137,7 +3137,7 @@ function init(){
   const v={a:read('qtyA'),b:cfg.b?read('qtyB'):1,c:cfg.c?read('qtyC'):1};
   const valid=v.a!==null&&(!cfg.b||v.b!==null)&&(!cfg.c||v.c!==null);
   $('qtyResultLabel').textContent='الكمية المحسوبة ('+cfg.unit+')';
-  $('qtyFormula').textContent=cfg.formula;
+  const formulaEl=$('qtyFormula');if(formulaEl)formulaEl.textContent=cfg.formula;
   $('qtyResult').textContent=valid?fmt(cfg.calc(v))+' '+cfg.unit:'—';
   return valid?{quantity:cfg.calc(v),unit:cfg.unit,values:v}:null;
  }
