@@ -1821,7 +1821,12 @@ function csv(){
 $('pipeMode').addEventListener('change',update);
  ['asphaltReading','asphaltLevel'].forEach(id=>$(id)?.addEventListener('input',update));
 const sewerPages=['dashboard','survey','pipe','base','layers','report'];
-function showPage(page){
+window.__arkanPageStack=window.__arkanPageStack||[];
+window.__arkanCurrentRoute=window.__arkanCurrentRoute||'home';
+function showPage(page,fromBack){
+ const previousRoute=window.__arkanCurrentRoute||'home';
+ if(!fromBack&&page!==previousRoute){window.__arkanPageStack.push(previousRoute);if(window.__arkanPageStack.length>80)window.__arkanPageStack.shift();}
+ window.__arkanCurrentRoute=page;
  const sewerTarget=sewerPages.includes(page)?page:null;
  const pageToShow=sewerTarget?'dashboard':page;
  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===pageToShow));
@@ -2296,7 +2301,7 @@ function saveTextFile(filename,mime,content){
 function printDocument(){if(window.SewerNative && typeof window.SewerNative.printPage==='function'){window.SewerNative.printPage();}else{window.print();}}window.printDocument=printDocument;
 
 
-window.SewerAppBack=function(){if(typeof window.__landReportClose==='function'){window.__landReportClose();return true;}const active=document.querySelector('.page.active');if(!active||active.id==='home')return false;if(sewerPages.includes(active.id)){showPage('infrastructure');return true;}showPage('home');return true;};
+window.SewerAppBack=function(){if(typeof window.__landReportClose==='function'){window.__landReportClose();return true;}const stack=window.__arkanPageStack||[];if(stack.length){const previous=stack.pop();showPage(previous,true);return true;}const active=document.querySelector('.page.active');if(!active||active.id==='home'){const leave=window.confirm('هل تريد الخروج من البرنامج؟');return !leave;}if(sewerPages.includes(active.id)){showPage('infrastructure',true);return true;}showPage('home',true);return true;};
 // Legacy project save/load controls may not exist in the current interface.
 const legacySaveBtn=$('saveBtn');
 if(legacySaveBtn)legacySaveBtn.addEventListener('click',()=>saveTextFile('SEWER_PRO_Project.json','application/json',JSON.stringify(saveData(),null,2)));
