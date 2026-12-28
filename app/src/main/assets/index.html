@@ -2659,7 +2659,7 @@ $('roadApplyImport').addEventListener('click',()=>{
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null;
+let map=null, markers=[], manualMode=false, activePoly=null, activeProps=null, activeGeometryType='Polygon';
 const types=[['light','عمود إنارة','#16a34a'],['net','عمود نت','#9333ea'],['lighting','عمود ضوئي','#2563eb'],['mixed','متنوع','#f97316']];
 const methods=[['square','مربع'],['rectangle','مستطيل'],['triangle','مثلث'],['staggered','صفوف متبادلة'],['circular','دائري'],['boundary','على الحدود'],['path','على المسار'],['line','خط'],['manual','يدوي']];
 function ensurePanel(){
@@ -2690,15 +2690,19 @@ function ensurePanel(){
  $('apdMethod').addEventListener('change',()=>{if($('apdMethod').value==='manual')$('apdStatus').textContent='استخدم زر تحديد يدوي ثم انقر على الخريطة.';});
 }
 function getFeatures(){try{return window.landSubdivisionGetMapGeoJSON?.()?.features||[];}catch(e){return[];}}
+function eligibleFeatures(){return getFeatures().filter(f=>(f.geometry?.type==='Polygon'||f.geometry?.type==='LineString')&&f.properties?.label!=='المتبقي');}
 function refreshParcels(){
- const sel=$('apdParcel');if(!sel)return;const old=sel.value,features=getFeatures().filter(f=>f.geometry?.type==='Polygon'&&f.properties?.label!=='المتبقي');
- sel.innerHTML='<option value="">اختر القطعة</option>'+features.map((f,i)=>'<option value="'+i+'">'+(f.properties?.label||('القطعة '+(i+1)))+'</option>').join('');
+ const sel=$('apdParcel');if(!sel)return;const old=sel.value,features=eligibleFeatures();
+ sel.innerHTML='<option value="">اختر قطعة أو خطاً مفتوحاً</option>'+features.map((f,i)=>'<option value="'+i+'">'+(f.geometry.type==='LineString'?'خط مفتوح — ':'')+(f.properties?.label||((f.geometry.type==='LineString'?'الخط ':'القطعة ')+(i+1)))+'</option>').join('');
  if(old!==''&&features[Number(old)])sel.value=old;
 }
 function choosePolygon(){
- refreshParcels();const i=Number($('apdParcel')?.value);const f=getFeatures().filter(x=>x.geometry?.type==='Polygon'&&x.properties?.label!=='المتبقي')[i];
- if(!f){$('apdStatus').textContent='لم يتم العثور على القطعة. ارجع إلى قسم الأراضي واضغط إسقاط أولاً.';return false;}
- activePoly=f.geometry.coordinates[0].slice(0,-1);activeProps=f.properties||{};return true;
+ refreshParcels();const i=Number($('apdParcel')?.value),f=eligibleFeatures()[i];
+ if(!f){$('apdStatus').textContent='اختر القطعة أو الخط المفتوح من القائمة. إذا لم يظهر، ارسمه واعتمده في قسم الأراضي أولاً.';return false;}
+ activeProps=f.properties||{};activeGeometryType=f.geometry.type;
+ activePoly=activeGeometryType==='Polygon'?f.geometry.coordinates[0].slice(0,-1):f.geometry.coordinates.slice();
+ if(activeGeometryType==='LineString'&&activePoly.length<2){$('apdStatus').textContent='الخط المفتوح يحتاج نقطتين على الأقل.';return false;}
+ return true;
 }
 function clearMarkers(){markers.forEach(m=>m.remove());markers=[];if($('apdStatus'))$('apdStatus').textContent='تم مسح مواقع العناصر من الخريطة.';}
 function localize(ring){
@@ -2709,6 +2713,17 @@ function inside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=
 function segDist(a,b){return Math.hypot(b.x-a.x,b.y-a.y);}
 function pointSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);}
 function insetInside(p,poly,d){if(!inside(p,poly))return false;for(let i=0;i<poly.length;i++)if(pointSeg(p,poly[i],poly[(i+1)%poly.length])<d)return false;return true;}
+function makeLinePoints(path,spacing){
+ const out=[];if(!Array.isArray(path)||path.length<2)return out;
+ let pts=path.map(p=>({x:p.x,y:p.y})),carry=0;
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],len=segDist(a,b);if(len<=0)continue;
+  let d=spacing-carry;
+  while(d<=len+1e-8&&out.length<1500){const t=d/len;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});d+=spacing;}
+  carry=(carry+len)%spacing;
+ }
+ return out;
+}
 function makePoints(poly,method,spacing,rowSpacing,inset){
  const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),out=[];
  const add=p=>{if(out.length<1500&&insetInside(p,poly,inset))out.push(p);};
@@ -2735,9 +2750,10 @@ function generate(){
  if(!map){$('apdStatus').textContent='الخريطة غير جاهزة.';return;}if(!choosePolygon())return;
  const spacing=Math.max(.1,Number($('apdSpacing').value)||20),rows=Math.max(.1,Number($('apdRows').value)||20),inset=Math.max(0,Number($('apdInset').value)||0),method=$('apdMethod').value;
  if(method==='manual'){$('apdStatus').textContent='اختر تحديد يدوي ثم انقر على الخريطة.';return;}
- const tr=localize(activePoly),poly=activePoly.map(tr.to),pts=makePoints(poly,method,spacing,rows,inset);
- if(!pts.length){$('apdStatus').textContent='لم تنتج الطريقة مواقع داخل القطعة. قلل المسافات أو البعد عن الحدود.';return;}
- clearMarkers();pts.forEach(p=>place(tr.from(p)));$('apdStatus').textContent='تم توزيع '+pts.length+' عنصر داخل '+(activeProps.label||'القطعة المحددة')+'.';
+ const tr=localize(activePoly),poly=activePoly.map(tr.to);
+ const pts=activeGeometryType==='LineString'?makeLinePoints(poly,spacing):makePoints(poly,method,spacing,rows,inset);
+ if(!pts.length){$('apdStatus').textContent=activeGeometryType==='LineString'?'لم يتم توزيع عناصر على الخط. تأكد من طول الخط والمسافة بين الأعمدة.':'لم تنتج الطريقة مواقع داخل القطعة. قلل المسافات أو البعد عن الحدود.';return;}
+ clearMarkers();pts.forEach(p=>place(tr.from(p)));$('apdStatus').textContent='تم توزيع '+pts.length+' عنصر '+(activeGeometryType==='LineString'?'على الخط المفتوح ':'داخل ')+(activeProps.label||'المحدد')+'.';
 }
 function start(){
  map=window.arkanSurveyMap||null;ensurePanel();
