@@ -2003,6 +2003,11 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
   const center={x:q.reduce((a,v)=>a+v.x,0)/q.length,y:q.reduce((a,v)=>a+v.y,0)/q.length};
   let h='<g transform="translate('+(500+landPanX)+' '+(310+landPanY)+') scale('+zoom+') rotate('+rotation+') translate(-500 -310)">';
   h+='<g data-land-layer="boundaries"><polygon points="'+q.map(v=>v.x+','+v.y).join(' ')+'" fill="'+(localPaper?'none':'#071b36')+'" stroke="'+(localPaper?'#ffcf24':'#dbeafe')+'" stroke-width="'+(localPaper?Math.max(2.5,landStroke):landStroke)+'" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g>';
+  if(localPaper&&paperMeta&&Array.isArray(paperMeta.vectorSegments)){
+   h+='<g data-paper-vector-details="1" fill="none" stroke="#263238" stroke-width="1.15" vector-effect="non-scaling-stroke">';
+   paperMeta.vectorSegments.forEach(seg=>{if(!Array.isArray(seg)||seg.length!==2)return;const a=seg[0],b=seg[1],x1=ox+a.x*1000*sc,y1=oy-a.y*1000*sc,x2=ox+b.x*1000*sc,y2=oy-b.y*1000*sc;h+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';});
+   h+='</g>';
+  }
   if(shape==='circle'){
    const c={x:ox,y:oy},r=Number($('ldCircleRadius')?.value)||0;
    h+='<line x1="'+c.x+'" y1="'+c.y+'" x2="'+q[0].x+'" y2="'+q[0].y+'" stroke="#e53935" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="'+c.x+'" cy="'+c.y+'" r="4" fill="#fff"/><text x="'+(c.x+9)+'" y="'+(c.y-10)+'" font-size="12" font-weight="700" fill="#fff">المركز O</text><text x="'+(c.x+r*sc*.5)+'" y="'+(c.y-8)+'" font-size="12" fill="#fff" stroke="#071b36" stroke-width="3" paint-order="stroke">r = '+r.toFixed(2)+' m</text>';
@@ -5583,7 +5588,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
 #paperGeoDialog .pg-card{width:min(980px,100%);max-height:96vh;overflow:auto;background:#17283b;color:#f3f7fb;border:1px solid #65778a;border-radius:14px;padding:14px;direction:rtl}
 #paperGeoDialog h2{font-size:19px;margin:0 0 8px;color:#ffe28a}
 #paperGeoDialog .pg-help{font-size:12px;line-height:1.7;color:#c6d3e1;margin:6px 0 12px}
-#paperGeoDialog .pg-zoom-tools{display:flex;gap:6px;justify-content:center;margin:6px 0}#paperGeoDialog .pg-canvas-wrap{width:100%;max-height:48vh;overflow:auto;background:#0b1420;border:1px solid #63778b;border-radius:9px;touch-action:pan-x pan-y}#paperGeoDialog .pg-preview{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:transparent;touch-action:none;user-select:none}#paperGeoDialog .pg-canvas-wrap{cursor:grab;overscroll-behavior:contain}#paperGeoDialog .pg-status{line-height:1.8}
+#paperGeoDialog .pg-zoom-tools{display:flex;gap:6px;justify-content:center;margin:6px 0}#paperGeoDialog .pg-canvas-wrap{width:100%;max-height:48vh;overflow:auto;background:#fff;border:1px solid #63778b;border-radius:9px;touch-action:pan-x pan-y}#paperGeoDialog .pg-preview{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:transparent;touch-action:none;user-select:none}#paperGeoDialog .pg-canvas-wrap{cursor:grab;overscroll-behavior:contain}#paperGeoDialog .pg-status{line-height:1.8}
 #paperGeoDialog .pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #paperGeoDialog .pg-row{display:grid;grid-template-columns:48px 1fr 1fr 1fr;gap:6px;align-items:center;background:#26394d;border-radius:8px;padding:7px}
 #paperGeoDialog input,#paperGeoDialog select{min-width:0;width:100%;height:37px;border:1px solid #73869a;border-radius:7px;background:#fff;color:#152538;padding:5px;font-size:12px}
@@ -5632,6 +5637,22 @@ function detectParcelVertices(image){
  let area=poly.reduce((z,p,i)=>z+p[0]*poly[(i+1)%poly.length][1]-poly[(i+1)%poly.length][0]*p[1],0);if(area<0)poly.reverse();
  return poly.map(p=>[p[0]/scale,p[1]/scale]);
 }
+function vectorizePaperImage(image){
+ const maxW=760,scale=Math.min(1,maxW/image.width),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
+ const data=g.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h),hist=new Uint32Array(256);let total=0;
+ for(let i=0;i<gray.length;i++){const k=i*4,v=Math.round(.299*data[k]+.587*data[k+1]+.114*data[k+2]);gray[i]=v;hist[v]++;total+=v;}
+ let threshold=170,best=Infinity,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let wb=0,sb=0,maxVar=-1;
+ for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=gray.length-wb;if(!wf)break;sb+=i*hist[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>maxVar){maxVar=v;threshold=Math.min(205,Math.max(90,i));}}
+ const ink=(x,y)=>gray[y*w+x]<threshold;
+ const seg=[],minLen=Math.max(5,Math.round(Math.min(w,h)*.009)),step=2;
+ for(let y=1;y<h-1;y+=step){let x=1;while(x<w-1){while(x<w-1&&!ink(x,y))x++;const a=x;while(x<w-1&&ink(x,y))x++;if(x-a>=minLen)seg.push([[a/scale,y/scale],[(x-1)/scale,y/scale]]);}}
+ for(let x=1;x<w-1;x+=step){let y=1;while(y<h-1){while(y<h-1&&!ink(x,y))y++;const a=y;while(y<h-1&&ink(x,y))y++;if(y-a>=minLen)seg.push([[x/scale,a/scale],[x/scale,(y-1)/scale]]);}}
+ // Deduplicate near-identical scan lines and discard isolated image-border artifacts.
+ const seen=new Set(),out=[];for(const q of seg){const a=q[0],b=q[1],key=[Math.round(a[0]/3),Math.round(a[1]/3),Math.round(b[0]/3),Math.round(b[1]/3)].join(':');if(seen.has(key))continue;seen.add(key);out.push(q);}
+ return out.slice(0,18000);
+}
+
 function detectCorners(image){
  const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
  c.width=Math.max(1,Math.round(image.width*sc));c.height=Math.max(1,Math.round(image.height*sc));
@@ -5647,7 +5668,7 @@ function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
  state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);renderEditor();
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);state.vectorSegments=vectorizePaperImage(img);renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
 }
 function renderEditor(){
@@ -5667,7 +5688,7 @@ function renderEditor(){
   const minX=Math.min(...verts.map(p=>p[0])),maxX=Math.max(...verts.map(p=>p[0])),minY=Math.min(...verts.map(p=>p[1])),maxY=Math.max(...verts.map(p=>p[1]));
   const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY);
   const uniformSpan=Math.max(spanX,spanY,1);const normalized=verts.map(p=>({x:(p[0]-minX)/uniformSpan,y:(p[1]-minY)/uniformSpan}));
-  const draft={dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
+  const draft={dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),vectorSegments:(state.vectorSegments||[]).map(q=>q.map(v=>({x:(v[0]-minX)/uniformSpan,y:(v[1]-minY)/uniformSpan}))),vectorCount:(state.vectorSegments||[]).length,cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
   try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));localStorage.removeItem('arkan_land_gps_points');}
   catch(e){status('تعذر حفظ مسودة المخطط؛ مساحة التخزين غير كافية.');return;}
   if(typeof window.showPage==='function')window.showPage('landdivision');
@@ -5698,15 +5719,16 @@ function renderEditor(){
 }
 function exportVectorDXF(){
  try{
-  const p=state&&state.parcelVertices;if(!Array.isArray(p)||p.length<3)throw new Error('لم يتم اكتشاف حدود أرض مغلقة قابلة للتحويل.');
-  const idx=Number($('pgScaleSide')?.value||0),known=Number($('pgScaleLength')?.value||0);if(!(known>0))throw new Error('أدخل طول ضلع معروف بالمتر لمعايرة مقياس الرسم.');
-  const a=p[idx],b=p[(idx+1)%p.length],pixelLength=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!(pixelLength>0))throw new Error('الضلع المرجعي غير صالح.');
-  const scale=known/pixelLength,origin=p[0],pts=p.map(v=>({x:(v[0]-origin[0])*scale,y:(origin[1]-v[1])*scale})),names=pts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),fmt=v=>Number(v).toFixed(6);
-  let d='0\\nSECTION\\n2\\nHEADER\\n9\\n$INSUNITS\\n70\\n6\\n0\\nENDSEC\\n0\\nSECTION\\n2\\nENTITIES\\n';
-  d+='0\\nLWPOLYLINE\\n8\\nLAND_BOUNDARY\\n90\\n'+pts.length+'\\n70\\n1\\n';pts.forEach(v=>{d+='10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n';});
-  pts.forEach((v,i)=>{d+='0\\nCIRCLE\\n8\\nLAND_POINTS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n30\\n0\\n40\\n0.08\\n';d+='0\\nTEXT\\n8\\nPOINT_LABELS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y+0.18)+'\\n30\\n0\\n40\\n0.16\\n1\\n'+names[i]+'\\n';});
-  pts.forEach((v,i)=>{const q=pts[(i+1)%pts.length],mx=(v.x+q.x)/2,my=(v.y+q.y)/2,len=Math.hypot(q.x-v.x,q.y-v.y);d+='0\\nTEXT\\n8\\nDIMENSIONS\\n10\\n'+fmt(mx)+'\\n20\\n'+fmt(my+0.12)+'\\n30\\n0\\n40\\n0.12\\n1\\n'+fmt(len)+' m\\n';});
-  d+='0\\nENDSEC\\n0\\nEOF\\n';saveTextFile('SEWER_PRO_PaperPlan_Vector.dxf','application/dxf',d);status('تم تجهيز DXF بطبقات مستقلة للحدود والنقاط والتسميات والأبعاد. عايرت المقياس على الضلع '+names[idx]+'–'+names[(idx+1)%names.length]+' بطول '+known+' م.');
+  const p=state&&state.parcelVertices||[],segments=state&&state.vectorSegments||[];
+  if(!segments.length&&!Array.isArray(p))throw new Error('لا توجد عناصر متجهة للتصدير.');
+  const idx=Number($('pgScaleSide')?.value||0),known=Number($('pgScaleLength')?.value||0),a=p[idx],b=p[(idx+1)%Math.max(1,p.length)];
+  const pxLen=p.length>1?Math.hypot(b[0]-a[0],b[1]-a[1]):0,scale=known>0&&pxLen>0?known/pxLen:1,origin=p[0]||[0,0],fmt=v=>Number(v).toFixed(4);
+  const xy=v=>({x:(v[0]-origin[0])*scale,y:(origin[1]-v[1])*scale});
+  let d='0\\nSECTION\\n2\\nHEADER\\n9\\n$INSUNITS\\n70\\n'+(known>0?6:0)+'\\n0\\nENDSEC\\n0\\nSECTION\\n2\\nENTITIES\\n';
+  if(p.length>=3){const pts=p.map(xy);d+='0\\nLWPOLYLINE\\n8\\nLAND_BOUNDARY\\n90\\n'+pts.length+'\\n70\\n1\\n';pts.forEach(v=>{d+='10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n';});pts.forEach((v,i)=>{const nm=i<26?String.fromCharCode(65+i):'P'+(i+1);d+='0\\nCIRCLE\\n8\\nLAND_POINTS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n30\\n0\\n40\\n'+fmt(Math.max(.5,scale*3))+'\\n0\\nTEXT\\n8\\nPOINT_LABELS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y+Math.max(1,scale*5))+'\\n30\\n0\\n40\\n'+fmt(Math.max(1,scale*4))+'\\n1\\n'+nm+'\\n';});}
+  segments.forEach(q=>{const u=xy(q[0]),v=xy(q[1]);if(Math.hypot(v.x-u.x,v.y-u.y)<.01)return;d+='0\\nLINE\\n8\\nPLAN_DETAILS\\n10\\n'+fmt(u.x)+'\\n20\\n'+fmt(u.y)+'\\n30\\n0\\n11\\n'+fmt(v.x)+'\\n21\\n'+fmt(v.y)+'\\n31\\n0\\n';});
+  d+='0\\nENDSEC\\n0\\nEOF\\n';saveTextFile('SEWER_PRO_FullPlan_Vector.dxf','application/dxf',d);
+  status('تم تصدير '+segments.length+' مقطع خطي متجهي'+(p.length>=3)+' إلى DXF. '+(known>0?'الوحدات مترية حسب الضلع المرجعي.':'التصدير بوحدات الصورة؛ أدخل طول ضلع معروف للحصول على مقياس متري.'));
  }catch(e){status('تعذر تصدير DXF: '+e.message);}
 }
 function updateParcelMetrics(){
@@ -5724,7 +5746,7 @@ function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-ro
 function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
 function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
 function drawCanvas(){
- if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);if(state.showPaperBackground){const temp=document.createElement('canvas');temp.width=canvas.width;temp.height=canvas.height;const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(img,0,0,temp.width,temp.height);try{const frame=tctx.getImageData(0,0,temp.width,temp.height),px=frame.data;for(let k=0;k<px.length;k+=4){const hi=Math.max(px[k],px[k+1],px[k+2]),lo=Math.min(px[k],px[k+1],px[k+2]);if(hi>238&&hi-lo<22){px[k+3]=0;}}tctx.putImageData(frame,0,0);}catch(_){}ctx.drawImage(temp,0,0); }
+ if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);if(state.showPaperBackground){const temp=document.createElement('canvas');temp.width=canvas.width;temp.height=canvas.height;const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(img,0,0,temp.width,temp.height);try{const frame=tctx.getImageData(0,0,temp.width,temp.height),px=frame.data;for(let k=0;k<px.length;k+=4){const hi=Math.max(px[k],px[k+1],px[k+2]),lo=Math.min(px[k],px[k+1],px[k+2]);if(hi>238&&hi-lo<22){px[k+3]=0;}}tctx.putImageData(frame,0,0);}catch(_){}ctx.drawImage(temp,0,0); }
  // Show parcel corners only; sheet corners are not land corners.
  if(state.parcelVertices&&state.parcelVertices.length>=3){
   ctx.beginPath();state.parcelVertices.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#ffcf33';ctx.lineWidth=Math.max(4,canvas.width/220);ctx.stroke();
@@ -5798,7 +5820,7 @@ function commit(){
  const stored={corners:coords,feature,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:utm,sideLengths:edges,cornerAngles:angles,area,perimeter,cornerNames:names};
  try{localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){status('تعذر حفظ بيانات حدود القطعة.');return;}
  applyCommitted(stored);$('paperGeoDialog')?.remove();
- const summary='تم إرسال حدود القطعة فقط إلى الخريطة — المساحة: '+area.toFixed(2)+' م² — المحيط: '+perimeter.toFixed(2)+' م — '+names.map((n,i)=>n+': '+angles[i].toFixed(1)+'°').join('، ');
+ const summary='تم إرسال حدود القطعة والتفاصيل المتجهة ('+(state.vectorSegments||[]).length+' خط) إلى الخريطة — المساحة: '+area.toFixed(2)+' م² — المحيط: '+perimeter.toFixed(2)+' م — '+names.map((n,i)=>n+': '+angles[i].toFixed(1)+'°').join('، ');
  const st=$('mapStatus');if(st)st.textContent=summary;alert(summary);
  window.dispatchEvent(new CustomEvent('arkanPaperPlanCommitted',{detail:stored}));
 }
