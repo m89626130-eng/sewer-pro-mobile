@@ -74,6 +74,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     private volatile float calibrationBias = Float.NaN;
     private String geometryJson = "{}";
     private String targetPointName = "";
+    private boolean openLineGeometry = false;
     private int utmZone = 38;
     private boolean utmSouth = false;
     private int targetPointIndex = -1;
@@ -196,7 +197,8 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
             utmSouth = "S".equalsIgnoreCase(root.optString("hemisphere", "N"));
             targetPointName = root.optString("targetName", "");
             JSONArray points = root.optJSONArray("points");
-            if (points == null || points.length() < 3) throw new IllegalArgumentException("أدخل إحداثيات ثلاث نقاط على الأقل.");
+            if (points == null || points.length() < 1) throw new IllegalArgumentException("أدخل إحداثية واحدة على الأقل.");
+            openLineGeometry = root.optBoolean("openLine", points.length() == 2);
             double e0 = points.getJSONObject(0).getDouble("e");
             double n0 = points.getJSONObject(0).getDouble("n");
             for (int i = 0; i < points.length(); i++) {
@@ -710,6 +712,24 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
         Matrix.multiplyMM(mvpMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
         Matrix.multiplyMM(mvpMatrix, 0, mvpMatrix, 0, modelMatrix, 0);
 
+        if (localPoints.size() == 1) {
+            float[] p = localPoints.get(0); float d = 0.28f;
+            float[] cross = {p[0]-d,0.06f,p[2], p[0]+d,0.06f,p[2], p[0],0.06f,p[2]-d, p[0],0.06f,p[2]+d};
+            drawLines(cross, GLES20.GL_LINES, 1f, 0.78f, 0.08f, 1f, 5f);
+            return;
+        }
+        if (openLineGeometry || localPoints.size() == 2) {
+            float[] path = new float[localPoints.size() * 3];
+            for (int i = 0; i < localPoints.size(); i++) {
+                float[] p = localPoints.get(i);
+                path[i*3] = p[0]; path[i*3+1] = 0.05f; path[i*3+2] = p[2];
+                float d = 0.20f;
+                float[] cross = {p[0]-d,0.07f,p[2], p[0]+d,0.07f,p[2], p[0],0.07f,p[2]-d, p[0],0.07f,p[2]+d};
+                drawLines(cross, GLES20.GL_LINES, 1f, 0.82f, 0.08f, 1f, 4f);
+            }
+            drawLines(path, GLES20.GL_LINE_STRIP, 1f, 0.78f, 0.08f, 1f, 4f);
+            return;
+        }
         float[] perimeter = new float[localPoints.size() * 3];
         for (int i = 0; i < localPoints.size(); i++) {
             float[] p = localPoints.get(i);
@@ -789,7 +809,7 @@ public class ArLandActivity extends Activity implements GLSurfaceView.Renderer, 
     // remain registered to the live AR camera as the device moves.
     private void updateScreenOverlay() {
         if (arOverlay == null || originAnchor == null ||
-                originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 3) {
+                originAnchor.getTrackingState() != TrackingState.TRACKING || localPoints.size() < 2) {
             if (arOverlay != null) arOverlay.clearData();
             return;
         }
