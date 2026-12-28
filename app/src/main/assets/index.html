@@ -5638,21 +5638,45 @@ function detectParcelVertices(image){
  return poly.map(p=>[p[0]/scale,p[1]/scale]);
 }
 function vectorizePaperImage(image){
- const maxW=760,scale=Math.min(1,maxW/image.width),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
- const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
- const data=g.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h),hist=new Uint32Array(256);let total=0;
- for(let i=0;i<gray.length;i++){const k=i*4,v=Math.round(.299*data[k]+.587*data[k+1]+.114*data[k+2]);gray[i]=v;hist[v]++;total+=v;}
- let threshold=170,best=Infinity,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let wb=0,sb=0,maxVar=-1;
- for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=gray.length-wb;if(!wf)break;sb+=i*hist[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>maxVar){maxVar=v;threshold=Math.min(205,Math.max(90,i));}}
- const ink=(x,y)=>gray[y*w+x]<threshold;
- const seg=[],minLen=Math.max(5,Math.round(Math.min(w,h)*.009)),step=2;
- for(let y=1;y<h-1;y+=step){let x=1;while(x<w-1){while(x<w-1&&!ink(x,y))x++;const a=x;while(x<w-1&&ink(x,y))x++;if(x-a>=minLen)seg.push([[a/scale,y/scale],[(x-1)/scale,y/scale]]);}}
- for(let x=1;x<w-1;x+=step){let y=1;while(y<h-1){while(y<h-1&&!ink(x,y))y++;const a=y;while(y<h-1&&ink(x,y))y++;if(y-a>=minLen)seg.push([[x/scale,a/scale],[x/scale,(y-1)/scale]]);}}
- // Deduplicate near-identical scan lines and discard isolated image-border artifacts.
- const seen=new Set(),out=[];for(const q of seg){const a=q[0],b=q[1],key=[Math.round(a[0]/3),Math.round(a[1]/3),Math.round(b[0]/3),Math.round(b[1]/3)].join(':');if(seen.has(key))continue;seen.add(key);out.push(q);}
- return out.slice(0,18000);
+ const maxSide=760,scale=Math.min(1,maxSide/Math.max(image.width,image.height)),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
+ const rgba=g.getImageData(0,0,w,h).data,n=w*h,gray=new Uint8Array(n),hist=new Uint32Array(256);
+ for(let i=0;i<n;i++){const k=i*4;gray[i]=Math.round(.299*rgba[k]+.587*rgba[k+1]+.114*rgba[k+2]);hist[gray[i]]++;}
+ let total=0;for(let i=0;i<256;i++)total+=i*hist[i];
+ let wb=0,sb=0,maxVar=-1,threshold=165;
+ for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hist[i];const d=sb/wb-(total-sb)/wf,v=wb*wf*d*d;if(v>maxVar){maxVar=v;threshold=Math.max(80,Math.min(210,i));}}
+ const ink=new Uint8Array(n);
+ // Otsu threshold with a local contrast guard; white paper becomes transparent in the vector output.
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x,v=gray[k];if(v<threshold&&v<Math.min(gray[k-1],gray[k+1],gray[k-w],gray[k+w])+28)ink[k]=1;}
+ // Remove isolated specks while retaining small dimension marks and text strokes.
+ for(let pass=0;pass<1;pass++){const clean=ink.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x;if(!ink[k])continue;let count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)count+=ink[k+dy*w+dx];if(count===0)clean[k]=0;}ink.set(clean);}
+ // Zhang-Suen thinning: turn thick raster strokes into centerline pixels.
+ const neighbors=(k)=>[k-w,k-w+1,k+1,k+w+1,k+w,k+w-1,k-1,k-w-1];
+ for(let iter=0;iter<18;iter++){let changed=0;for(let phase=0;phase<2;phase++){const del=[];for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x;if(!ink[k])continue;const p=neighbors(k),v=p.map(q=>ink[q]),B=v.reduce((a,b)=>a+b,0);if(B<2||B>6)continue;let A=0;for(let j=0;j<8;j++)if(!v[j]&&v[(j+1)%8])A++;if(A!==1)continue;if(phase===0?(v[0]*v[2]*v[4]||v[2]*v[4]*v[6]):(v[0]*v[2]*v[6]||v[0]*v[4]*v[6]))continue;del.push(k);}for(const k of del)ink[k]=0;changed+=del.length;}if(!changed)break;}
+ const degree=new Uint8Array(n),adj=(k)=>{const x=k%w,y=(k/w)|0,out=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<1||yy<1||xx>=w-1||yy>=h-1)continue;const q=yy*w+xx;if(!ink[q])continue;if(dx&&dy&&(ink[y*w+xx]||ink[yy*w+x]))continue;out.push(q);}return out;};
+ const pixels=[];for(let k=0;k<n;k++)if(ink[k]){const a=adj(k);degree[k]=a.length;pixels.push(k);}
+ const visited=new Set(),paths=[];
+ const edgeKey=(a,b)=>a<b?a+":"+b:b+":"+a;
+ function trace(seed,next){const path=[seed];let prev=seed,cur=next;visited.add(edgeKey(prev,cur));let guard=0;while(guard++<n){path.push(cur);if(degree[cur]!==2)break;const opts=adj(cur).filter(q=>q!==prev);if(!opts.length)break;const q=opts[0];if(visited.has(edgeKey(cur,q))){if(q===seed)path.push(q);break;}visited.add(edgeKey(cur,q));prev=cur;cur=q;if(cur===seed){path.push(cur);break;}}return path;}
+ for(const k of pixels){if(degree[k]===2)continue;for(const q of adj(k)){if(!visited.has(edgeKey(k,q))){const p=trace(k,q);if(p.length>2)paths.push(p);}}}
+ // Closed loops have no endpoint/junction; start tracing each unvisited loop explicitly.
+ for(const k of pixels){for(const q of adj(k)){if(!visited.has(edgeKey(k,q))){const p=trace(k,q);if(p.length>5)paths.push(p);}}}
+ const rdp=(pts,eps)=>{if(pts.length<3)return pts;const a=pts[0],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy;let best=0,at=-1;for(let i=1;i<pts.length-1;i++){const t=den?Math.max(0,Math.min(1,((pts[i][0]-a[0])*dx+(pts[i][1]-a[1])*dy)/den)):0,d=Math.hypot(pts[i][0]-a[0]-t*dx,pts[i][1]-a[1]-t*dy);if(d>best){best=d;at=i;}}if(best<=eps)return [a,b];const l=rdp(pts.slice(0,at+1),eps),r=rdp(pts.slice(at),eps);return l.slice(0,-1).concat(r);};
+ const entities=[],segments=[];let serial=0;
+ for(const raw of paths){if(raw.length<7)continue;let pts=raw.map(k=>[(k%w)/scale,((k/w)|0)/scale]);const closed=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1])<5/scale;if(closed)pts[pts.length-1]=pts[0].slice();const simp=rdp(pts,1.25/scale);if(simp.length<2)continue;
+  const core=closed?simp.slice(0,-1):simp,center=core.reduce((a,p)=>[a[0]+p[0]/core.length,a[1]+p[1]/core.length],[0,0]),radii=core.map(p=>Math.hypot(p[0]-center[0],p[1]-center[1])),mean=radii.reduce((a,b)=>a+b,0)/Math.max(1,radii.length),sd=Math.sqrt(radii.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,radii.length));
+  const chord=simp.length>2?Math.max(...simp.slice(1,-1).map(p=>{const a=simp[0],b=simp[simp.length-1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;return Math.abs(dy*p[0]-dx*p[1]+b[0]*a[1]-b[1]*a[0])/d;})):0;
+  let ent;if(closed&&mean>2&&sd/mean<.075){ent={type:'CIRCLE',center,radius:mean,layer:'PAPER_CIRCLES'};}
+  else if(mean>4&&sd/mean<.055&&simp.length>=5){ent={type:'ARC',points:simp,center,radius:mean,layer:'PAPER_ARCS'};}
+  else if(chord<2.0/scale&&simp.length>=2){ent={type:'LINE',points:[simp[0],simp[simp.length-1]],layer:'PAPER_LINES'};segments.push(ent.points);}
+  else{ent={type:'POLYLINE',points:simp,closed,layer:'PAPER_POLYLINES'};for(let i=1;i<simp.length;i++)segments.push([simp[i-1],simp[i]]);}
+  ent.id='V'+(++serial);entities.push(ent);
+ }
+ // Preserve a conservative fallback if thinning did not produce connected traces.
+ if(!entities.length){for(let y=2;y<h-2;y+=3){let x=2;while(x<w-2){while(x<w-2&&!ink[y*w+x])x++;const a=x;while(x<w-2&&ink[y*w+x])x++;if(x-a>Math.max(8,w*.012)){const q=[[a/scale,y/scale],[(x-1)/scale,y/scale]];segments.push(q);entities.push({id:'V'+(++serial),type:'LINE',points:q,layer:'PAPER_LINES'});}}}}
+ return {segments:segments.slice(0,18000),entities:entities.slice(0,12000)};
 }
-
 function detectCorners(image){
  const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
  c.width=Math.max(1,Math.round(image.width*sc));c.height=Math.max(1,Math.round(image.height*sc));
@@ -5668,7 +5692,7 @@ function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
  state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);state.vectorSegments=vectorizePaperImage(img);renderEditor();
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
 }
 function renderEditor(){
