@@ -5688,7 +5688,7 @@ function renderEditor(){
   const minX=Math.min(...verts.map(p=>p[0])),maxX=Math.max(...verts.map(p=>p[0])),minY=Math.min(...verts.map(p=>p[1])),maxY=Math.max(...verts.map(p=>p[1]));
   const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY);
   const uniformSpan=Math.max(spanX,spanY,1);const normalized=verts.map(p=>({x:(p[0]-minX)/uniformSpan,y:(p[1]-minY)/uniformSpan}));
-  const draft={dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),vectorSegments:(state.vectorSegments||[]).map(q=>q.map(v=>({x:(v[0]-minX)/uniformSpan,y:(v[1]-minY)/uniformSpan}))),vectorCount:(state.vectorSegments||[]).length,cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
+  const draft={dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,sourceWidth:state.width,sourceHeight:state.height,vertices:normalized,vertexPixels:verts.map(p=>p.slice()),vectorSegments:(state.vectorSegments||[]).map(q=>q.map(v=>({x:(v[0]-minX)/uniformSpan,y:(v[1]-minY)/uniformSpan}))),entities:(state.vectorSegments||[]).map((q,i)=>({id:'L'+(i+1),type:'LINE',layer:'PAPER_LINES',points:q.map(v=>({x:(v[0]-minX)/uniformSpan,y:(v[1]-minY)/uniformSpan}))})).concat(($('pgDimensions').value||'').trim()?[{id:'T1',type:'TEXT',layer:'PLAN_TEXT',text:$('pgDimensions').value.trim(),point:{x:0,y:0}}]:[]),vectorCount:(state.vectorSegments||[]).length,cornerNames:verts.map((_,i)=>i<26?String.fromCharCode(65+i):'P'+(i+1)),scaleKnown:false,georeferenced:false,importedToEngineering:true,updated:Date.now()};
   try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));localStorage.removeItem('arkan_land_gps_points');}
   catch(e){status('تعذر حفظ مسودة المخطط؛ مساحة التخزين غير كافية.');return;}
   if(typeof window.showPage==='function')window.showPage('landdivision');
@@ -5720,15 +5720,18 @@ function renderEditor(){
 function exportVectorDXF(){
  try{
   const p=state&&state.parcelVertices||[],segments=state&&state.vectorSegments||[];
-  if(!segments.length&&!Array.isArray(p))throw new Error('لا توجد عناصر متجهة للتصدير.');
+  if(!p.length&&!segments.length)throw new Error('لا توجد عناصر هندسية قابلة للتصدير.');
   const idx=Number($('pgScaleSide')?.value||0),known=Number($('pgScaleLength')?.value||0),a=p[idx],b=p[(idx+1)%Math.max(1,p.length)];
   const pxLen=p.length>1?Math.hypot(b[0]-a[0],b[1]-a[1]):0,scale=known>0&&pxLen>0?known/pxLen:1,origin=p[0]||[0,0],fmt=v=>Number(v).toFixed(4);
   const xy=v=>({x:(v[0]-origin[0])*scale,y:(origin[1]-v[1])*scale});
-  let d='0\\nSECTION\\n2\\nHEADER\\n9\\n$INSUNITS\\n70\\n'+(known>0?6:0)+'\\n0\\nENDSEC\\n0\\nSECTION\\n2\\nENTITIES\\n';
-  if(p.length>=3){const pts=p.map(xy);d+='0\\nLWPOLYLINE\\n8\\nLAND_BOUNDARY\\n90\\n'+pts.length+'\\n70\\n1\\n';pts.forEach(v=>{d+='10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n';});pts.forEach((v,i)=>{const nm=i<26?String.fromCharCode(65+i):'P'+(i+1);d+='0\\nCIRCLE\\n8\\nLAND_POINTS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y)+'\\n30\\n0\\n40\\n'+fmt(Math.max(.5,scale*3))+'\\n0\\nTEXT\\n8\\nPOINT_LABELS\\n10\\n'+fmt(v.x)+'\\n20\\n'+fmt(v.y+Math.max(1,scale*5))+'\\n30\\n0\\n40\\n'+fmt(Math.max(1,scale*4))+'\\n1\\n'+nm+'\\n';});}
-  segments.forEach(q=>{const u=xy(q[0]),v=xy(q[1]);if(Math.hypot(v.x-u.x,v.y-u.y)<.01)return;d+='0\\nLINE\\n8\\nPLAN_DETAILS\\n10\\n'+fmt(u.x)+'\\n20\\n'+fmt(u.y)+'\\n30\\n0\\n11\\n'+fmt(v.x)+'\\n21\\n'+fmt(v.y)+'\\n31\\n0\\n';});
-  d+='0\\nENDSEC\\n0\\nEOF\\n';saveTextFile('SEWER_PRO_FullPlan_Vector.dxf','application/dxf',d);
-  status('تم تصدير '+segments.length+' مقطع خطي متجهي'+(p.length>=3)+' إلى DXF. '+(known>0?'الوحدات مترية حسب الضلع المرجعي.':'التصدير بوحدات الصورة؛ أدخل طول ضلع معروف للحصول على مقياس متري.'));
+  let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n'+(known>0?6:0)+'\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n5\n';
+  [['LAND_BOUNDARY',7],['LAND_POINTS',2],['POINT_LABELS',2],['PAPER_LINES',7],['PLAN_TEXT',3]].forEach(v=>{d+='0\nLAYER\n2\n'+v[0]+'\n70\n0\n62\n'+v[1]+'\n6\nCONTINUOUS\n';});
+  d+='0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
+  if(p.length>=3){const pts=p.map(xy);d+='0\nLWPOLYLINE\n8\nLAND_BOUNDARY\n90\n'+pts.length+'\n70\n1\n';pts.forEach(v=>{d+='10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n';});pts.forEach((v,i)=>{const nm=i<26?String.fromCharCode(65+i):'P'+(i+1);d+='0\nCIRCLE\n8\nLAND_POINTS\n10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n30\n0\n40\n'+fmt(Math.max(.5,scale*3))+'\n0\nTEXT\n8\nPOINT_LABELS\n10\n'+fmt(v.x)+'\n20\n'+fmt(v.y+Math.max(1,scale*5))+'\n30\n0\n40\n'+fmt(Math.max(1,scale*4))+'\n1\n'+nm+'\n';});}
+  segments.forEach(q=>{const u=xy(q[0]),v=xy(q[1]);if(Math.hypot(v.x-u.x,v.y-u.y)<.01)return;d+='0\nLINE\n8\nPAPER_LINES\n10\n'+fmt(u.x)+'\n20\n'+fmt(u.y)+'\n30\n0\n11\n'+fmt(v.x)+'\n21\n'+fmt(v.y)+'\n31\n0\n';});
+  const note=String($('pgDimensions')?.value||'').trim();if(note){d+='0\nTEXT\n8\nPLAN_TEXT\n10\n0\n20\n0\n30\n0\n40\n'+fmt(Math.max(2,scale*4))+'\n1\n'+note.replace(/[\r\n]+/g,' ')+'\n';}
+  d+='0\nENDSEC\n0\nEOF\n';saveTextFile('SEWER_PRO_FullPlan_Vector.dxf','application/dxf',d);
+  status('تم تصدير '+segments.length+' مقطع LINE وحدود القطعة ونصوصها إلى DXF. '+(known>0?'المقياس مترّي حسب الضلع المرجعي.':'الوحدات محلية/بكسل؛ لا توجد معايرة مترية.'));
  }catch(e){status('تعذر تصدير DXF: '+e.message);}
 }
 function updateParcelMetrics(){
@@ -5817,7 +5820,9 @@ function commit(){
  let twice=0;for(let i=0;i<utm.length;i++){const a=utm[i],b=utm[(i+1)%utm.length];twice+=a.E*b.N-b.E*a.N;}const area=Math.abs(twice)/2,perimeter=edges.reduce((a,b)=>a+b,0);
  const ring=coords.concat([coords[0]]);
  const feature={type:'Feature',id,properties:{drawingId:id,kind:'paper-plan-boundary',label:'حدود القطعة',area_m2:area,perimeter_m:perimeter,side_lengths_m:edges,corner_angles_deg:angles,corner_names:names,method:previewResult.mode,rms:previewResult.rms},geometry:{type:'Polygon',coordinates:[ring]}};
- const stored={corners:coords,feature,dimensions:$('pgDimensions').value,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:utm,sideLengths:edges,cornerAngles:angles,area,perimeter,cornerNames:names};
+ const vectorEntities=(state.vectorSegments||[]).map((q,i)=>{const a=previewResult.model.apply(q[0][0],q[0][1]),b=previewResult.model.apply(q[1][0],q[1][1]);return {id:'L'+(i+1),type:'LINE',layer:'PAPER_LINES',utmPoints:[a,b],coordinates:[[window.inverseUtm(a.E,a.N-(state.hem==='S'?10000000:0),state.zone).lon,window.inverseUtm(a.E,a.N-(state.hem==='S'?10000000:0),state.zone).lat],[window.inverseUtm(b.E,b.N-(state.hem==='S'?10000000:0),state.zone).lon,window.inverseUtm(b.E,b.N-(state.hem==='S'?10000000:0),state.zone).lat]]};});
+ const vectorText=String($('pgDimensions')?.value||'').trim();const textEntities=vectorText?[{id:'T1',type:'TEXT',layer:'PLAN_TEXT',text:vectorText,utmPoint:utm[0]}]:[];
+ const stored={corners:coords,feature,dimensions:vectorText,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:utm,sideLengths:edges,cornerAngles:angles,area,perimeter,cornerNames:names,entities:vectorEntities.concat(textEntities)};
  try{localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){status('تعذر حفظ بيانات حدود القطعة.');return;}
  applyCommitted(stored);$('paperGeoDialog')?.remove();
  const summary='تم إرسال حدود القطعة والتفاصيل المتجهة ('+(state.vectorSegments||[]).length+' خط) إلى الخريطة — المساحة: '+area.toFixed(2)+' م² — المحيط: '+perimeter.toFixed(2)+' م — '+names.map((n,i)=>n+': '+angles[i].toFixed(1)+'°').join('، ');
@@ -5843,6 +5848,8 @@ function applyCommitted(data){
   map.addSource(fid,{type:'geojson',data:{type:'FeatureCollection',features:[data.feature]}});
   map.addLayer({id:fid+'-fill',type:'fill',source:fid,paint:{'fill-color':'#e7b923','fill-opacity':0.08}});
   map.addLayer({id:fid+'-line',type:'line',source:fid,paint:{'line-color':'#ffd21f','line-width':3}});
+  const entityLines=(data.entities||[]).filter(e=>e.type==='LINE'&&Array.isArray(e.coordinates)&&e.coordinates.length===2).map(e=>({type:'Feature',properties:{id:e.id,layer:e.layer},geometry:{type:'LineString',coordinates:e.coordinates}}));
+  if(entityLines.length){const eid=fid+'-entities';if(map.getLayer(eid+'-line'))map.removeLayer(eid+'-line');if(map.getSource(eid))map.removeSource(eid);map.addSource(eid,{type:'geojson',data:{type:'FeatureCollection',features:entityLines}});map.addLayer({id:eid+'-line',type:'line',source:eid,paint:{'line-color':'#263238','line-width':1.4}});}
   const vertexFeatures=data.corners.map((p,i)=>({type:'Feature',properties:{label:names[i]},geometry:{type:'Point',coordinates:p}}));
   map.addSource(pid,{type:'geojson',data:{type:'FeatureCollection',features:vertexFeatures}});
   map.addLayer({id:pid+'-circles',type:'circle',source:pid,paint:{'circle-radius':6,'circle-color':'#ffdf45','circle-stroke-color':'#142033','circle-stroke-width':2}});
