@@ -5648,7 +5648,7 @@ function detectParcelVertices(image){
  return poly.map(p=>[p[0]/scale,p[1]/scale]);
 }
 function vectorizePaperImage(image){
- const maxSide=760,scale=Math.min(1,maxSide/Math.max(image.width,image.height)),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
+ const maxSide=1200,scale=Math.min(1,maxSide/Math.max(image.width,image.height)),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
  const c=document.createElement('canvas');c.width=w;c.height=h;
  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
  const rgba=g.getImageData(0,0,w,h).data,n=w*h,gray=new Uint8Array(n),hist=new Uint32Array(256);
@@ -5658,7 +5658,7 @@ function vectorizePaperImage(image){
  for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hist[i];const d=sb/wb-(total-sb)/wf,v=wb*wf*d*d;if(v>maxVar){maxVar=v;threshold=Math.max(80,Math.min(210,i));}}
  const ink=new Uint8Array(n);
  // Otsu threshold with a local contrast guard; white paper becomes transparent in the vector output.
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x,v=gray[k];if(v<threshold&&v<Math.min(gray[k-1],gray[k+1],gray[k-w],gray[k+w])+28)ink[k]=1;}
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x,v=gray[k];if(v<threshold)ink[k]=1;}
  // Remove isolated specks while retaining small dimension marks and text strokes.
  for(let pass=0;pass<1;pass++){const clean=ink.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const k=y*w+x;if(!ink[k])continue;let count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)count+=ink[k+dy*w+dx];if(count===0)clean[k]=0;}ink.set(clean);}
  // Zhang-Suen thinning: turn thick raster strokes into centerline pixels.
@@ -5674,7 +5674,7 @@ function vectorizePaperImage(image){
  for(const k of pixels){for(const q of adj(k)){if(!visited.has(edgeKey(k,q))){const p=trace(k,q);if(p.length>5)paths.push(p);}}}
  const rdp=(pts,eps)=>{if(pts.length<3)return pts;const a=pts[0],b=pts[pts.length-1],dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy;let best=0,at=-1;for(let i=1;i<pts.length-1;i++){const t=den?Math.max(0,Math.min(1,((pts[i][0]-a[0])*dx+(pts[i][1]-a[1])*dy)/den)):0,d=Math.hypot(pts[i][0]-a[0]-t*dx,pts[i][1]-a[1]-t*dy);if(d>best){best=d;at=i;}}if(best<=eps)return [a,b];const l=rdp(pts.slice(0,at+1),eps),r=rdp(pts.slice(at),eps);return l.slice(0,-1).concat(r);};
  const entities=[],segments=[];let serial=0;
- for(const raw of paths){if(raw.length<7)continue;let pts=raw.map(k=>[(k%w)/scale,((k/w)|0)/scale]);const closed=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1])<5/scale;if(closed)pts[pts.length-1]=pts[0].slice();const simp=rdp(pts,1.25/scale);if(simp.length<2)continue;
+ for(const raw of paths){if(raw.length<4)continue;let pts=raw.map(k=>[(k%w)/scale,((k/w)|0)/scale]);const closed=Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1])<5/scale;if(closed)pts[pts.length-1]=pts[0].slice();const simp=rdp(pts,1.25/scale);if(simp.length<2)continue;
   const core=closed?simp.slice(0,-1):simp,center=core.reduce((a,p)=>[a[0]+p[0]/core.length,a[1]+p[1]/core.length],[0,0]),radii=core.map(p=>Math.hypot(p[0]-center[0],p[1]-center[1])),mean=radii.reduce((a,b)=>a+b,0)/Math.max(1,radii.length),sd=Math.sqrt(radii.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,radii.length));
   const chord=simp.length>2?Math.max(...simp.slice(1,-1).map(p=>{const a=simp[0],b=simp[simp.length-1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;return Math.abs(dy*p[0]-dx*p[1]+b[0]*a[1]-b[1]*a[0])/d;})):0;
   let ent;if(closed&&mean>2&&sd/mean<.075){ent={type:'CIRCLE',center,radius:mean,layer:'PAPER_CIRCLES'};}
@@ -5685,7 +5685,7 @@ function vectorizePaperImage(image){
  }
  // Join nearby skeleton fragments into continuous CAD polylines before export.
  // Small gaps commonly appear where scanned strokes touch labels or junctions.
- const joinTol=4/scale,used=new Set(),joined=[];
+ const joinTol=7/scale,used=new Set(),joined=[];
  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  for(let i=0;i<entities.length;i++){
   if(used.has(i))continue;
@@ -5731,11 +5731,10 @@ function detectCorners(image){
 }
 function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
- state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),textItems:Array.isArray(plan.text_items)?plan.text_items:[],corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
+ state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),textItems:Array.isArray(plan.text_items)?plan.text_items:[],showPaperBackground:true,corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;
-  // Preserve OCR text as individually positioned editable CAD TEXT entities.
-  (state.textItems||[]).forEach((t,i)=>{if(!t||!String(t.text||'').trim())return;state.vectorEntities.push({id:'OCR'+(i+1),type:'TEXT',layer:'PLAN_TEXT',text:String(t.text),point:{x:Math.max(0,Math.min(state.width,Number(t.x)*state.width)),y:Math.max(0,Math.min(state.height,Number(t.y)*state.height))},height:Number(t.height)||0.015});});
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;state.parcelVertices=detectParcelVertices(img);
+  // Do not inject low-confidence OCR guesses as CAD text: they corrupt readable labels. The original lettering stays visible in the preview; only reviewed text is exported as TEXT.
   renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
 }
@@ -5839,10 +5838,11 @@ function drawCanvas(){
  const scale=Math.max(.000001,Math.min((W-2*pad)/spanX,(H-2*pad)/spanY));
  viewTransform={s:scale,ox:(W-spanX*scale)/2-minX*scale,oy:(H-spanY*scale)/2-minY*scale};
  ctx.clearRect(0,0,W,H);ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ if(state.showPaperBackground&&img){const q=sourceToCanvas([0,0]);ctx.drawImage(img,q[0],q[1],state.width*scale,state.height*scale);}
  // Draw the actual detected parcel boundary, not just the extracted paper strokes.
  if(verts.length>=3){ctx.beginPath();verts.forEach((p,i)=>{const q=sourceToCanvas(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=Math.max(2,W/420);ctx.stroke();}
  entities.forEach(e=>{if(!e)return;const pts=Array.isArray(e.points)?e.points:[];ctx.beginPath();
-  if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){pts.forEach((p,i)=>{const q=sourceToCanvas(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});if(e.closed)ctx.closePath();ctx.strokeStyle=e.type==='ARC'?'#38bdf8':'#f8fafc';ctx.lineWidth=Math.max(1.5,W/700);ctx.stroke();}
+  if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){pts.forEach((p,i)=>{const q=sourceToCanvas(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});if(e.closed)ctx.closePath();ctx.strokeStyle=state.showPaperBackground?'#17212b':(e.type==='ARC'?'#38bdf8':'#f8fafc');ctx.lineWidth=Math.max(1.5,W/700);ctx.stroke();}
   else if(e.type==='CIRCLE'&&e.center&&Number(e.radius)>0){const q=sourceToCanvas(e.center);ctx.arc(q[0],q[1],Number(e.radius)*scale,0,Math.PI*2);ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,W/700);ctx.stroke();}
   else if(e.type==='TEXT'&&e.point&&e.text){const q=sourceToCanvas([e.point.x,e.point.y]);ctx.fillStyle='#f8fafc';ctx.font='bold '+Math.max(11,W/65)+'px Arial';ctx.fillText(String(e.text),q[0],q[1]);}
  });
