@@ -5598,7 +5598,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
 #paperGeoDialog .pg-card{width:min(980px,100%);max-height:96vh;overflow:auto;background:#17283b;color:#f3f7fb;border:1px solid #65778a;border-radius:14px;padding:14px;direction:rtl}
 #paperGeoDialog h2{font-size:19px;margin:0 0 8px;color:#ffe28a}
 #paperGeoDialog .pg-help{font-size:12px;line-height:1.7;color:#c6d3e1;margin:6px 0 12px}
-#paperGeoDialog .pg-zoom-tools{display:flex;gap:6px;justify-content:center;margin:6px 0}#paperGeoDialog .pg-canvas-wrap{width:100%;max-height:48vh;overflow:auto;background:#fff;border:1px solid #63778b;border-radius:9px;touch-action:pan-x pan-y}#paperGeoDialog .pg-preview{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:transparent;touch-action:none;user-select:none}#paperGeoDialog .pg-canvas-wrap{cursor:grab;overscroll-behavior:contain}#paperGeoDialog .pg-status{line-height:1.8}
+#paperGeoDialog .pg-zoom-tools{display:flex;gap:6px;justify-content:center;margin:6px 0}#paperGeoDialog .pg-canvas-wrap{width:100%;max-height:48vh;overflow:auto;background:#101820;border:1px solid #63778b;border-radius:9px;touch-action:pan-x pan-y}#paperGeoDialog .pg-preview{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:transparent;touch-action:none;user-select:none}#paperGeoDialog .pg-canvas-wrap{cursor:grab;overscroll-behavior:contain}#paperGeoDialog .pg-status{line-height:1.8}
 #paperGeoDialog .pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #paperGeoDialog .pg-row{display:grid;grid-template-columns:48px 1fr 1fr 1fr;gap:6px;align-items:center;background:#26394d;border-radius:8px;padding:7px}
 #paperGeoDialog input,#paperGeoDialog select{min-width:0;width:100%;height:37px;border:1px solid #73869a;border-radius:7px;background:#fff;color:#152538;padding:5px;font-size:12px}
@@ -5790,22 +5790,11 @@ function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-ro
 function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
 function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
 function drawCanvas(){
- if(!canvas||!img)return;
+ if(!canvas)return;
  const r=Number(canvas.dataset.ratio)||1;
- // Keep the preview truly transparent: never paint a white page behind extracted CAD.
+ // DXF-style preview: transparent drawing area; no paper image, white page,
+ // parcel highlight, corner bubbles, dimensions, or UI annotations.
  ctx.clearRect(0,0,canvas.width,canvas.height);
- if(state.showPaperBackground){
-  const temp=document.createElement('canvas');temp.width=canvas.width;temp.height=canvas.height;
-  const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(img,0,0,temp.width,temp.height);
-  try{const frame=tctx.getImageData(0,0,temp.width,temp.height),px=frame.data;
-   for(let k=0;k<px.length;k+=4){const hi=Math.max(px[k],px[k+1],px[k+2]),lo=Math.min(px[k],px[k+1],px[k+2]);
-    if(hi>238&&hi-lo<22)px[k+3]=0;
-   }tctx.putImageData(frame,0,0);
-  }catch(_){}
-  ctx.drawImage(temp,0,0);
- }
- // Draw each extracted CAD entity as a separate editable-looking vector path.
- // The original raster is only an optional reference and is not used as geometry.
  const entities=Array.isArray(state.vectorEntities)?state.vectorEntities:[];
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
  entities.forEach(e=>{
@@ -5815,37 +5804,16 @@ function drawCanvas(){
   if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){
    pts.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));
    if(e.closed)ctx.closePath();
-   ctx.strokeStyle=e.layer==='LAND_BOUNDARY'?'#eab308':'#111827';
-   ctx.lineWidth=Math.max(1.4,canvas.width/650);
-   ctx.stroke();
+   ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,canvas.width/700);ctx.stroke();
   }else if(e.type==='CIRCLE'&&e.center&&Number(e.radius)>0){
    ctx.arc(e.center[0]*r,e.center[1]*r,Number(e.radius)*r,0,Math.PI*2);
-   ctx.strokeStyle='#111827';ctx.lineWidth=Math.max(1.4,canvas.width/650);ctx.stroke();
+   ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,canvas.width/700);ctx.stroke();
   }else if(e.type==='TEXT'&&e.point&&e.text){
-   ctx.fillStyle='#111827';ctx.font='bold '+Math.max(11,canvas.width/65)+'px Arial';
+   ctx.fillStyle='#f8fafc';ctx.font='bold '+Math.max(11,canvas.width/65)+'px Arial';
    ctx.fillText(String(e.text),e.point.x*r,e.point.y*r);
   }
  });
  ctx.restore();
- // Draw detected parcel boundary and real vertex markers above the detail vectors.
- if(state.parcelVertices&&state.parcelVertices.length>=3){
-  ctx.beginPath();state.parcelVertices.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();
-  ctx.strokeStyle='#eab308';ctx.lineWidth=Math.max(3,canvas.width/260);ctx.stroke();
-  state.parcelVertices.forEach((p,i)=>{
-   const x=p[0]*r,y=p[1]*r,n=i<26?String.fromCharCode(65+i):'P'+(i+1),rad=Math.max(10,canvas.width/65);
-   ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#111827';ctx.stroke();
-   ctx.fillStyle='#111827';ctx.font='bold '+Math.max(13,canvas.width/38)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y);
-   const next=state.parcelVertices[(i+1)%state.parcelVertices.length],mx=(x+next[0]*r)/2,my=(y+next[1]*r)/2;
-   const label=n+'–'+(i<25?String.fromCharCode(66+i):'P'+(i+2))+'  '+Math.hypot(next[0]-p[0],next[1]-p[1]).toFixed(1)+' px';
-   ctx.font='bold '+Math.max(11,canvas.width/48)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.strokeText(label,mx,my-9);ctx.fillStyle='#111827';ctx.fillText(label,mx,my-9);
-  });
- }else{
-  ctx.fillStyle='#dc2626';ctx.font='bold 18px Arial';ctx.fillText('لم يتم اكتشاف أركان القطعة',14,28);
- }
- state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{
-  ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();
-  ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);
- });
 }
 function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;(state.parcelVertices||[]).forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
 function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}const r=Number(canvas.dataset.ratio)||1;dragParcel=-1;if(state.parcelVertices?.length){let best=1e9;state.parcelVertices.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<best){best=d;dragParcel=i;}});if(best>Math.max(24,canvas.width/24))dragParcel=-1;}if(dragParcel>=0){canvas.setPointerCapture(e.pointerId);status('تعديل الركن البنفسجي '+String.fromCharCode(65+dragParcel)+'.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
