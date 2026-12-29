@@ -5731,9 +5731,12 @@ function detectCorners(image){
 }
 function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
- state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
+ state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),textItems:Array.isArray(plan.text_items)?plan.text_items:[],corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;renderEditor();
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);state.parcelVertices=detectParcelVertices(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;
+  // Preserve OCR text as individually positioned editable CAD TEXT entities.
+  (state.textItems||[]).forEach((t,i)=>{if(!t||!String(t.text||'').trim())return;state.vectorEntities.push({id:'OCR'+(i+1),type:'TEXT',layer:'PLAN_TEXT',text:String(t.text),point:{x:Math.max(0,Math.min(state.width,Number(t.x)*state.width)),y:Math.max(0,Math.min(state.height,Number(t.y)*state.height))},height:Number(t.height)||0.015});});
+  renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
 }
 function renderEditor(){
@@ -5784,26 +5787,28 @@ function renderEditor(){
 }
 function exportVectorDXF(){
  try{
-  const p=state&&state.parcelVertices||[],entities=state&&state.vectorEntities||[],segments=state&&state.vectorSegments||[];
+  const p=state&&state.parcelVertices||[],entities=state&&state.vectorEntities||[];
   if(!p.length&&!entities.length)throw new Error('لا توجد عناصر هندسية قابلة للتصدير.');
   const idx=Number($('pgScaleSide')?.value||0),known=Number($('pgScaleLength')?.value||0),a=p[idx],b=p[(idx+1)%Math.max(1,p.length)],pxLen=p.length>1?Math.hypot(b[0]-a[0],b[1]-a[1]):0;
   if(known>0&&(!pxLen||!Number.isFinite(known)))throw new Error('اختر ضلعاً مرجعياً صالحاً وأدخل طوله الحقيقي.');
-  const scale=known>0?known/pxLen:1,fmt=v=>Number(v).toFixed(5),xy=v=>({x:v[0]*scale,y:-v[1]*scale});
+  const scale=known>0?known/pxLen:1;
+  const geo=!!(previewResult&&previewResult.model);
+  const transform=pt=>geo?previewResult.model.apply(pt[0],pt[1]):({E:pt[0]*scale,N:-pt[1]*scale});
+  const xy=pt=>{const q=transform(pt);return {x:q.E,y:q.N};},fmt=v=>Number(v).toFixed(5);
   const layers=[['LAND_BOUNDARY',7],['LAND_POINTS',2],['POINT_LABELS',2],['PAPER_LINES',7],['PAPER_POLYLINES',7],['PAPER_ARCS',4],['PAPER_CIRCLES',5],['PLAN_TEXT',3]];
-  let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n'+(known>0?6:0)+'\n9\n$INSBASE\n10\n0\n20\n0\n30\n0\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n'+layers.length+'\n';
+  let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n'+(geo||known>0?6:0)+'\n9\n$INSBASE\n10\n0\n20\n0\n30\n0\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n'+layers.length+'\n';
   layers.forEach(v=>{d+='0\nLAYER\n2\n'+v[0]+'\n70\n0\n62\n'+v[1]+'\n6\nCONTINUOUS\n';});d+='0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
-  const putText=(pt,text,height)=>{const q=xy(pt);d+='0\nTEXT\n8\nPLAN_TEXT\n10\n'+fmt(q.x)+'\n20\n'+fmt(q.y)+'\n30\n0\n40\n'+fmt(height*scale)+'\n1\n'+String(text).replace(/[\r\n]+/g,' ').replace(/[^\x20-\x7E\u0600-\u06FF]/g,'?')+'\n';};
+  const putText=(pt,text,height)=>{const q=xy(pt);d+='0\nTEXT\n8\nPLAN_TEXT\n10\n'+fmt(q.x)+'\n20\n'+fmt(q.y)+'\n30\n0\n40\n'+fmt(Math.max(.5,height*scale))+'\n1\n'+String(text).replace(/[\r\n]+/g,' ').replace(/[^\x20-\x7E\u0600-\u06FF]/g,'?')+'\n';};
   if(p.length>=3){const pts=p.map(xy);d+='0\nLWPOLYLINE\n8\nLAND_BOUNDARY\n90\n'+pts.length+'\n70\n1\n';pts.forEach(v=>{d+='10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n';});pts.forEach((v,i)=>{const nm=i<26?String.fromCharCode(65+i):'P'+(i+1);d+='0\nPOINT\n8\nLAND_POINTS\n10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n30\n0\n';putText(p[i],nm,4);});}
   entities.forEach(e=>{if(!e)return;const pts=e.points||[];
    if(e.type==='LINE'&&pts.length>=2){const u=xy(pts[0]),v=xy(pts[1]);d+='0\nLINE\n8\nPAPER_LINES\n10\n'+fmt(u.x)+'\n20\n'+fmt(u.y)+'\n30\n0\n11\n'+fmt(v.x)+'\n21\n'+fmt(v.y)+'\n31\n0\n';}
    else if(e.type==='POLYLINE'&&pts.length>=2){d+='0\nLWPOLYLINE\n8\nPAPER_POLYLINES\n90\n'+pts.length+'\n70\n'+(e.closed?1:0)+'\n';pts.forEach(q=>{const v=xy(q);d+='10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n';});}
-   else if(e.type==='CIRCLE'&&e.center&&e.radius){const q=xy(e.center);d+='0\nCIRCLE\n8\nPAPER_CIRCLES\n10\n'+fmt(q.x)+'\n20\n'+fmt(q.y)+'\n30\n0\n40\n'+fmt(e.radius*scale)+'\n';}
-   else if(e.type==='ARC'&&e.center&&e.radius&&pts.length>=2){const c=xy(e.center),first=pts[0],last=pts[pts.length-1],start=(Math.atan2(-(first[1]-e.center.y),first[0]-e.center.x)*180/Math.PI+360)%360,end=(Math.atan2(-(last[1]-e.center.y),last[0]-e.center.x)*180/Math.PI+360)%360;d+='0\nARC\n8\nPAPER_ARCS\n10\n'+fmt(c.x)+'\n20\n'+fmt(c.y)+'\n30\n0\n40\n'+fmt(e.radius*scale)+'\n50\n'+fmt(start)+'\n51\n'+fmt(end)+'\n';}
-   else if(e.type==='TEXT'&&e.point&&e.text)putText([e.point.x,e.point.y],e.text,3);
+   else if(e.type==='CIRCLE'&&e.center&&e.radius){const q=xy(e.center);const edge=xy([e.center[0]+e.radius,e.center[1]]);d+='0\nCIRCLE\n8\nPAPER_CIRCLES\n10\n'+fmt(q.x)+'\n20\n'+fmt(q.y)+'\n30\n0\n40\n'+fmt(Math.hypot(edge.x-q.x,edge.y-q.y))+'\n';}
+   else if(e.type==='ARC'&&e.center&&e.radius&&pts.length>=2){const center=Array.isArray(e.center)?e.center:[e.center.x,e.center.y],c0=xy(center),first=xy(pts[0]),last=xy(pts[pts.length-1]);const start=(Math.atan2(first.y-c0.y,first.x-c0.x)*180/Math.PI+360)%360,end=(Math.atan2(last.y-c0.y,last.x-c0.x)*180/Math.PI+360)%360;const edge=xy([center[0]+e.radius,center[1]]);d+='0\nARC\n8\nPAPER_ARCS\n10\n'+fmt(c0.x)+'\n20\n'+fmt(c0.y)+'\n30\n0\n40\n'+fmt(Math.hypot(edge.x-c0.x,edge.y-c0.y))+'\n50\n'+fmt(start)+'\n51\n'+fmt(end)+'\n';}
+   else if(e.type==='TEXT'&&e.point&&e.text)putText([e.point.x,e.point.y],e.text,e.height||3);
   });
-  const note=String($('pgDimensions')?.value||'').trim();if(note&&!entities.some(e=>e&&e.type==='TEXT'))putText([0,0],note,4);
   d+='0\nENDSEC\n0\nEOF\n';saveTextFile('SEWER_PRO_FullPlan_Vector.dxf','application/dxf',d);
-  status('تم تصدير '+entities.length+' عنصر CAD منفصل. '+(known>0?'المقياس مترّي حسب الضلع المرجعي.':'الوحدات محلية/بكسل دون اختراع مقياس أو إحداثيات.'));
+  status('تم تصدير '+entities.length+' عنصر CAD منفصل، بينها النصوص المقروءة. '+(geo?'الإحداثيات مرتبطة بمعايرة UTM.':known>0?'المقياس مترّي حسب الضلع المرجعي.':'الوحدات محلية دون اختراع مقياس أو إحداثيات.'));
  }catch(e){status('تعذر تصدير DXF: '+e.message);}
 }
 function updateParcelMetrics(){
