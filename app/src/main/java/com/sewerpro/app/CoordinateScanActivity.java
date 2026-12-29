@@ -316,7 +316,7 @@ public class CoordinateScanActivity extends Activity {
             String value = normalizeDigits(line.getText())
                     .replace('،', ',').replace('٫', '.').replace('٬', ',').trim();
             if (value.isEmpty()) continue;
-            if (rawText.length() > 0) rawText.append('\\n');
+            if (rawText.length() > 0) rawText.append('\n');
             rawText.append(value);
             android.graphics.Rect box = line.getBoundingBox();
             if (box != null && photo != null) {
@@ -333,14 +333,14 @@ public class CoordinateScanActivity extends Activity {
             ArrayList<String> nums = new ArrayList<>();
             while (matcher.find()) nums.add(matcher.group().replace(",", ""));
             if (nums.size() >= 2) {
-                if (pendingLine != null) { candidates.append(pendingLine).append('\\n'); pendingLine = null; }
-                candidates.append(value).append('\\n'); found++;
+                if (pendingLine != null) { candidates.append(pendingLine).append('\n'); pendingLine = null; }
+                candidates.append(value).append('\n'); found++;
             } else if (nums.size() == 1) {
                 if (pendingLine == null) pendingLine = value;
-                else { candidates.append(pendingLine).append(' ').append(value).append('\\n'); pendingLine = null; found++; }
+                else { candidates.append(pendingLine).append(' ').append(value).append('\n'); pendingLine = null; found++; }
             }
         }
-        if (pendingLine != null && candidates.length() > 0) candidates.append(pendingLine).append('\\n');
+        if (pendingLine != null && candidates.length() > 0) candidates.append(pendingLine).append('\n');
         if (planMode) {
             rows.setText(candidates.toString().trim());
             planDimensions.setText(rawText.toString().trim());
