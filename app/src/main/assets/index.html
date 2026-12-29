@@ -5790,20 +5790,64 @@ function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-ro
 function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
 function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
 function drawCanvas(){
- if(!canvas||!img)return;const r=Number(canvas.dataset.ratio)||1;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);if(state.showPaperBackground){const temp=document.createElement('canvas');temp.width=canvas.width;temp.height=canvas.height;const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(img,0,0,temp.width,temp.height);try{const frame=tctx.getImageData(0,0,temp.width,temp.height),px=frame.data;for(let k=0;k<px.length;k+=4){const hi=Math.max(px[k],px[k+1],px[k+2]),lo=Math.min(px[k],px[k+1],px[k+2]);if(hi>238&&hi-lo<22){px[k+3]=0;}}tctx.putImageData(frame,0,0);}catch(_){}ctx.drawImage(temp,0,0); }
- // Show parcel corners only; sheet corners are not land corners.
+ if(!canvas||!img)return;
+ const r=Number(canvas.dataset.ratio)||1;
+ // Keep the preview truly transparent: never paint a white page behind extracted CAD.
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(state.showPaperBackground){
+  const temp=document.createElement('canvas');temp.width=canvas.width;temp.height=canvas.height;
+  const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(img,0,0,temp.width,temp.height);
+  try{const frame=tctx.getImageData(0,0,temp.width,temp.height),px=frame.data;
+   for(let k=0;k<px.length;k+=4){const hi=Math.max(px[k],px[k+1],px[k+2]),lo=Math.min(px[k],px[k+1],px[k+2]);
+    if(hi>238&&hi-lo<22)px[k+3]=0;
+   }tctx.putImageData(frame,0,0);
+  }catch(_){}
+  ctx.drawImage(temp,0,0);
+ }
+ // Draw each extracted CAD entity as a separate editable-looking vector path.
+ // The original raster is only an optional reference and is not used as geometry.
+ const entities=Array.isArray(state.vectorEntities)?state.vectorEntities:[];
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ entities.forEach(e=>{
+  if(!e)return;
+  const pts=Array.isArray(e.points)?e.points:[];
+  ctx.beginPath();
+  if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){
+   pts.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));
+   if(e.closed)ctx.closePath();
+   ctx.strokeStyle=e.layer==='LAND_BOUNDARY'?'#eab308':'#111827';
+   ctx.lineWidth=Math.max(1.4,canvas.width/650);
+   ctx.stroke();
+  }else if(e.type==='CIRCLE'&&e.center&&Number(e.radius)>0){
+   ctx.arc(e.center[0]*r,e.center[1]*r,Number(e.radius)*r,0,Math.PI*2);
+   ctx.strokeStyle='#111827';ctx.lineWidth=Math.max(1.4,canvas.width/650);ctx.stroke();
+  }else if(e.type==='TEXT'&&e.point&&e.text){
+   ctx.fillStyle='#111827';ctx.font='bold '+Math.max(11,canvas.width/65)+'px Arial';
+   ctx.fillText(String(e.text),e.point.x*r,e.point.y*r);
+  }
+ });
+ ctx.restore();
+ // Draw detected parcel boundary and real vertex markers above the detail vectors.
  if(state.parcelVertices&&state.parcelVertices.length>=3){
-  ctx.beginPath();state.parcelVertices.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();ctx.strokeStyle='#ffcf33';ctx.lineWidth=Math.max(4,canvas.width/220);ctx.stroke();
-  state.parcelVertices.forEach((p,i)=>{const x=p[0]*r,y=p[1]*r,n=i<26?String.fromCharCode(65+i):'P'+(i+1),rad=Math.max(13,canvas.width/48);
-   ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle='#ffdf45';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#111827';ctx.stroke();
-   ctx.fillStyle='#111827';ctx.font='bold '+Math.max(15,canvas.width/30)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y);
-   const next=state.parcelVertices[(i+1)%state.parcelVertices.length],mx=(x+next[0]*r)/2,my=(y+next[1]*r)/2,label=n+'–'+(i+1<26?String.fromCharCode(66+i):'P'+(i+2))+'  '+Math.hypot(next[0]-p[0],next[1]-p[1]).toFixed(1)+' px';
-   ctx.font='bold '+Math.max(12,canvas.width/42)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#111827';ctx.strokeText(label,mx,my-9);ctx.fillStyle='#fff';ctx.fillText(label,mx,my-9);
+  ctx.beginPath();state.parcelVertices.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));ctx.closePath();
+  ctx.strokeStyle='#eab308';ctx.lineWidth=Math.max(3,canvas.width/260);ctx.stroke();
+  state.parcelVertices.forEach((p,i)=>{
+   const x=p[0]*r,y=p[1]*r,n=i<26?String.fromCharCode(65+i):'P'+(i+1),rad=Math.max(10,canvas.width/65);
+   ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#111827';ctx.stroke();
+   ctx.fillStyle='#111827';ctx.font='bold '+Math.max(13,canvas.width/38)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(n,x,y);
+   const next=state.parcelVertices[(i+1)%state.parcelVertices.length],mx=(x+next[0]*r)/2,my=(y+next[1]*r)/2;
+   const label=n+'–'+(i<25?String.fromCharCode(66+i):'P'+(i+2))+'  '+Math.hypot(next[0]-p[0],next[1]-p[1]).toFixed(1)+' px';
+   ctx.font='bold '+Math.max(11,canvas.width/48)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.strokeText(label,mx,my-9);ctx.fillStyle='#111827';ctx.fillText(label,mx,my-9);
   });
- }else{ctx.fillStyle='#ffdf45';ctx.font='bold 18px Arial';ctx.fillText('لم يتم اكتشاف أركان القطعة',14,28);}
- state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);});
+ }else{
+  ctx.fillStyle='#dc2626';ctx.font='bold 18px Arial';ctx.fillText('لم يتم اكتشاف أركان القطعة',14,28);
+ }
+ state.points.filter(p=>p.corner==='manual'&&Number.isFinite(p.x)&&Number.isFinite(p.y)).forEach(p=>{
+  ctx.beginPath();ctx.arc(p.x*r,p.y*r,9,0,Math.PI*2);ctx.fillStyle='#22d3ee';ctx.fill();ctx.strokeStyle='#082f49';ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle='#082f49';ctx.font='bold 13px Arial';ctx.fillText(p.name,p.x*r,p.y*r-16);
+ });
 }
-function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;state.corners.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
+function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;(state.parcelVertices||[]).forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
 function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}const r=Number(canvas.dataset.ratio)||1;dragParcel=-1;if(state.parcelVertices?.length){let best=1e9;state.parcelVertices.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<best){best=d;dragParcel=i;}});if(best>Math.max(24,canvas.width/24))dragParcel=-1;}if(dragParcel>=0){canvas.setPointerCapture(e.pointerId);status('تعديل الركن البنفسجي '+String.fromCharCode(65+dragParcel)+'.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
 function onPointerMove(e){if(dragParcel>=0){const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.parcelVertices[dragParcel]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();updateParcelMetrics();$('pgCommit').disabled=true;return;}if(drag<0)return;const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();$('pgCommit').disabled=true;}
 function solve(A,b){const n=b.length,m=A.map((r,i)=>r.slice().concat([b[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[p][i]))p=j;if(Math.abs(m[p][i])<1e-12)throw new Error('نقاط الربط متقاربة أو على خط واحد؛ اختر أركاناً متباعدة.');[m[i],m[p]]=[m[p],m[i]];const d=m[i][i];for(let k=i;k<=n;k++)m[i][k]/=d;for(let j=0;j<n;j++)if(j!==i){const f=m[j][i];for(let k=i;k<=n;k++)m[j][k]-=f*m[i][k];}}return m.map(r=>r[n]);}
