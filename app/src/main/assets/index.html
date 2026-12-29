@@ -5616,7 +5616,7 @@ html body #arkanParcelDistribution #apdTypeChoices button[data-apd-type="mixed"]
 const KEY='arkan_paper_plan_georef_v1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let state=null,canvas=null,ctx=null,img=null,drag=-1,dragParcel=-1,previewResult=null;
+let state=null,canvas=null,ctx=null,img=null,drag=-1,dragParcel=-1,previewResult=null,viewTransform=null;
 const cornerNames=['A','B','C','D'];
 function status(t){const n=$('pgStatus');if(n)n.textContent=t;}
 function detectParcelVertices(image){
@@ -5825,35 +5825,34 @@ function updateParcelMetrics(){
 function rowHtml(p,i){const manual=p.corner==='manual';return '<div class="pg-row" data-index="'+i+'"><b>'+esc(p.name||('P'+(i+1)))+'</b><input data-key="e" type="number" step="0.001" placeholder="E" value="'+(Number.isFinite(p.e)&&p.e!==0?p.e:'')+'"><input data-key="n" type="number" step="0.001" placeholder="N" value="'+(Number.isFinite(p.n)&&p.n!==0?p.n:'')+'"><select class="pg-assignment" data-key="corner">'+cornerNames.map(c=>'<option value="'+c+'" '+(p.corner===c?'selected':'')+'>'+c+' — الركن</option>').join('')+'<option value="manual" '+(manual?'selected':'')+'>موضع يدوي على الورقة</option></select>'+(manual?'<button type="button" data-pick="'+i+'" class="pg-secondary">'+(Number.isFinite(p.x)&&Number.isFinite(p.y)?'تعديل موضع الصورة':'حدد موضعها')+'</button>':'')+'</div>';}
 function renderRows(){const rows=$('pgRows');if(rows)rows.innerHTML=state.points.map(rowHtml).join('');}
 function onRowEdit(e){const row=e.target.closest('[data-index]');if(!row)return;const p=state.points[Number(row.dataset.index)];if(e.target.dataset.key==='e'||e.target.dataset.key==='n')p[e.target.dataset.key]=Number(e.target.value);if(e.target.dataset.key==='corner'){p.corner=e.target.value;if(p.corner==='manual'){p.x=null;p.y=null;}renderRows();} $('pgCommit').disabled=true;}
+function sourceToCanvas(p){const t=viewTransform||{s:Number(canvas.dataset.ratio)||1,ox:0,oy:0};return [p[0]*t.s+t.ox,p[1]*t.s+t.oy];}
+function canvasToSource(x,y){const t=viewTransform||{s:Number(canvas.dataset.ratio)||1,ox:0,oy:0};return [(x-t.ox)/t.s,(y-t.oy)/t.s];}
 function drawCanvas(){
- if(!canvas)return;
- const r=Number(canvas.dataset.ratio)||1;
- // DXF-style preview: transparent drawing area; no paper image, white page,
- // parcel highlight, corner bubbles, dimensions, or UI annotations.
- ctx.clearRect(0,0,canvas.width,canvas.height);
- const entities=Array.isArray(state.vectorEntities)?state.vectorEntities:[];
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- entities.forEach(e=>{
-  if(!e)return;
-  const pts=Array.isArray(e.points)?e.points:[];
-  ctx.beginPath();
-  if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){
-   pts.forEach((p,i)=>i?ctx.lineTo(p[0]*r,p[1]*r):ctx.moveTo(p[0]*r,p[1]*r));
-   if(e.closed)ctx.closePath();
-   ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,canvas.width/700);ctx.stroke();
-  }else if(e.type==='CIRCLE'&&e.center&&Number(e.radius)>0){
-   ctx.arc(e.center[0]*r,e.center[1]*r,Number(e.radius)*r,0,Math.PI*2);
-   ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,canvas.width/700);ctx.stroke();
-  }else if(e.type==='TEXT'&&e.point&&e.text){
-   ctx.fillStyle='#f8fafc';ctx.font='bold '+Math.max(11,canvas.width/65)+'px Arial';
-   ctx.fillText(String(e.text),e.point.x*r,e.point.y*r);
-  }
+ if(!canvas||!ctx)return;
+ const W=canvas.width,H=canvas.height,entities=Array.isArray(state.vectorEntities)?state.vectorEntities:[],verts=Array.isArray(state.parcelVertices)?state.parcelVertices:[];
+ const all=[];
+ verts.forEach(p=>{if(p&&Number.isFinite(p[0])&&Number.isFinite(p[1]))all.push(p);});
+ entities.forEach(e=>{(Array.isArray(e.points)?e.points:[]).forEach(p=>{if(p&&Number.isFinite(p[0])&&Number.isFinite(p[1]))all.push(p);});if(e.center)all.push(e.center);if(e.point)all.push([e.point.x,e.point.y]);});
+ if(!all.length){ctx.clearRect(0,0,W,H);return;}
+ let minX=Math.min(...all.map(p=>p[0])),maxX=Math.max(...all.map(p=>p[0])),minY=Math.min(...all.map(p=>p[1])),maxY=Math.max(...all.map(p=>p[1]));
+ const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY),pad=Math.max(34,Math.min(W,H)*.10);
+ const scale=Math.max(.000001,Math.min((W-2*pad)/spanX,(H-2*pad)/spanY));
+ viewTransform={s:scale,ox:(W-spanX*scale)/2-minX*scale,oy:(H-spanY*scale)/2-minY*scale};
+ ctx.clearRect(0,0,W,H);ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ // Draw the actual detected parcel boundary, not just the extracted paper strokes.
+ if(verts.length>=3){ctx.beginPath();verts.forEach((p,i)=>{const q=sourceToCanvas(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.closePath();ctx.strokeStyle='#facc15';ctx.lineWidth=Math.max(2,W/420);ctx.stroke();}
+ entities.forEach(e=>{if(!e)return;const pts=Array.isArray(e.points)?e.points:[];ctx.beginPath();
+  if((e.type==='LINE'||e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2){pts.forEach((p,i)=>{const q=sourceToCanvas(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});if(e.closed)ctx.closePath();ctx.strokeStyle=e.type==='ARC'?'#38bdf8':'#f8fafc';ctx.lineWidth=Math.max(1.5,W/700);ctx.stroke();}
+  else if(e.type==='CIRCLE'&&e.center&&Number(e.radius)>0){const q=sourceToCanvas(e.center);ctx.arc(q[0],q[1],Number(e.radius)*scale,0,Math.PI*2);ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1.5,W/700);ctx.stroke();}
+  else if(e.type==='TEXT'&&e.point&&e.text){const q=sourceToCanvas([e.point.x,e.point.y]);ctx.fillStyle='#f8fafc';ctx.font='bold '+Math.max(11,W/65)+'px Arial';ctx.fillText(String(e.text),q[0],q[1]);}
  });
+ // Clearly mark and number each detected parcel vertex A, B, C, D...
+ verts.forEach((p,i)=>{const q=sourceToCanvas(p),name=i<26?String.fromCharCode(65+i):'P'+(i+1);ctx.beginPath();ctx.arc(q[0],q[1],Math.max(7,W/95),0,Math.PI*2);ctx.fillStyle='#facc15';ctx.fill();ctx.strokeStyle='#111827';ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle='#111827';ctx.font='bold '+Math.max(10,W/70)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,q[0],q[1]);});
  ctx.restore();
 }
-function nearestCorner(x,y){let best=-1,dist=1e9;const r=Number(canvas.dataset.ratio)||1;(state.parcelVertices||[]).forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
-function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex],r=Number(canvas.dataset.ratio)||1;p.x=x/r;p.y=y/r;state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}const r=Number(canvas.dataset.ratio)||1;dragParcel=-1;if(state.parcelVertices?.length){let best=1e9;state.parcelVertices.forEach((p,i)=>{const d=Math.hypot(p[0]*r-x,p[1]*r-y);if(d<best){best=d;dragParcel=i;}});if(best>Math.max(24,canvas.width/24))dragParcel=-1;}if(dragParcel>=0){canvas.setPointerCapture(e.pointerId);status('تعديل الركن البنفسجي '+String.fromCharCode(65+dragParcel)+'.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
-function onPointerMove(e){if(dragParcel>=0){const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.parcelVertices[dragParcel]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();updateParcelMetrics();$('pgCommit').disabled=true;return;}if(drag<0)return;const b=canvas.getBoundingClientRect(),r=Number(canvas.dataset.ratio)||1,x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=[Math.max(0,Math.min(state.width,x/r)),Math.max(0,Math.min(state.height,y/r))];drawCanvas();$('pgCommit').disabled=true;}
+function nearestCorner(x,y){let best=-1,dist=1e9;(state.corners||[]).forEach((p,i)=>{const q=sourceToCanvas(p),d=Math.hypot(q[0]-x,q[1]-y);if(d<dist){dist=d;best=i;}});return dist<Math.max(28,canvas.width/20)?best:-1;}
+function onPointerDown(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height,src=canvasToSource(x,y);if(Number.isInteger(state.pickIndex)){const p=state.points[state.pickIndex];p.x=src[0];p.y=src[1];state.pickIndex=null;renderRows();drawCanvas();$('pgCommit').disabled=true;status('تم تحديد موضع نقطة الربط. أكمل باقي النقاط ثم احسب المعاينة.');return;}dragParcel=-1;if(state.parcelVertices?.length){let best=1e9;state.parcelVertices.forEach((p,i)=>{const q=sourceToCanvas(p),d=Math.hypot(q[0]-x,q[1]-y);if(d<best){best=d;dragParcel=i;}});if(best>Math.max(24,canvas.width/24))dragParcel=-1;}if(dragParcel>=0){canvas.setPointerCapture(e.pointerId);status('تعديل الركن '+(dragParcel<26?String.fromCharCode(65+dragParcel):'P'+(dragParcel+1))+'.');return;}drag=nearestCorner(x,y);if(drag>=0)canvas.setPointerCapture(e.pointerId);}
+function onPointerMove(e){if(dragParcel>=0){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.parcelVertices[dragParcel]=canvasToSource(x,y);drawCanvas();updateParcelMetrics();$('pgCommit').disabled=true;return;}if(drag<0)return;const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)*canvas.width/b.width,y=(e.clientY-b.top)*canvas.height/b.height;state.corners[drag]=canvasToSource(x,y);drawCanvas();$('pgCommit').disabled=true;}
 function solve(A,b){const n=b.length,m=A.map((r,i)=>r.slice().concat([b[i]]));for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[p][i]))p=j;if(Math.abs(m[p][i])<1e-12)throw new Error('نقاط الربط متقاربة أو على خط واحد؛ اختر أركاناً متباعدة.');[m[i],m[p]]=[m[p],m[i]];const d=m[i][i];for(let k=i;k<=n;k++)m[i][k]/=d;for(let j=0;j<n;j++)if(j!==i){const f=m[j][i];for(let k=i;k<=n;k++)m[j][k]-=f*m[i][k];}}return m.map(r=>r[n]);}
 function fitModel(ties,mode){
  if(mode==='similarity'){
