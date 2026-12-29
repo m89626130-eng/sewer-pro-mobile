@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.arabic.ArabicTextRecognizerOptions;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,6 +41,7 @@ public class CoordinateScanActivity extends Activity {
     private LinearLayout settingsPanel;
     private Button readButton;
     private boolean planMode = false;
+    private JSONArray recognizedTextItems = new JSONArray();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -293,75 +295,88 @@ public class CoordinateScanActivity extends Activity {
 
     private void recognize() {
         if (photo == null) { status.setText("صوّر الورقة أو اختر صورة أولاً."); return; }
-        status.setText("جارٍ استخراج النص والإحداثيات...");
+        status.setText("جارٍ استخراج النص العربي والإنجليزي والأرقام...");
+        InputImage input = InputImage.fromBitmap(photo, 0);
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                .process(InputImage.fromBitmap(photo, 0))
-                .addOnSuccessListener(result -> {
-                    StringBuilder rawText = new StringBuilder();
-                    StringBuilder candidates = new StringBuilder();
-                    String pendingLine = null;
-                    int found = 0;
-                    for (Text.TextBlock block : result.getTextBlocks()) {
-                        for (Text.Line line : block.getLines()) {
-                            String value = normalizeDigits(line.getText())
-                                    .replace('،', ',')
-                                    .replace('٫', '.')
-                                    .replace('٬', ',')
-                                    .trim();
-                            if (value.isEmpty()) continue;
-                            if (rawText.length() > 0) rawText.append('\n');
-                            rawText.append(value);
+                .process(input)
+                .addOnSuccessListener(latin -> TextRecognition.getClient(
+                        new ArabicTextRecognizerOptions.Builder().build())
+                        .process(input)
+                        .addOnSuccessListener(arabic -> {
+                            ArrayList<Text.Line> lines = new ArrayList<>();
+                            java.util.LinkedHashMap<String, Text.Line> unique = new java.util.LinkedHashMap<>();
+                            for (Text.TextBlock block : latin.getTextBlocks())
+                                for (Text.Line line : block.getLines())
+                                    unique.putIfAbsent(normalizeDigits(line.getText()).trim(), line);
+                            for (Text.TextBlock block : arabic.getTextBlocks())
+                                for (Text.Line line : block.getLines())
+                                    unique.putIfAbsent(normalizeDigits(line.getText()).trim(), line);
+                            lines.addAll(unique.values());
+                            lines.sort((a, b) -> {
+                                android.graphics.Rect ra = a.getBoundingBox(), rb = b.getBoundingBox();
+                                int ya = ra == null ? 0 : ra.top, yb = rb == null ? 0 : rb.top;
+                                return ya == yb ? Integer.compare(ra == null ? 0 : ra.left, rb == null ? 0 : rb.left) : Integer.compare(ya, yb);
+                            });
+                            finishRecognition(lines);
+                        })
+                        .addOnFailureListener(error -> status.setText("فشلت قراءة النص العربي: " + error.getMessage())))
+                .addOnFailureListener(error -> status.setText("فشلت قراءة النص: " + error.getMessage()));
+    }
 
-                            Matcher matcher = NUMBER.matcher(value);
-                            ArrayList<String> nums = new ArrayList<>();
-                            while (matcher.find()) nums.add(matcher.group().replace(",", ""));
-                            if (nums.size() >= 2) {
-                                if (pendingLine != null) {
-                                    candidates.append(pendingLine).append('\n');
-                                    pendingLine = null;
-                                }
-                                candidates.append(value).append('\n');
-                                found++;
-                            } else if (nums.size() == 1) {
-                                if (pendingLine == null) {
-                                    pendingLine = value;
-                                } else {
-                                    candidates.append(pendingLine).append(' ').append(value).append('\n');
-                                    pendingLine = null;
-                                    found++;
-                                }
-                            }
-                        }
-                    }
-                    if (pendingLine != null) {
-                        if (candidates.length() > 0) candidates.append(pendingLine).append('\n');
-                    }
-                    if (planMode) {
-                        // Keep coordinate-pair candidates: acceptPoints() packages them into
-                        // the paper-plan payload so the map can be georeferenced after review.
-                        rows.setText(candidates.toString().trim());
-                        StringBuilder measurements = new StringBuilder();
-                        if (rawText.length() > 0) measurements.append("النص المقروء من المخطط — راجع الأبعاد قبل اعتمادها:\\n").append(rawText);
-                        planDimensions.setText(measurements.toString().trim());
-                        status.setText(rawText.length() > 0
-                                ? (found > 0
-                                  ? "تم استخراج النص ووجدت "+found+" سطر/أزواج أرقام مرشحة للإحداثيات. راجع E وN والأبعاد قبل الاعتماد."
-                                  : "تم استخراج النص، لكن لم أجد أزواج إحداثيات واضحة. لا يمكن تحديد موقع القطعة على الخريطة دون نقاط ربط أو تحديد موقعها يدوياً.")
-                                : "لم يتم التعرف على نص واضح. حسّن الإضاءة وصوّر الورقة من الأعلى.");
-                        return;
-                    }
-                    if (candidates.length() > 0) {
-                        rows.setText(candidates.toString().trim());
-                        status.setText("تم التقاط " + found + " سطر/أزواج محتملة. راجع E وN وصححها قبل الاعتماد.");
-                    } else if (rawText.length() > 0) {
-                        rows.setText(rawText.toString());
-                        status.setText("تمت قراءة النص، لكن لم أتعرف على زوج إحداثيات واضح. النص المستخرج ظاهر أدناه؛ صحح الأرقام يدوياً.");
-                    } else {
-                        rows.setText("");
-                        status.setText("لم يتمكن محرك القراءة من تمييز نص في الصورة. قرّب الورقة، حسّن الإضاءة، واجعل الأرقام واضحة.");
-                    }
-                })
-                .addOnFailureListener(error -> status.setText("فشلت قراءة الصورة: " + error.getMessage()));
+    private void finishRecognition(ArrayList<Text.Line> lines) {
+        StringBuilder rawText = new StringBuilder();
+        StringBuilder candidates = new StringBuilder();
+        String pendingLine = null;
+        int found = 0;
+        recognizedTextItems = new JSONArray();
+        for (Text.Line line : lines) {
+            String value = normalizeDigits(line.getText())
+                    .replace('،', ',').replace('٫', '.').replace('٬', ',').trim();
+            if (value.isEmpty()) continue;
+            if (rawText.length() > 0) rawText.append('\\n');
+            rawText.append(value);
+            android.graphics.Rect box = line.getBoundingBox();
+            if (box != null && photo != null) {
+                try {
+                    JSONObject item = new JSONObject();
+                    item.put("text", value);
+                    item.put("x", Math.max(0, Math.min(1, box.left / (double) photo.getWidth())));
+                    item.put("y", Math.max(0, Math.min(1, box.top / (double) photo.getHeight())));
+                    item.put("height", Math.max(0.004, Math.min(0.12, box.height() / (double) photo.getHeight())));
+                    recognizedTextItems.put(item);
+                } catch (Exception ignored) { }
+            }
+            Matcher matcher = NUMBER.matcher(value);
+            ArrayList<String> nums = new ArrayList<>();
+            while (matcher.find()) nums.add(matcher.group().replace(",", ""));
+            if (nums.size() >= 2) {
+                if (pendingLine != null) { candidates.append(pendingLine).append('\\n'); pendingLine = null; }
+                candidates.append(value).append('\\n'); found++;
+            } else if (nums.size() == 1) {
+                if (pendingLine == null) pendingLine = value;
+                else { candidates.append(pendingLine).append(' ').append(value).append('\\n'); pendingLine = null; found++; }
+            }
+        }
+        if (pendingLine != null && candidates.length() > 0) candidates.append(pendingLine).append('\\n');
+        if (planMode) {
+            rows.setText(candidates.toString().trim());
+            planDimensions.setText(rawText.toString().trim());
+            status.setText(rawText.length() > 0
+                    ? (found > 0 ? "تم استخراج النص العربي والإنجليزي، ووجدت " + found + " سطر/أزواج أرقام مرشحة. راجعها قبل الاعتماد."
+                    : "تم استخراج النص، لكن لم أجد أزواج إحداثيات واضحة. ستظهر النصوص منفصلة في مراجعة المخطط.")
+                    : "لم يتم التعرف على نص واضح. حسّن الإضاءة وصوّر الورقة من الأعلى.");
+            return;
+        }
+        if (candidates.length() > 0) {
+            rows.setText(candidates.toString().trim());
+            status.setText("تم التقاط " + found + " سطر/أزواج محتملة. راجع E وN وصححها قبل الاعتماد.");
+        } else if (rawText.length() > 0) {
+            rows.setText(rawText.toString());
+            status.setText("تمت قراءة النص، لكن لم أتعرف على زوج إحداثيات واضح. صحح الأرقام يدوياً.");
+        } else {
+            rows.setText("");
+            status.setText("لم يتمكن محرك القراءة من تمييز نص في الصورة. قرّب الورقة وحسّن الإضاءة.");
+        }
     }
 
     private String encodePaperPlanImageDataUrl() throws Exception {
@@ -423,6 +438,7 @@ public class CoordinateScanActivity extends Activity {
                 plan.put("zone", zoneSpinner.getSelectedItemPosition() + 1);
                 plan.put("hemisphere", hemisphereSpinner.getSelectedItemPosition() == 0 ? "N" : "S");
                 plan.put("dimensions_text", planDimensions.getText().toString());
+                plan.put("text_items", recognizedTextItems);
                 plan.put("points", points);
                 if (photo != null) plan.put("image_data_url", encodePaperPlanImageDataUrl());
                 result.putExtra("paper_plan", plan.toString());
