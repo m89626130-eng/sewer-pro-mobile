@@ -19,7 +19,6 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.arabic.ArabicTextRecognizerOptions;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -295,31 +294,15 @@ public class CoordinateScanActivity extends Activity {
 
     private void recognize() {
         if (photo == null) { status.setText("صوّر الورقة أو اختر صورة أولاً."); return; }
-        status.setText("جارٍ استخراج النص العربي والإنجليزي والأرقام...");
-        InputImage input = InputImage.fromBitmap(photo, 0);
+        status.setText("جارٍ استخراج النص والأرقام...");
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                .process(input)
-                .addOnSuccessListener(latin -> TextRecognition.getClient(
-                        new ArabicTextRecognizerOptions.Builder().build())
-                        .process(input)
-                        .addOnSuccessListener(arabic -> {
-                            ArrayList<Text.Line> lines = new ArrayList<>();
-                            java.util.LinkedHashMap<String, Text.Line> unique = new java.util.LinkedHashMap<>();
-                            for (Text.TextBlock block : latin.getTextBlocks())
-                                for (Text.Line line : block.getLines())
-                                    unique.putIfAbsent(normalizeDigits(line.getText()).trim(), line);
-                            for (Text.TextBlock block : arabic.getTextBlocks())
-                                for (Text.Line line : block.getLines())
-                                    unique.putIfAbsent(normalizeDigits(line.getText()).trim(), line);
-                            lines.addAll(unique.values());
-                            lines.sort((a, b) -> {
-                                android.graphics.Rect ra = a.getBoundingBox(), rb = b.getBoundingBox();
-                                int ya = ra == null ? 0 : ra.top, yb = rb == null ? 0 : rb.top;
-                                return ya == yb ? Integer.compare(ra == null ? 0 : ra.left, rb == null ? 0 : rb.left) : Integer.compare(ya, yb);
-                            });
-                            finishRecognition(lines);
-                        })
-                        .addOnFailureListener(error -> status.setText("فشلت قراءة النص العربي: " + error.getMessage())))
+                .process(InputImage.fromBitmap(photo, 0))
+                .addOnSuccessListener(result -> {
+                    ArrayList<Text.Line> lines = new ArrayList<>();
+                    for (Text.TextBlock block : result.getTextBlocks())
+                        lines.addAll(block.getLines());
+                    finishRecognition(lines);
+                })
                 .addOnFailureListener(error -> status.setText("فشلت قراءة النص: " + error.getMessage()));
     }
 
