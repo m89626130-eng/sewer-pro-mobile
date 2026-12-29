@@ -5683,6 +5683,37 @@ function vectorizePaperImage(image){
   else{ent={type:'POLYLINE',points:simp,closed,layer:'PAPER_POLYLINES'};for(let i=1;i<simp.length;i++)segments.push([simp[i-1],simp[i]]);}
   ent.id='V'+(++serial);entities.push(ent);
  }
+ // Join nearby skeleton fragments into continuous CAD polylines before export.
+ // Small gaps commonly appear where scanned strokes touch labels or junctions.
+ const joinTol=4/scale,used=new Set(),joined=[];
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ for(let i=0;i<entities.length;i++){
+  if(used.has(i))continue;
+  const base=entities[i];if(!base.points||base.points.length<2){joined.push(base);used.add(i);continue;}
+  let chain=base.points.map(p=>p.slice()),closed=!!base.closed,changed=true;used.add(i);
+  while(changed&&!closed){
+   changed=false;
+   for(let j=0;j<entities.length;j++){
+    if(used.has(j))continue;
+    const other=entities[j];if(!other.points||other.points.length<2||other.closed)continue;
+    const a=chain[0],b=chain[chain.length-1],c=other.points[0],d=other.points[other.points.length-1];
+    if(dist(b,c)<=joinTol){chain=chain.concat(other.points.slice(1).map(p=>p.slice()));}
+    else if(dist(b,d)<=joinTol){chain=chain.concat(other.points.slice(0,-1).reverse().map(p=>p.slice()));}
+    else if(dist(a,d)<=joinTol){chain=other.points.slice(0,-1).map(p=>p.slice()).concat(chain);}
+    else if(dist(a,c)<=joinTol){chain=other.points.slice(1).reverse().map(p=>p.slice()).concat(chain);}
+    else continue;
+    used.add(j);changed=true;
+    if(dist(chain[0],chain[chain.length-1])<=joinTol){chain[chain.length-1]=chain[0].slice();closed=true;}
+    break;
+   }
+  }
+  if(chain.length>=2){
+   const e=Object.assign({},base,{id:base.id+'_JOIN',type:closed?'POLYLINE':(chain.length===2?'LINE':'POLYLINE'),points:chain,closed});
+   if(chain.length>2)e.type='POLYLINE';
+   joined.push(e);
+  }
+ }
+ entities.length=0;entities.push(...joined);
  // Preserve a conservative fallback if thinning did not produce connected traces.
  if(!entities.length){for(let y=2;y<h-2;y+=3){let x=2;while(x<w-2){while(x<w-2&&!ink[y*w+x])x++;const a=x;while(x<w-2&&ink[y*w+x])x++;if(x-a>Math.max(8,w*.012)){const q=[[a/scale,y/scale],[(x-1)/scale,y/scale]];segments.push(q);entities.push({id:'V'+(++serial),type:'LINE',points:q,layer:'PAPER_LINES'});}}}}
  return {segments:segments.slice(0,18000),entities:entities.slice(0,12000)};
