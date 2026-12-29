@@ -1980,12 +1980,16 @@ function clampLandPan(){const mx=500*Math.max(0,zoom-1)+18,my=310*Math.max(0,zoo
  function getPaperLocalPolygon(){
   try{
    const d=JSON.parse(localStorage.getItem('arkan_paper_plan_local_draft')||'null');
-   if(!d||d.georeferenced||d.scaleKnown||!Array.isArray(d.vertices)||d.vertices.length<3)return null;
+   if(!d||!Array.isArray(d.vertices)||d.vertices.length<3)return null;
    if(!d.vertices.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)))return null;
    return d.vertices.map(v=>({x:v.x*1000,y:v.y*1000}));
   }catch(e){return null;}
  }
  function draw(p){
+  let paperMetaForDraw=null;try{paperMetaForDraw=JSON.parse(localStorage.getItem('arkan_paper_plan_local_draft')||'null');}catch(_){}
+  if(paperMetaForDraw&&paperMetaForDraw.georeferenced&&Array.isArray(paperMetaForDraw.vertices)&&paperMetaForDraw.vertices.length>=3){
+   p=paperMetaForDraw.vertices.map(v=>({x:Number(v.x)*1000,y:Number(v.y)*1000}));
+  }
   clampLandPan();const layer=$('landPlotLayer');if(!layer)return;
   if(!p){layer.innerHTML='<g><polygon points="190,90 810,90 810,510 190,510" fill="#071b36" stroke="#dbeafe" stroke-width="4"/><g class="ld-side-label"><text x="500" y="115" text-anchor="middle">A</text><text x="785" y="310" text-anchor="middle">B</text><text x="500" y="495" text-anchor="middle">C</text><text x="215" y="310" text-anchor="middle">D</text></g></g>';return;}
   const shape=$('landShapeType')?.value||'quadrilateral';
@@ -5857,9 +5861,37 @@ function commit(){
  let twice=0;for(let i=0;i<utm.length;i++){const a=utm[i],b=utm[(i+1)%utm.length];twice+=a.E*b.N-b.E*a.N;}const area=Math.abs(twice)/2,perimeter=edges.reduce((a,b)=>a+b,0);
  const ring=coords.concat([coords[0]]);
  const feature={type:'Feature',id,properties:{drawingId:id,kind:'paper-plan-boundary',label:'حدود القطعة',area_m2:area,perimeter_m:perimeter,side_lengths_m:edges,corner_angles_deg:angles,corner_names:names,method:previewResult.mode,rms:previewResult.rms},geometry:{type:'Polygon',coordinates:[ring]}};
- const vectorEntities=(state.vectorSegments||[]).map((q,i)=>{const a=previewResult.model.apply(q[0][0],q[0][1]),b=previewResult.model.apply(q[1][0],q[1][1]);return {id:'L'+(i+1),type:'LINE',layer:'PAPER_LINES',utmPoints:[a,b],coordinates:[[window.inverseUtm(a.E,a.N-(state.hem==='S'?10000000:0),state.zone).lon,window.inverseUtm(a.E,a.N-(state.hem==='S'?10000000:0),state.zone).lat],[window.inverseUtm(b.E,b.N-(state.hem==='S'?10000000:0),state.zone).lon,window.inverseUtm(b.E,b.N-(state.hem==='S'?10000000:0),state.zone).lat]]};});
- const vectorText=String($('pgDimensions')?.value||'').trim();const textEntities=vectorText?[{id:'T1',type:'TEXT',layer:'PLAN_TEXT',text:vectorText,utmPoint:utm[0]}]:[];
+ const toGeo=pt=>{const northing=pt.N-(state.hem==='S'?10000000:0),ll=window.inverseUtm(pt.E,northing,state.zone);if(!ll||!Number.isFinite(ll.lon)||!Number.isFinite(ll.lat))throw new Error('تعذر تحويل أحد عناصر CAD إلى إحداثيات جغرافية.');return [ll.lon,ll.lat];};
+ const toUtm=pt=>previewResult.model.apply(pt[0],pt[1]);
+ const vectorEntities=(state.vectorEntities||[]).map((e,i)=>{
+  const pts=Array.isArray(e.points)?e.points.map(toUtm):[];
+  let center=e.center?toUtm(e.center):null, radius=Number(e.radius)||0;
+  if(e.type==='CIRCLE'&&center&&radius>0){
+   const ring=[];for(let k=0;k<=72;k++){const a=2*Math.PI*k/72;ring.push(toUtm([e.center[0]+radius*Math.cos(a),e.center[1]+radius*Math.sin(a)]));}
+   return {id:e.id||'C'+(i+1),type:'CIRCLE',layer:e.layer||'PAPER_CIRCLES',utmPoints:ring,coordinates:ring.map(toGeo),closed:true};
+  }
+  if(e.type==='LINE'&&pts.length>=2)return {id:e.id||'L'+(i+1),type:'LINE',layer:e.layer||'PAPER_LINES',utmPoints:pts.slice(0,2),coordinates:pts.slice(0,2).map(toGeo)};
+  if((e.type==='POLYLINE'||e.type==='ARC')&&pts.length>=2)return {id:e.id||'V'+(i+1),type:e.type,layer:e.layer||'PAPER_POLYLINES',utmPoints:pts,coordinates:pts.map(toGeo),closed:!!e.closed};
+  return null;
+ }).filter(Boolean);
+ const vectorText=String($('pgDimensions')?.value||'').trim();
+ const textEntities=vectorText?[{id:'T1',type:'TEXT',layer:'PLAN_TEXT',text:vectorText,utmPoint:utm[0],coordinates:[coords[0]]}]:[];
  const stored={corners:coords,feature,dimensions:vectorText,zone:state.zone,hemisphere:state.hem,updated:Date.now(),utmCorners:utm,sideLengths:edges,cornerAngles:angles,area,perimeter,cornerNames:names,entities:vectorEntities.concat(textEntities)};
+ // Build a true engineering-drawing model in metres relative to corner A. It is separate from
+ // the geographic overlay, so CAD details remain visible/editable in the land drawing.
+ const origin=utm[0],localPoint=pt=>({x:(pt.E-origin.E)/1000,y:(pt.N-origin.N)/1000});
+ const parcelLocal=utm.map(localPoint);
+ const draftEntities=(state.vectorEntities||[]).map((e,i)=>{
+  const cv=pt=>{const q=toUtm(pt);return {x:(q.E-origin.E)/1000,y:(q.N-origin.N)/1000};};
+  const out=Object.assign({},e,{id:e.id||'V'+(i+1)});
+  if(Array.isArray(e.points))out.points=e.points.map(cv);
+  if(e.center)out.center=cv(e.center);
+  if(e.radius){const edge=toUtm([e.center[0]+e.radius,e.center[1]]);out.radius=Math.hypot(edge.E-toUtm(e.center).E,edge.N-toUtm(e.center).N)/1000;}
+  return out;
+ });
+ if(vectorText)draftEntities.push({id:'T1',type:'TEXT',layer:'PLAN_TEXT',text:vectorText,point:{x:parcelLocal[0].x,y:parcelLocal[0].y}});
+ const draft={dimensions:vectorText,zone:state.zone,hemisphere:state.hem,vertices:parcelLocal.map(v=>({x:v.x/1000,y:v.y/1000})),entities:draftEntities,cornerNames:names,scaleKnown:true,georeferenced:true,importedToEngineering:true,updated:Date.now()};
+ try{localStorage.setItem('arkan_paper_plan_local_draft',JSON.stringify(draft));}catch(e){status('تم إسقاط الحدود لكن تعذر حفظ تفاصيل الرسم الهندسي: '+e.message);return;}
  try{localStorage.setItem(KEY,JSON.stringify(stored));}catch(e){status('تعذر حفظ بيانات حدود القطعة.');return;}
  applyCommitted(stored);$('paperGeoDialog')?.remove();
  const summary='تم إرسال حدود القطعة والتفاصيل المتجهة ('+(state.vectorSegments||[]).length+' خط) إلى الخريطة — المساحة: '+area.toFixed(2)+' م² — المحيط: '+perimeter.toFixed(2)+' م — '+names.map((n,i)=>n+': '+angles[i].toFixed(1)+'°').join('، ');
@@ -5885,8 +5917,9 @@ function applyCommitted(data){
   map.addSource(fid,{type:'geojson',data:{type:'FeatureCollection',features:[data.feature]}});
   map.addLayer({id:fid+'-fill',type:'fill',source:fid,paint:{'fill-color':'#e7b923','fill-opacity':0.08}});
   map.addLayer({id:fid+'-line',type:'line',source:fid,paint:{'line-color':'#ffd21f','line-width':3}});
-  const entityLines=(data.entities||[]).filter(e=>e.type==='LINE'&&Array.isArray(e.coordinates)&&e.coordinates.length===2).map(e=>({type:'Feature',properties:{id:e.id,layer:e.layer},geometry:{type:'LineString',coordinates:e.coordinates}}));
-  if(entityLines.length){const eid=fid+'-entities';if(map.getLayer(eid+'-line'))map.removeLayer(eid+'-line');if(map.getSource(eid))map.removeSource(eid);map.addSource(eid,{type:'geojson',data:{type:'FeatureCollection',features:entityLines}});map.addLayer({id:eid+'-line',type:'line',source:eid,paint:{'line-color':'#263238','line-width':1.4}});}
+  const entityFeatures=(data.entities||[]).filter(e=>Array.isArray(e.coordinates)&&e.coordinates.length>=2).map(e=>({type:'Feature',properties:{id:e.id,layer:e.layer,cadType:e.type},geometry:{type:'LineString',coordinates:e.coordinates}}));
+  const eid=fid+'-entities';if(map.getLayer(eid+'-line'))map.removeLayer(eid+'-line');if(map.getSource(eid))map.removeSource(eid);
+  if(entityFeatures.length){map.addSource(eid,{type:'geojson',data:{type:'FeatureCollection',features:entityFeatures}});map.addLayer({id:eid+'-line',type:'line',source:eid,paint:{'line-color':['match',['get','cadType'],'CIRCLE','#168b66','ARC','#9a55bd','POLYLINE','#263238','#263238'],'line-width':1.6}});}
   const vertexFeatures=data.corners.map((p,i)=>({type:'Feature',properties:{label:names[i]},geometry:{type:'Point',coordinates:p}}));
   map.addSource(pid,{type:'geojson',data:{type:'FeatureCollection',features:vertexFeatures}});
   map.addLayer({id:pid+'-circles',type:'circle',source:pid,paint:{'circle-radius':6,'circle-color':'#ffdf45','circle-stroke-color':'#142033','circle-stroke-width':2}});
