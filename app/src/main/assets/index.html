@@ -5620,7 +5620,7 @@ let state=null,canvas=null,ctx=null,img=null,drag=-1,dragParcel=-1,previewResult
 const cornerNames=['A','B','C','D'];
 function status(t){const n=$('pgStatus');if(n)n.textContent=t;}
 function detectParcelVertices(image){
- // Find the largest connected dark-ink component on the sheet, then approximate its convex outline.
+ // Find a substantial connected parcel-outline component; use a lower pixel floor so thin printed parcel edges are not discarded. The convex hull ignores the internal dotted diagonal while retaining the outer parcel corners.
  const max=640,scale=Math.min(1,max/Math.max(image.width,image.height)),w=Math.max(1,Math.round(image.width*scale)),h=Math.max(1,Math.round(image.height*scale));
  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,w,h);
  const rgba=g.getImageData(0,0,w,h).data,n=w*h,mask=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n);
@@ -5630,7 +5630,7 @@ function detectParcelVertices(image){
   while(head<tail){const q=queue[head++],x=q%w,y=(q/w)|0;count++;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);if(count<16000)pts.push([x,y]);
    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const xx=x+dx,yy=y+dy;if(xx<1||yy<1||xx>=w-1||yy>=h-1)continue;const z=yy*w+xx;if(mask[z]&&!seen[z]){seen[z]=1;queue[tail++]=z;}}
   }
-  const bw=maxX-minX,bh=maxY-minY;if(count>bestCount&&count>Math.max(80,n*.0015)&&bw>w*.12&&bh>h*.08&&bw<w*.92&&bh<h*.92){bestCount=count;best=pts;}
+  const bw=maxX-minX,bh=maxY-minY;if(count>bestCount&&count>Math.max(60,n*.0007)&&bw>w*.10&&bh>h*.08&&bw<w*.92&&bh<h*.92){bestCount=count;best=pts;}
  }
  if(!best)return [];
  const sorted=best.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
