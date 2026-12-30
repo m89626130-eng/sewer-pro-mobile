@@ -5716,7 +5716,35 @@ function vectorizePaperImage(image){
  entities.length=0;entities.push(...joined);
  // Preserve a conservative fallback if thinning did not produce connected traces.
  if(!entities.length){for(let y=2;y<h-2;y+=3){let x=2;while(x<w-2){while(x<w-2&&!ink[y*w+x])x++;const a=x;while(x<w-2&&ink[y*w+x])x++;if(x-a>Math.max(8,w*.012)){const q=[[a/scale,y/scale],[(x-1)/scale,y/scale]];segments.push(q);entities.push({id:'V'+(++serial),type:'LINE',points:q,layer:'PAPER_LINES'});}}}}
- return {segments:segments.slice(0,18000),entities:entities.slice(0,12000)};
+ // Build an explicit editable topology: every path vertex is a CAD node.
+ // Also add true intersections between crossing vector segments (not raster blobs).
+ const nodes=[],nodeMap=new Map(),nodeTol=1.25/scale;
+ const addNode=(pt,entityId,vertexIndex,kind)=>{
+  if(!pt||!Number.isFinite(pt[0])||!Number.isFinite(pt[1]))return;
+  const key=Math.round(pt[0]/nodeTol)+':'+Math.round(pt[1]/nodeTol);
+  let node=nodeMap.get(key);
+  if(!node){node={id:'N'+(nodes.length+1),x:pt[0],y:pt[1],kind:kind||'VERTEX',refs:[]};nodeMap.set(key,node);nodes.push(node);}
+  if(entityId&&!node.refs.some(r=>r.entityId===entityId&&r.vertexIndex===vertexIndex))node.refs.push({entityId,vertexIndex});
+ };
+ const lineSegs=[];
+ entities.forEach(e=>{
+  const pts=Array.isArray(e.points)?e.points:[];
+  pts.forEach((pt,i)=>addNode(pt,e.id,i,(i===0||i===pts.length-1)?'ENDPOINT':'VERTEX'));
+  if(e.type==='LINE'&&pts.length>=2)lineSegs.push({a:pts[0],b:pts[1],id:e.id});
+  else for(let i=1;i<pts.length;i++)lineSegs.push({a:pts[i-1],b:pts[i],id:e.id});
+ });
+ // Limit intersection checks to a bounded set for large scanned plans.
+ const crossSegs=lineSegs.length>1800?lineSegs.filter((_,i)=>i%Math.ceil(lineSegs.length/1800)===0):lineSegs;
+ for(let i=0;i<crossSegs.length;i++)for(let j=i+1;j<crossSegs.length;j++){
+  const a=crossSegs[i],b=crossSegs[j];if(a.id===b.id)continue;
+  const x1=a.a[0],y1=a.a[1],x2=a.b[0],y2=a.b[1],x3=b.a[0],y3=b.a[1],x4=b.b[0],y4=b.b[1];
+  const den=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(Math.abs(den)<1e-8)continue;
+  const t=((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/den,u=-((x1-x2)*(y1-y3)-(y1-y2)*(x1-x3))/den;
+  if(t>1e-5&&t<.99999&&u>1e-5&&u<.99999){
+   const pt=[x1+t*(x2-x1),y1+t*(y2-y1)];addNode(pt,a.id,'intersection','INTERSECTION');addNode(pt,b.id,'intersection','INTERSECTION');
+  }
+ }
+ return {segments:segments.slice(0,18000),entities:entities.slice(0,12000),nodes:nodes.slice(0,30000)};
 }
 function detectCorners(image){
  const c=document.createElement('canvas'),max=900,sc=Math.min(1,max/Math.max(image.width,image.height));
@@ -5733,7 +5761,7 @@ function openEditor(plan){
  if(!plan||!plan.image_data_url){alert('لم تصل صورة المخطط. أعد تصوير المخطط من وضع مسح مخطط ورقي.');return;}
  state={plan:plan,zone:Number(plan.zone)||38,hem:plan.hemisphere==='S'?'S':'N',points:(plan.points||[]).map((p,i)=>({name:String(p.name||cornerNames[i]||('P'+(i+1))),e:Number(p.e),n:Number(p.n),corner:(cornerNames.includes(String(p.name||'').trim().toUpperCase())?String(p.name).trim().toUpperCase():cornerNames[i]||'A')})),textItems:Array.isArray(plan.text_items)?plan.text_items:[],showPaperBackground:false,boundaryPicking:false,corners:null,dimensions:String(plan.dimensions_text||''),imageUrl:plan.image_data_url};if(!state.points.length)state.points=cornerNames.map((name)=>({name,e:null,n:null,corner:name}));
  img=new Image();img.onload=()=>{
-  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;state.parcelVertices=detectParcelVertices(img);
+  state.width=img.naturalWidth;state.height=img.naturalHeight;state.corners=detectCorners(img);const extracted=vectorizePaperImage(img);state.vectorSegments=extracted.segments;state.vectorEntities=extracted.entities;state.vectorNodes=extracted.nodes||[];state.parcelVertices=detectParcelVertices(img);
   // Do not inject low-confidence OCR guesses as CAD text: they corrupt readable labels. The original lettering stays visible in the preview; only reviewed text is exported as TEXT.
   renderEditor();
  };img.onerror=()=>alert('تعذر فتح صورة المخطط المستلمة.');img.src=state.imageUrl;
@@ -5795,11 +5823,13 @@ function exportVectorDXF(){
   const geo=!!(previewResult&&previewResult.model);
   const transform=pt=>geo?previewResult.model.apply(pt[0],pt[1]):({E:pt[0]*scale,N:-pt[1]*scale});
   const xy=pt=>{const q=transform(pt);return {x:q.E,y:q.N};},fmt=v=>Number(v).toFixed(5);
-  const layers=[['LAND_BOUNDARY',7],['LAND_POINTS',2],['POINT_LABELS',2],['PAPER_LINES',7],['PAPER_POLYLINES',7],['PAPER_ARCS',4],['PAPER_CIRCLES',5],['PLAN_TEXT',3]];
+  const layers=[['LAND_BOUNDARY',7],['LAND_POINTS',2],['POINT_LABELS',2],['NODE_POINTS',6],['PAPER_LINES',7],['PAPER_POLYLINES',7],['PAPER_ARCS',4],['PAPER_CIRCLES',5],['PLAN_TEXT',3]];
   let d='0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n'+(geo||known>0?6:0)+'\n9\n$INSBASE\n10\n0\n20\n0\n30\n0\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n'+layers.length+'\n';
   layers.forEach(v=>{d+='0\nLAYER\n2\n'+v[0]+'\n70\n0\n62\n'+v[1]+'\n6\nCONTINUOUS\n';});d+='0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
   const putText=(pt,text,height)=>{const q=xy(pt);d+='0\nTEXT\n8\nPLAN_TEXT\n10\n'+fmt(q.x)+'\n20\n'+fmt(q.y)+'\n30\n0\n40\n'+fmt(Math.max(.5,height*scale))+'\n1\n'+String(text).replace(/[\r\n]+/g,' ').replace(/[^\x20-\x7E\u0600-\u06FF]/g,'?')+'\n';};
   if(p.length>=3){const pts=p.map(xy);d+='0\nLWPOLYLINE\n8\nLAND_BOUNDARY\n90\n'+pts.length+'\n70\n1\n';pts.forEach(v=>{d+='10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n';});pts.forEach((v,i)=>{const nm=i<26?String.fromCharCode(65+i):'P'+(i+1);d+='0\nPOINT\n8\nLAND_POINTS\n10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n30\n0\n';putText(p[i],nm,4);});}
+  // Export topology nodes as independent DXF POINT entities with stable IDs.
+  (state.vectorNodes||[]).forEach(node=>{const q=xy([node.x,node.y]);d+='0\\nPOINT\\n8\\nNODE_POINTS\\n10\\n'+fmt(q.x)+'\\n20\\n'+fmt(q.y)+'\\n30\\n0\\n';putText([node.x,node.y],node.id,1.8);});
   entities.forEach(e=>{if(!e)return;const pts=e.points||[];
    if(e.type==='LINE'&&pts.length>=2){const u=xy(pts[0]),v=xy(pts[1]);d+='0\nLINE\n8\nPAPER_LINES\n10\n'+fmt(u.x)+'\n20\n'+fmt(u.y)+'\n30\n0\n11\n'+fmt(v.x)+'\n21\n'+fmt(v.y)+'\n31\n0\n';}
    else if(e.type==='POLYLINE'&&pts.length>=2){d+='0\nLWPOLYLINE\n8\nPAPER_POLYLINES\n90\n'+pts.length+'\n70\n'+(e.closed?1:0)+'\n';pts.forEach(q=>{const v=xy(q);d+='10\n'+fmt(v.x)+'\n20\n'+fmt(v.y)+'\n';});}
