@@ -2612,6 +2612,7 @@ function ensurePanel(){
  '<h3>توزيع العناصر داخل القطعة</h3><div class="apd-grid">'+
  '<label>اختيار القطعة<select id="apdParcel"><option value="">اضغط إسقاط أولاً</option></select></label>'+
  '<label class="apd-type-label">نوع العنصر<div class="apd-type-select-wrap" style="position:relative;margin-top:7px"><button type="button" id="apdTypeTrigger" aria-haspopup="listbox" aria-expanded="false" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #8392a3;border-radius:8px;background:#263443;color:#fff"><span id="apdTypeCurrent"><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#16a34a;border:1px solid #fff;margin-left:7px"></i>عمود إنارة</span><span>▾</span></button><div id="apdTypeChoices" role="listbox" hidden style="position:absolute;top:calc(100% + 4px);right:0;left:0;z-index:30;background:#172536;border:1px solid #8392a3;border-radius:8px;box-shadow:0 6px 18px #0008;overflow:hidden">'+types.map(x=>'<button type="button" role="option" data-apd-type="'+x[0]+'" style="width:100%;display:flex;align-items:center;gap:8px;padding:10px;border:0;border-bottom:1px solid #405064;background:transparent;color:#fff;text-align:right"><i style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+x[2]+';border:1px solid #fff"></i>'+x[1]+'</button>').join('')+'</div><select id="apdType" aria-label="نوع العنصر" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">'+types.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div></label>'+
+ '<label>نوع التوزيع<select id="apdOrientation"><option value="horizontal">أفقي</option><option value="vertical">عمودي</option></select></label>'+
  '<label>طريقة النشر<select id="apdMethod">'+methods.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label>'+
  '<label>المسافة بين الأعمدة (م)<input id="apdSpacing" type="number" min="0.1" step="0.1" value="20"></label>'+
  '<label>المسافة بين الصفوف (م)<input id="apdRows" type="number" min="0.1" step="0.1" value="20"></label>'+
@@ -2673,22 +2674,27 @@ function makeLinePoints(path,spacing){
  }
  return out;
 }
-function makePoints(poly,method,spacing,rowSpacing,inset){
+function makePoints(poly,method,spacing,rowSpacing,inset,orientation){
  const xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),out=[];
+ const vertical=orientation==='vertical';
  const add=p=>{if(out.length<1500&&insetInside(p,poly,inset))out.push(p);};
  if(method==='boundary'){
   for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],len=segDist(a,b),n=Math.max(1,Math.floor(len/spacing));for(let j=0;j<n;j++){const t=j/n;add({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}}
  }else if(method==='path'){
-  const y=(minY+maxY)/2;for(let x=minX;x<=maxX;x+=spacing)add({x,y});
+  if(vertical){const x=(minX+maxX)/2;for(let y=minY;y<=maxY;y+=spacing)add({x,y});}
+  else{const y=(minY+maxY)/2;for(let x=minX;x<=maxX;x+=spacing)add({x,y});}
  }else if(method==='line'){
-  /* Single straight row through the parcel centre, spaced by the column interval. */
-  const y=(minY+maxY)/2;for(let x=minX+inset;x<=maxX-inset;x+=spacing)add({x,y});
+  /* Single straight row through the parcel centre, aligned to the selected distribution direction. */
+  if(vertical){const x=(minX+maxX)/2;for(let y=minY+inset;y<=maxY-inset;y+=spacing)add({x,y});}
+  else{const y=(minY+maxY)/2;for(let x=minX+inset;x<=maxX-inset;x+=spacing)add({x,y});}
  }else if(method==='circular'){
   const cx=poly.reduce((a,p)=>a+p.x,0)/poly.length,cy=poly.reduce((a,p)=>a+p.y,0)/poly.length,r=Math.max(spacing,rowSpacing);for(let rad=r;rad<Math.max(maxX-minX,maxY-minY);rad+=rowSpacing){const n=Math.max(8,Math.ceil(2*Math.PI*rad/spacing));for(let j=0;j<n;j++){const t=2*Math.PI*j/n;add({x:cx+rad*Math.cos(t),y:cy+rad*Math.sin(t)});}}
   add({x:cx,y:cy});
  }else{
-  const dx=method==='square'?spacing:spacing,dy=method==='square'?spacing:rowSpacing;
-  let row=0;for(let y=minY+inset;y<=maxY-inset;y+=dy,row++){for(let x=minX+inset+(method==='staggered'&&row%2?dx/2:0);x<=maxX-inset;x+=dx){let p={x,y};if(method==='triangle'){const rel=((Math.floor((y-(minY+inset))/dy)%2)?dx/2:0);p.x=x+rel;}add(p);}}
+  /* Horizontal: points advance along X and rows along Y. Vertical: axes and intervals are exchanged. */
+  const dx=vertical?rowSpacing:spacing,dy=vertical?spacing:rowSpacing;
+  if(!vertical){let row=0;for(let y=minY+inset;y<=maxY-inset;y+=dy,row++){for(let x=minX+inset+(method==='staggered'&&row%2?dx/2:0);x<=maxX-inset;x+=dx){let p={x,y};if(method==='triangle'){const rel=((Math.floor((y-(minY+inset))/dy)%2)?dx/2:0);p.x=x+rel;}add(p);}}}
+  else{let col=0;for(let x=minX+inset;x<=maxX-inset;x+=dx,col++){for(let y=minY+inset+(method==='staggered'&&col%2?dy/2:0);y<=maxY-inset;y+=dy){let p={x,y};if(method==='triangle'){const rel=((Math.floor((x-(minX+inset))/dx)%2)?dy/2:0);p.y=y+rel;}add(p);}}}
  }
  return out;
 }
@@ -2699,12 +2705,12 @@ function place(p,kindOverride,skipSave){
 }
 function generate(){
  if(!map){$('apdStatus').textContent='الخريطة غير جاهزة.';return;}if(!choosePolygon())return;
- const spacing=Math.max(.1,Number($('apdSpacing').value)||20),rows=Math.max(.1,Number($('apdRows').value)||20),inset=Math.max(0,Number($('apdInset').value)||0),method=$('apdMethod').value;
+ const spacing=Math.max(.1,Number($('apdSpacing').value)||20),rows=Math.max(.1,Number($('apdRows').value)||20),inset=Math.max(0,Number($('apdInset').value)||0),method=$('apdMethod').value,orientation=$('apdOrientation')?.value||'horizontal';
  if(method==='manual'){$('apdStatus').textContent='اختر تحديد يدوي ثم انقر على الخريطة.';return;}
  const tr=localize(activePoly),poly=activePoly.map(tr.to);
- const pts=activeGeometryType==='LineString'?makeLinePoints(poly,spacing):makePoints(poly,method,spacing,rows,inset);
+ const pts=activeGeometryType==='LineString'?makeLinePoints(poly,spacing):makePoints(poly,method,spacing,rows,inset,orientation);
  if(!pts.length){$('apdStatus').textContent=activeGeometryType==='LineString'?'لم يتم توزيع عناصر على الخط. تأكد من طول الخط والمسافة بين الأعمدة.':'لم تنتج الطريقة مواقع داخل القطعة. قلل المسافات أو البعد عن الحدود.';return;}
- clearMarkers();pts.forEach(p=>place(tr.from(p)));$('apdStatus').textContent='تم توزيع '+pts.length+' عنصر '+(activeGeometryType==='LineString'?'على الخط المفتوح ':'داخل ')+(activeProps.label||'المحدد')+'.';
+ clearMarkers();pts.forEach(p=>place(tr.from(p)));$('apdStatus').textContent='تم توزيع '+pts.length+' عنصر '+(activeGeometryType==='LineString'?'على الخط المفتوح ':'داخل ')+(activeProps.label||'المحدد')+(activeGeometryType==='LineString'?'':' باتجاه '+(orientation==='vertical'?'عمودي':'أفقي'))+'.';
 }
 function start(){
  map=window.arkanSurveyMap||null;ensurePanel();
