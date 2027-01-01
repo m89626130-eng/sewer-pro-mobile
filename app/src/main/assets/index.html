@@ -5088,17 +5088,36 @@ maptilersdk.config.session = false;
   async function captureMapCanvasImage(){
    const m=window.arkanSurveyMap;
    if(!m||typeof m.getCanvas!=='function')throw new Error('الخريطة غير جاهزة');
+   const host=byId('arkanMap');
+   if(!host||!host.getClientRects().length)throw new Error('افتح قسم الخرائط وانتظر ظهور الخريطة قبل حفظ PDF');
    try{m.resize();}catch(e){}
+   // Wait for the style and visible raster/vector tiles, not merely for the map's first idle event.
+   const deadline=Date.now()+25000;
+   while(Date.now()<deadline){
+    try{if(m.isStyleLoaded()&&m.areTilesLoaded())break;}catch(e){}
+    await new Promise(resolve=>setTimeout(resolve,250));
+   }
+   if(!m.isStyleLoaded())throw new Error('طبقات الخريطة لم تكتمل؛ تحقق من اتصال الإنترنت');
+   try{m.triggerRepaint();}catch(e){}
    await new Promise(resolve=>{
     let done=false;const finish=()=>{if(done)return;done=true;resolve();};
-    try{m.once('idle',finish);m.triggerRepaint();}catch(e){finish();}
-    setTimeout(finish,8000);
+    try{m.once('idle',finish);}catch(e){finish();}
+    setTimeout(finish,5000);
    });
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-   const canvas=m.getCanvas();
-   if(!canvas||canvas.width<10||canvas.height<10)throw new Error('أبعاد صورة الخريطة غير صالحة');
+   const source=m.getCanvas();
+   if(!source||source.width<10||source.height<10)throw new Error('أبعاد صورة الخريطة غير صالحة');
+   // Copy the WebGL canvas into a normal 2D canvas and reject a blank frame.
+   const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   if(!ctx)throw new Error('تعذر تجهيز صورة الخريطة');
+   ctx.drawImage(source,0,0);
+   const sample=ctx.getImageData(0,0,Math.min(canvas.width,96),Math.min(canvas.height,96)).data;
+   let varied=false,first=-1;
+   for(let i=0;i<sample.length;i+=16){const v=(sample[i]<<16)|(sample[i+1]<<8)|sample[i+2];if(first<0)first=v;else if(Math.abs((v&255)-(first&255))+Math.abs(((v>>8)&255)-((first>>8)&255))+Math.abs((v>>16)-((first>>16)&255))>18){varied=true;break;}}
+   if(!varied)throw new Error('صورة الخريطة ظهرت فارغة. انتظر تحميل الصور الجوية ثم أعد المحاولة');
    const image=canvas.toDataURL('image/png');
-   if(!image||image.length<12000)throw new Error('الصورة الجوية لم تكتمل بعد؛ انتظر ظهورها ثم أعد الحفظ');
+   if(!image||image.length<12000)throw new Error('لم تكتمل صورة الخريطة؛ أعد المحاولة بعد ظهورها');
    return image;
   }
   share.addEventListener('click',async()=>{
