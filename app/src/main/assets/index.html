@@ -3776,7 +3776,7 @@ maptilersdk.config.telemetry = false;
 maptilersdk.config.session = false;
 (function(){
  const el=id=>document.getElementById(id);
- let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
+ let current=null, map=null, currentMarker=null, currentLocationWatch=null, currentLocationAccuracy=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
  let arkan3DMode=false;
  const esri='https://server.arcgisonline.com/ArcGIS/rest/services/';
  const attribution='Tiles &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community';
@@ -3863,12 +3863,43 @@ maptilersdk.config.session = false;
   el('mapE').textContent=v.E.toFixed(3);el('mapN').textContent=v.Q.toFixed(3);
   const zoneLabel=el('mapUtmZoneBand');if(zoneLabel)zoneLabel.textContent=z+band;
  }
+ function updateCurrentGpsMarker(lat,lon,accuracy){
+  if(!map||!Number.isFinite(lat)||!Number.isFinite(lon))return;
+  const dot=document.createElement('div');
+  if(!currentMarker){
+   dot.className='map-center-dot';
+   dot.setAttribute('aria-label','موقع GPS الحقيقي');
+   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
+  }else{
+   currentMarker.setLngLat([lon,lat]);
+  }
+  currentLocationAccuracy=Number.isFinite(accuracy)?accuracy:null;
+  const node=currentMarker.getElement();
+  if(node){node.title='موقع GPS الحقيقي'+(currentLocationAccuracy!==null?' — دقة تقريبية '+Math.round(currentLocationAccuracy)+' متر':'');node.setAttribute('aria-label','موقع GPS الحقيقي');}
+ }
+ function locateCurrentGps(){
+  if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
+  status('جارٍ استقبال موقع GPS الحقيقي بدقة عالية…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+   const lat=pos.coords.latitude,lon=pos.coords.longitude;
+   updateCurrentGpsMarker(lat,lon,pos.coords.accuracy);
+   map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),17),duration:900});
+   renderCoordinates(lat,lon);
+   status('تم تثبيت علامة GPS البنفسجية على موقعك الحقيقي؛ جارٍ تحديثها تلقائياً.');
+   if(currentLocationWatch===null){
+    currentLocationWatch=navigator.geolocation.watchPosition(p=>{
+     const y=p.coords.latitude,x=p.coords.longitude;
+     updateCurrentGpsMarker(y,x,p.coords.accuracy);
+     renderCoordinates(y,x);
+    },err=>{if(err&&err.code===1)status('تم رفض إذن GPS؛ اسمح للتطبيق بالوصول إلى الموقع.',true);else status('إشارة GPS مستمرة لكن تعذر تحديث الموقع حالياً.',true);},
+    {enableHighAccuracy:true,maximumAge:0,timeout:30000});
+   }
+  },err=>status(err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع بدقة؛ شغّل GPS وانتظر استقبال الأقمار الصناعية.',true),
+  {enableHighAccuracy:true,timeout:30000,maximumAge:0});
+ }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
-  if(map){
-   map.flyTo({center:[lon,lat],zoom});
-   if(currentMarker){currentMarker.remove();currentMarker=null;}
-  }
+  if(map)map.flyTo({center:[lon,lat],zoom});
   status('تم تحديد الموقع بنجاح');
  }
  function coordinateDms(value,isLat){
@@ -4066,15 +4097,7 @@ maptilersdk.config.session = false;
    const zoomOut=document.createElement('button');zoomOut.type='button';zoomOut.className='arkan-map-zoom-out';zoomOut.title='تصغير الخريطة';zoomOut.setAttribute('aria-label','تصغير');zoomOut.textContent='−';zoomOut.addEventListener('click',()=>map.zoomOut());
    const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='تشغيل أو إيقاف المنظور ثلاثي الأبعاد';compass.setAttribute('aria-label','المنظور ثلاثي الأبعاد');compass.setAttribute('aria-pressed','false');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
    const locate=document.createElement('button');locate.type='button';locate.className='arkan-map-locate';locate.title='إعادة توسيط الخريطة على موقعي الحالي';locate.setAttribute('aria-label','موقعي الحالي');locate.textContent='⇩';
-   const locateMe=()=>{
-    if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
-    status('جارٍ تحديد موقعك الحالي…');
-    navigator.geolocation.getCurrentPosition(pos=>{
-     const center=[pos.coords.longitude,pos.coords.latitude];
-     map.flyTo({center,zoom:Math.max(map.getZoom(),16),duration:900});
-     status('تمت إعادة توسيط الخريطة على موقعك الحالي.');
-    },err=>status(err.code===1?'اسمح للتطبيق باستخدام الموقع من إعدادات الصلاحيات.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
-   };
+   const locateMe=()=>locateCurrentGps();
    const startCompass=()=>{
     arkan3DMode=!arkan3DMode;
     try{
@@ -4102,7 +4125,7 @@ maptilersdk.config.session = false;
     }
    };
    compass.addEventListener('click',startCompass);locate.addEventListener('click',locateMe);
-   box.append(zoomIn,zoomOut,compass);this.container=box;return box;
+   box.append(zoomIn,zoomOut,compass,locate);this.container=box;return box;
   };
   Control.prototype.onRemove=function(){this.container?.remove();};
   map.addControl(new Control(),'top-right');
@@ -4798,17 +4821,7 @@ maptilersdk.config.session = false;
   map.once('style.load',()=>{renderSaved();refreshSavedMeasurements();});
  }));
  el('arkanMapNorthReset')?.addEventListener('click',()=>{try{map.easeTo({bearing:0,pitch:0,duration:500});status('تمت إعادة اتجاه الخريطة إلى الشمال الحقيقي.');}catch(e){map.setBearing(0);map.setPitch(0);status('تمت إعادة اتجاه الخريطة إلى الشمال الحقيقي.');}});
- el('mapLocateBtn')?.addEventListener('click',()=>{
-  if(!navigator.geolocation){status('خدمة GPS غير متاحة',true);return;}
-  status('جارٍ تحديد الموقع…');
-  navigator.geolocation.getCurrentPosition(p=>{
-   const lat=p.coords.latitude,lon=p.coords.longitude;showOnMap(lat,lon,17);
-   if(currentMarker){currentMarker.remove();currentMarker=null;}
-   const dot=document.createElement('div');dot.className='map-center-dot';dot.setAttribute('aria-label','موقع GPS الحالي');
-   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
-   status('تم تحديد موقع GPS — النقطة الزرقاء هي موقعك الحالي');
-  },e=>status(e.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS.',true),{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
- });
+ el('mapLocateBtn')?.addEventListener('click',locateCurrentGps);
  el('mapDefaultBtn')?.addEventListener('click',()=>{map.flyTo({center:[46.2,31.0],zoom:6});status('عرض العراق');});
  el('mapZone')?.addEventListener('change',()=>{if(current)renderCoordinates(current.lat,current.lon);if(pickedMarker){pickedMarker.getPopup()?.remove();}});
  el('mapSavePointBtn')?.addEventListener('click',()=>{
