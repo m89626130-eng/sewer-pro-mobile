@@ -3871,25 +3871,34 @@ maptilersdk.config.session = false;
  function updateCurrentGpsMarker(lat,lon,accuracy,reportedHeading,speed){
   if(!map||!Number.isFinite(lat)||!Number.isFinite(lon))return;
   const now=Date.now(),previous=lastGpsFix;
-  let measuredSpeed=0,travelHeading=null;
+  const gpsAccuracy=Number.isFinite(accuracy)&&accuracy>0?accuracy:null;
+  // لا نحرّك العلامة بإصلاحات GPS ضعيفة الدقة؛ فهي سبب شائع للقفز يميناً ويساراً.
+  if(gpsAccuracy!==null&&gpsAccuracy>50&&previous)return;
+  let measuredSpeed=0,distance=0,travelHeading=null;
   if(previous){
    const dLat=(lat-previous.lat)*111320,dLon=(lon-previous.lon)*111320*Math.cos(lat*Math.PI/180);
-   const distance=Math.hypot(dLat,dLon),seconds=Math.max(.1,(now-previous.time)/1000);
+   distance=Math.hypot(dLat,dLon);
+   const seconds=Math.max(.1,(now-previous.time)/1000);
    measuredSpeed=distance/seconds;
    if(distance>=1.5)travelHeading=gpsBearingBetween(previous,{lat,lon});
+   const reportedSpeed=Number.isFinite(speed)&&speed>=0?speed:null;
+   const likelyStationary=reportedSpeed===null?measuredSpeed<1.2:reportedSpeed<0.7;
+   const jitterRadius=Math.max(3,Math.min(gpsAccuracy||8,20)*0.6);
+   // تجاهل اهتزازات الموقع الصغيرة أثناء الوقوف، مع السماح بتراكم الحركة الحقيقية.
+   if(likelyStationary&&distance<jitterRadius){lat=previous.lat;lon=previous.lon;distance=0;measuredSpeed=0;travelHeading=null;}
   }
   const gpsSpeed=Number.isFinite(speed)&&speed>=0?speed:null;
   const moving=(gpsSpeed!==null&&gpsSpeed>=0.7)||measuredSpeed>=0.7;
   let heading=Number.isFinite(reportedHeading)&&reportedHeading>=0?reportedHeading:travelHeading;
   if(!moving)heading=null;
   lastGpsFix={lat,lon,time:now};
-  const dot=document.createElement('div');
   if(!currentMarker){
+   const dot=document.createElement('div');
    dot.className='map-center-dot';
    dot.setAttribute('aria-label','موقع GPS الحقيقي');
    currentMarker=new maptilersdk.Marker({element:dot,anchor:'center',rotationAlignment:'viewport'}).setLngLat([lon,lat]).addTo(map);
   }else currentMarker.setLngLat([lon,lat]);
-  currentLocationAccuracy=Number.isFinite(accuracy)?accuracy:null;
+  currentLocationAccuracy=gpsAccuracy;
   const node=currentMarker.getElement();
   if(node){
    node.classList.toggle('is-moving',moving&&heading!==null);
