@@ -3916,18 +3916,56 @@ maptilersdk.config.session = false;
  }
  function locateCurrentGps(){
   if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
-  status('جارٍ تحديد موقع GPS الحقيقي…');
-  navigator.geolocation.getCurrentPosition(pos=>{
-   const lat=pos.coords.latitude,lon=pos.coords.longitude;
-   // Build 927 behavior: take one GPS fix per button press and keep the marker fixed.
-   lastGpsFix=null;
-   showOnMap(lat,lon,17);
-   updateCurrentGpsMarker(lat,lon,pos.coords.accuracy,pos.coords.heading,pos.coords.speed);
-   status('تم تثبيت علامة الموقع على إحداثيات GPS الحقيقية. اضغط زر الموقع مجدداً لتحديثها.');
+  if(window.arkanGpsAcquireWatch!==undefined&&window.arkanGpsAcquireWatch!==null){
+   navigator.geolocation.clearWatch(window.arkanGpsAcquireWatch);
+   window.arkanGpsAcquireWatch=null;
+  }
+  status('جارٍ انتظار قراءة GPS دقيقة (10 أمتار أو أفضل)…');
+  let bestFix=null,finished=false;
+  const finish=(message,isError=true)=>{
+   if(finished)return;
+   finished=true;
+   if(window.arkanGpsAcquireWatch!==null){
+    navigator.geolocation.clearWatch(window.arkanGpsAcquireWatch);
+    window.arkanGpsAcquireWatch=null;
+   }
+   clearTimeout(window.arkanGpsAcquireTimer);
+   status(message,isError);
+  };
+  window.arkanGpsAcquireWatch=navigator.geolocation.watchPosition(pos=>{
+   if(finished)return;
+   const accuracy=Number(pos.coords.accuracy);
+   if(!Number.isFinite(accuracy)||accuracy<=0)return;
+   if(!bestFix||accuracy<bestFix.coords.accuracy)bestFix=pos;
+   if(accuracy<=10){
+    finished=true;
+    navigator.geolocation.clearWatch(window.arkanGpsAcquireWatch);
+    window.arkanGpsAcquireWatch=null;
+    clearTimeout(window.arkanGpsAcquireTimer);
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    lastGpsFix=null;
+    showOnMap(lat,lon,17);
+    updateCurrentGpsMarker(lat,lon,accuracy,pos.coords.heading,pos.coords.speed);
+    status('تم تثبيت الموقع بدقة '+Math.round(accuracy)+' متر. اضغط زر الموقع مجدداً لتحديثه.');
+   }else{
+    status('دقة GPS الحالية '+Math.round(accuracy)+' متر؛ ننتظر دقة 10 أمتار أو أفضل…');
+   }
   },err=>{
-   const message=err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS وإشارة الأقمار الصناعية.';
-   status(message,true);
-  },{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+   if(err.code===1){finish('لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.');return;}
+   if(bestFix){
+    finish('لم تصل دقة GPS إلى 10 أمتار. أفضل دقة متاحة '+Math.round(bestFix.coords.accuracy)+' متر؛ لم نثبت علامة غير دقيقة.');
+   }else{
+    finish('تعذر تحديد الموقع؛ تحقق من تشغيل GPS وإشارة الأقمار الصناعية.');
+   }
+  },{enableHighAccuracy:true,timeout:30000,maximumAge:0});
+  window.arkanGpsAcquireTimer=setTimeout(()=>{
+   if(finished)return;
+   if(bestFix){
+    finish('انتهى الانتظار دون دقة كافية. أفضل دقة '+Math.round(bestFix.coords.accuracy)+' متر؛ لم نثبت موقعاً غير موثوق.');
+   }else{
+    finish('لم تصل قراءة GPS بعد. تأكد من تشغيل الموقع وحاول مجدداً.');
+   }
+  },30000);
  }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
