@@ -4121,13 +4121,12 @@ maptilersdk.config.session = false;
 
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,pitchWithRotate:true,navigationControl:false,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
  window.arkanSurveyMap=map;
- // Keep the GPS marker visually anchored while zooming: zoom around its geographic
- // coordinate instead of the mouse pointer, which otherwise shifts the marker on screen.
+ // Zoom the map independently of the GPS marker. The marker remains attached
+ // to its fixed geographic coordinate; the camera is never locked to or followed by GPS.
  function arkanZoomAroundGps(delta){
   if(!map)return;
-  const anchor=currentMarker?currentMarker.getLngLat():map.getCenter();
   const target=Math.max(map.getMinZoom?map.getMinZoom():0,Math.min(map.getMaxZoom?map.getMaxZoom():22,map.getZoom()+delta));
-  map.zoomTo(target,{around:anchor,duration:160});
+  map.zoomTo(target,{duration:160});
  }
  if(map.scrollZoom&&typeof map.scrollZoom.disable==='function'){
   map.scrollZoom.disable();
