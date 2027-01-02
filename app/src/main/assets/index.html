@@ -3979,6 +3979,8 @@ if(maptilersdk && maptilersdk.config){
    }
   },30000);
  }
+ // Expose the location action globally for map buttons/inline handlers.
+ window.locateMe = function(){ locateCurrentGps(); };
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
   if(map)map.flyTo({center:[lon,lat],zoom});
