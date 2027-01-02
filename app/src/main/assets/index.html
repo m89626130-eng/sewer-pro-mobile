@@ -3916,22 +3916,30 @@ maptilersdk.config.session = false;
  }
  function locateCurrentGps(){
   if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
-  status('جارٍ تحديد موقع GPS الحقيقي بدقة عالية…');
-  navigator.geolocation.getCurrentPosition(pos=>{
+  if(currentLocationWatch!==null){
+   status('تتبع GPS التلقائي يعمل بالفعل؛ يتم تحديث العلامة مع تغيّر الموقع دون تحريك الكاميرا.');
+   return;
+  }
+  status('جارٍ بدء تتبع GPS التلقائي…');
+  let firstFix=true;
+  currentLocationWatch=navigator.geolocation.watchPosition(pos=>{
    const lat=pos.coords.latitude,lon=pos.coords.longitude;
-   // استعادة تسلسل Build 927 حرفياً: حرّك الخريطة أولاً، ثم أنشئ علامة جديدة على الإحداثيات.
-   // لا نعيد استخدام marker قديم ولا نحدّث موقعه أثناء الزوم أو بعد قراءة GPS.
-   showOnMap(lat,lon,17);
-   if(currentMarker){currentMarker.remove();currentMarker=null;}
-   const dot=document.createElement('div');
-   dot.className='map-center-dot';
-   dot.setAttribute('aria-label','موقع GPS الحقيقي');
-   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center'}).setLngLat([lon,lat]).addTo(map);
-   currentLocationAccuracy=Number.isFinite(pos.coords.accuracy)?pos.coords.accuracy:null;
-   lastGpsFix=null;
-   status('تم تثبيت علامة GPS البنفسجية على الإحداثيات المستلمة. اضغط زر الموقع مجدداً لتحديثها.');
-  },err=>status(err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع بدقة؛ شغّل GPS وانتظر استقبال الأقمار الصناعية.',true),
-  {enableHighAccuracy:true,timeout:30000,maximumAge:0});
+   if(firstFix){
+    firstFix=false;
+    // تحريك الكاميرا مرة واحدة عند بدء التتبع فقط؛ بعد ذلك تتحرك العلامة وحدها.
+    showOnMap(lat,lon,17);
+    lastGpsFix=null;
+   }
+   updateCurrentGpsMarker(lat,lon,pos.coords.accuracy,pos.coords.heading,pos.coords.speed);
+   status('تحديث GPS تلقائياً — العلامة مرتبطة بآخر إحداثيات مستلمة، والكاميرا مستقلة ويمكن تحريكها بحرية.');
+  },err=>{
+   const message=err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر استقبال تحديث GPS؛ تحقق من تشغيل الموقع وإشارة الأقمار الصناعية.';
+   status(message,true);
+   if(currentLocationWatch!==null&&err.code===1){
+    navigator.geolocation.clearWatch(currentLocationWatch);
+    currentLocationWatch=null;
+   }
+  },{enableHighAccuracy:true,timeout:30000,maximumAge:1000});
  }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
