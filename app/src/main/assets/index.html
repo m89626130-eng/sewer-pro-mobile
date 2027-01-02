@@ -3943,7 +3943,7 @@ if(maptilersdk && maptilersdk.config){
    lastGpsFix=null;
    showOnMap(lat,lon,17);
    updateCurrentGpsMarker(lat,lon,Number.isFinite(accuracy)?accuracy:null,pos.coords.heading,pos.coords.speed);
-   status('تم الانتقال إلى موقعك الحالي. دقة GPS التقريبية: '+(Number.isFinite(accuracy)?Math.round(accuracy)+' متر':'غير محددة')+'.');
+   status('تم الانتقال إلى موقعك الحالي. دقة GPS التقريبية: '+(Number.isFinite(accuracy)?(accuracy<1?accuracy.toFixed(2):accuracy.toFixed(1))+' متر':'غير محددة')+'.');
   },err=>{
    if(err.code===1){status('إذن الموقع مرفوض. فعّل صلاحية الموقع للتطبيق من إعدادات الهاتف.',true);return;}
    if(err.code===2){status('تعذر قراءة موقعك. شغّل خدمة الموقع GPS وتأكد من توفر إشارة.',true);return;}
