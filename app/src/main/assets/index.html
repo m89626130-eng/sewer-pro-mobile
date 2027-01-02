@@ -675,6 +675,16 @@ a{color:#f0a0ae}
 </style>
 <link href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.css" rel="stylesheet" />
 <script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.1/maptiler-sdk.umd.min.js"></script>
+<script>
+/* Android WebView fallback when the MapTiler SDK CDN is unavailable. */
+if(!window.maptilersdk){
+ document.write('<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">');
+ document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\\/script>');
+}
+</script>
+<script>
+if(!window.maptilersdk && window.maplibregl) window.maptilersdk=window.maplibregl;
+</script>
 <style>
 #arkanMap{width:100%;height:min(78vh,820px);min-height:500px;border:1px solid #59636f;border-radius:10px;overflow:hidden;background:#20252d}
 .map-layer-bar{display:flex;gap:5px;flex-wrap:nowrap;justify-content:flex-start;margin:0;position:absolute;z-index:5;top:58px;right:10px}
@@ -3761,11 +3771,13 @@ html body{background-image:url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABA
 </style>
 
 <script>
-const maptilersdk = window.maptilersdk;
+const maptilersdk = window.maptilersdk || window.maplibregl;
 // Use public Esri basemaps directly. This removes the failing api.maptiler.com
 // style.json dependency from the live map. No MapTiler key/session is needed.
-maptilersdk.config.telemetry = false;
-maptilersdk.config.session = false;
+if(maptilersdk && maptilersdk.config){
+ maptilersdk.config.telemetry = false;
+ maptilersdk.config.session = false;
+}
 (function(){
  const el=id=>document.getElementById(id);
  let current=null, map=null, currentMarker=null, pickedMarker=null, savedMarkers=[], currentMapStyle='SATELLITE', timeCompareLeftMap=null, timeCompareRightMap=null, waybackItems=[];
