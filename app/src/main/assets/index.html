@@ -3917,7 +3917,7 @@ maptilersdk.config.session = false;
  function locateCurrentGps(){
   if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
   if(currentLocationWatch!==null){
-   status('تتبع GPS التلقائي يعمل بالفعل؛ يتم تحديث العلامة مع تغيّر الموقع دون تحريك الكاميرا.');
+   status('تتبع GPS التلقائي يعمل بالفعل؛ الماركر والكاميرا يتابعان موقعك معاً.');
    return;
   }
   status('جارٍ بدء تتبع GPS التلقائي…');
@@ -3926,12 +3926,14 @@ maptilersdk.config.session = false;
    const lat=pos.coords.latitude,lon=pos.coords.longitude;
    if(firstFix){
     firstFix=false;
-    // تحريك الكاميرا مرة واحدة عند بدء التتبع فقط؛ بعد ذلك تتحرك العلامة وحدها.
     showOnMap(lat,lon,17);
     lastGpsFix=null;
    }
    updateCurrentGpsMarker(lat,lon,pos.coords.accuracy,pos.coords.heading,pos.coords.speed);
-   status('تحديث GPS تلقائياً — العلامة مرتبطة بآخر إحداثيات مستلمة، والكاميرا مستقلة ويمكن تحريكها بحرية.');
+   // Keep the camera center exactly on the latest GPS coordinates.
+   // jumpTo applies the new center immediately and leaves zoom/bearing/pitch unchanged.
+   if(map)map.jumpTo({center:[lon,lat]});
+   status('تحديث GPS تلقائياً — الماركر ومركز الكاميرا مثبتان على إحداثيات موقعك الحالية.');
   },err=>{
    const message=err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر استقبال تحديث GPS؛ تحقق من تشغيل الموقع وإشارة الأقمار الصناعية.';
    status(message,true);
