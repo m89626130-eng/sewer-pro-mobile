@@ -3916,32 +3916,18 @@ maptilersdk.config.session = false;
  }
  function locateCurrentGps(){
   if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
-  if(currentLocationWatch!==null){
-   status('تتبع GPS التلقائي يعمل بالفعل؛ الماركر والكاميرا يتابعان موقعك معاً.');
-   return;
-  }
-  status('جارٍ بدء تتبع GPS التلقائي…');
-  let firstFix=true;
-  currentLocationWatch=navigator.geolocation.watchPosition(pos=>{
+  status('جارٍ تحديد موقع GPS الحقيقي…');
+  navigator.geolocation.getCurrentPosition(pos=>{
    const lat=pos.coords.latitude,lon=pos.coords.longitude;
-   if(firstFix){
-    firstFix=false;
-    showOnMap(lat,lon,17);
-    lastGpsFix=null;
-   }
+   // Build 927 behavior: take one GPS fix per button press and keep the marker fixed.
+   lastGpsFix=null;
+   showOnMap(lat,lon,17);
    updateCurrentGpsMarker(lat,lon,pos.coords.accuracy,pos.coords.heading,pos.coords.speed);
-   // Keep the camera center exactly on the latest GPS coordinates.
-   // jumpTo applies the new center immediately and leaves zoom/bearing/pitch unchanged.
-   if(map)map.jumpTo({center:[lon,lat]});
-   status('تحديث GPS تلقائياً — الماركر ومركز الكاميرا مثبتان على إحداثيات موقعك الحالية.');
+   status('تم تثبيت علامة الموقع على إحداثيات GPS الحقيقية. اضغط زر الموقع مجدداً لتحديثها.');
   },err=>{
-   const message=err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر استقبال تحديث GPS؛ تحقق من تشغيل الموقع وإشارة الأقمار الصناعية.';
+   const message=err.code===1?'لم تسمح بإذن الموقع. فعّل صلاحية الموقع للتطبيق.':'تعذر تحديد الموقع؛ تحقق من تشغيل GPS وإشارة الأقمار الصناعية.';
    status(message,true);
-   if(currentLocationWatch!==null&&err.code===1){
-    navigator.geolocation.clearWatch(currentLocationWatch);
-    currentLocationWatch=null;
-   }
-  },{enableHighAccuracy:true,timeout:30000,maximumAge:1000});
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
  }
  function showOnMap(lat,lon,zoom=15){
   renderCoordinates(lat,lon);
