@@ -3880,6 +3880,19 @@ if(maptilersdk && maptilersdk.config){
   const y=Math.sin(dlon)*Math.cos(lat2),x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dlon);
   return (Math.atan2(y,x)*180/Math.PI+360)%360;
  }
+ function ensureCurrentGpsLayers(){
+  if(!map)return;
+  if(!map.isStyleLoaded||!map.isStyleLoaded()){
+   map.once('style.load',ensureCurrentGpsLayers);
+   return;
+  }
+  const data={type:'FeatureCollection',features:lastGpsFix?[{type:'Feature',properties:{kind:'gps'},geometry:{type:'Point',coordinates:[lastGpsFix.lon,lastGpsFix.lat]}}]:[]};
+  if(!map.getSource('arkan-current-gps-source'))map.addSource('arkan-current-gps-source',{type:'geojson',data});
+  else map.getSource('arkan-current-gps-source').setData(data);
+  if(!map.getLayer('arkan-current-gps-halo'))map.addLayer({id:'arkan-current-gps-halo',type:'circle',source:'arkan-current-gps-source',paint:{'circle-radius':15,'circle-color':'#a855f7','circle-opacity':0.16,'circle-stroke-width':2,'circle-stroke-color':'#ffffff'}});
+  if(!map.getLayer('arkan-current-gps-ring'))map.addLayer({id:'arkan-current-gps-ring',type:'circle',source:'arkan-current-gps-source',paint:{'circle-radius':10,'circle-color':'#ffffff','circle-opacity':0,'circle-stroke-width':2.5,'circle-stroke-color':'#a855f7'}});
+  if(!map.getLayer('arkan-current-gps-center'))map.addLayer({id:'arkan-current-gps-center',type:'circle',source:'arkan-current-gps-source',paint:{'circle-radius':3.5,'circle-color':'#a855f7','circle-stroke-width':1.5,'circle-stroke-color':'#ffffff'}});
+ }
  function updateCurrentGpsMarker(lat,lon,accuracy,reportedHeading,speed){
   if(!map||!Number.isFinite(lat)||!Number.isFinite(lon))return;
   const now=Date.now(),previous=lastGpsFix;
@@ -3904,27 +3917,10 @@ if(maptilersdk && maptilersdk.config){
   let heading=Number.isFinite(reportedHeading)&&reportedHeading>=0?reportedHeading:travelHeading;
   if(!moving)heading=null;
   lastGpsFix={lat,lon,time:now};
-  if(!currentMarker){
-   const dot=document.createElement('div');
-   dot.className='map-center-dot';
-   dot.setAttribute('aria-label','موقع GPS الحقيقي');
-   currentMarker=new maptilersdk.Marker({element:dot,anchor:'center',rotationAlignment:'viewport'}).setLngLat([lon,lat]).addTo(map);
-  }else currentMarker.setLngLat([lon,lat]);
   currentLocationAccuracy=gpsAccuracy;
-  const node=currentMarker.getElement();
-  if(node){
-   node.classList.toggle('is-moving',moving&&heading!==null);
-   if(moving&&heading!==null){
-    const mapBearing=map.getBearing?map.getBearing():0;
-    node.style.setProperty('--gps-heading',(heading-mapBearing)+'deg');
-    node.title='اتجاه الحركة — '+Math.round(heading)+'°';
-   }else{
-    node.style.removeProperty('--gps-heading');
-    node.title='موقع GPS ثابت';
-   }
-   if(currentLocationAccuracy!==null)node.title+=' — دقة تقريبية '+Math.round(currentLocationAccuracy)+' متر';
-   node.setAttribute('aria-label',moving&&heading!==null?'سهم اتجاه الحركة وموقع GPS الحقيقي':'علامة موقع GPS البنفسجية');
-  }
+  // ارسم علامة GPS كطبقات جغرافية داخل الخريطة، لا كعنصر HTML عائم.
+  // بهذا تبقى الإحداثيات مثبتة على الأرض عند السحب والتكبير والتصغير وتغيير الإسقاط.
+  ensureCurrentGpsLayers();
  }
  function locateCurrentGps(){
   if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
@@ -4141,6 +4137,7 @@ if(maptilersdk && maptilersdk.config){
 
  map=new maptilersdk.Map({container:'arkanMap',style:styles.SATELLITE,center:[46.2,31.0],zoom:6,maxZoom:22,pitchWithRotate:true,navigationControl:false,geolocateControl:false,terrain:false,preserveDrawingBuffer:true});
  window.arkanSurveyMap=map;
+ map.on('style.load',ensureCurrentGpsLayers);
  // Zoom the map independently of the GPS marker. The marker remains attached
  // to its fixed geographic coordinate; the camera is never locked to or followed by GPS.
  function arkanZoomAroundGps(delta){
@@ -4891,7 +4888,7 @@ if(maptilersdk && maptilersdk.config){
   const name=btn.dataset.mapStyle;currentMapStyle=name;document.querySelectorAll('[data-map-style]').forEach(x=>x.classList.toggle('active',x===btn));
   map.setStyle(styles[name]);
   status('تم تغيير نوع الخريطة إلى '+btn.textContent.trim());
-  map.once('style.load',()=>{renderSaved();refreshSavedMeasurements();});
+  map.once('style.load',()=>{ensureCurrentGpsLayers();renderSaved();refreshSavedMeasurements();});
  }));
  el('arkanMapNorthReset')?.addEventListener('click',()=>{try{map.easeTo({bearing:0,pitch:0,duration:500});status('تمت إعادة اتجاه الخريطة إلى الشمال الحقيقي.');}catch(e){map.setBearing(0);map.setPitch(0);status('تمت إعادة اتجاه الخريطة إلى الشمال الحقيقي.');}});
  el('mapLocateBtn')?.addEventListener('click',locateCurrentGps);
