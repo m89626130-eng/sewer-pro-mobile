@@ -4,7 +4,7 @@ name: Build SEWER PRO Android APK
 
 on:
   push:
-    branches: [ main, feature/arcore-landdivision, feature/build816-baseline ]
+    branches: [ main, feature/arcore-landdivision, feature/build816-baseline, feature/build929-element-circle-fixes ]
   workflow_dispatch:
 
 permissions:
