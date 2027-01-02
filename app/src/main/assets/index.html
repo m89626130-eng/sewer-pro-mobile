@@ -2196,6 +2196,24 @@ style.textContent+=`
  #landReportOverlay *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
  #landReportOverlay .piece,#landReportOverlay .piece *{forced-color-adjust:none!important}
 }`;
+/* Main parcel information uses white lettering with a dark, readable panel. */
+#landReportOverlay .main-sheet{background:#20252d!important;color:#fff!important;border-radius:8px!important}
+#landReportOverlay .main-sheet h1,
+#landReportOverlay .main-sheet h2,
+#landReportOverlay .main-sheet h3,
+#landReportOverlay .main-sheet p,
+#landReportOverlay .main-sheet b,
+#landReportOverlay .main-sheet span,
+#landReportOverlay .main-sheet td,
+#landReportOverlay .main-sheet th{color:#fff!important}
+#landReportOverlay .main-sheet table{background:#303844!important;border-color:#687482!important}
+#landReportOverlay .main-sheet th,
+#landReportOverlay .main-sheet td{background:#303844!important;color:#fff!important;border:1px solid #687482!important}
+#landReportOverlay .main-sheet .land-area-summary{background:#303844!important;border:1px solid #687482!important;color:#fff!important}
+#landReportOverlay .main-sheet .land-area-summary .area-summary-item,
+#landReportOverlay .main-sheet .land-area-summary .area-summary-item span,
+#landReportOverlay .main-sheet .land-area-summary .area-summary-item strong{color:#fff!important}
+#landReportOverlay .main-sheet .main-drawing{background:#fff!important}
 document.head.appendChild(style);document.body.appendChild(overlay);
    const close=()=>{overlay.remove();style.remove();document.body.classList.remove('land-report-open');window.__landReportClose=null;showPage('landdivision');};
    overlay.querySelector('[data-report-back]').addEventListener('click',close);
@@ -4069,7 +4087,6 @@ if(maptilersdk && maptilersdk.config){
    const zoomIn=document.createElement('button');zoomIn.type='button';zoomIn.className='arkan-map-zoom-in';zoomIn.title='تكبير الخريطة';zoomIn.setAttribute('aria-label','تكبير');zoomIn.textContent='+';zoomIn.addEventListener('click',()=>map.zoomIn());
    const zoomOut=document.createElement('button');zoomOut.type='button';zoomOut.className='arkan-map-zoom-out';zoomOut.title='تصغير الخريطة';zoomOut.setAttribute('aria-label','تصغير');zoomOut.textContent='−';zoomOut.addEventListener('click',()=>map.zoomOut());
    const compass=document.createElement('button');compass.type='button';compass.className='arkan-map-compass';compass.title='تشغيل أو إيقاف المنظور ثلاثي الأبعاد';compass.setAttribute('aria-label','المنظور ثلاثي الأبعاد');compass.setAttribute('aria-pressed','false');compass.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 L27 16 L16 30 L5 16 Z" fill="#343a40"/><path d="M16 5 L21 16 L16 13 L11 16 Z" fill="#c8102e"/></svg>';
-   const locate=document.createElement('button');locate.type='button';locate.className='arkan-map-locate';locate.title='إعادة توسيط الخريطة على موقعي الحالي';locate.setAttribute('aria-label','موقعي الحالي');locate.textContent='⇩';
    const locateMe=()=>{
     if(!navigator.geolocation){status('خدمة تحديد الموقع غير متاحة على هذا الجهاز.',true);return;}
     status('جارٍ تحديد موقعك الحالي…');
@@ -4105,11 +4122,34 @@ if(maptilersdk && maptilersdk.config){
      status('تمت العودة إلى العرض العمودي للخريطة.');
     }
    };
-   compass.addEventListener('click',startCompass);locate.addEventListener('click',locateMe);
+   compass.addEventListener('click',startCompass);
    box.append(zoomIn,zoomOut,compass);this.container=box;return box;
   };
   Control.prototype.onRemove=function(){this.container?.remove();};
   map.addControl(new Control(),'top-right');
+
+  // Separate compact location stack: current location first, true-north reset directly beneath it.
+  const LocationControl=function(){};
+  LocationControl.prototype.onAdd=function(){
+   const stack=document.createElement('div');
+   stack.className='maptilersdk-ctrl arkan-map-location-stack';
+   stack.setAttribute('role','group');
+   stack.setAttribute('aria-label','تحديد الموقع وإعادة اتجاه الشمال');
+   const locate=document.createElement('button');
+   locate.type='button';locate.className='arkan-map-locate';
+   locate.title='تحديد موقعي الحالي';locate.setAttribute('aria-label','تحديد موقعي الحالي');
+   locate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>';
+   locate.addEventListener('click',locateMe);
+   const north=document.createElement('button');
+   north.type='button';north.className='arkan-map-north-reset';
+   north.title='إعادة الخريطة إلى الشمال الحقيقي';north.setAttribute('aria-label','إعادة اتجاه الخريطة إلى الشمال الحقيقي');
+   north.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 19 20 12 16 5 20Z" fill="currentColor"/><path d="M12 2v14" stroke="#fff" stroke-width="1.5"/></svg>';
+   north.addEventListener('click',()=>{map.rotateTo(0,{duration:500});status('تمت إعادة اتجاه الخريطة إلى الشمال الحقيقي.');});
+   stack.append(locate,north);
+   this.container=stack;return stack;
+  };
+  LocationControl.prototype.onRemove=function(){this.container?.remove();};
+  map.addControl(new LocationControl(),'top-right');
  })();
  function updateMapCenterReadout(){
   if(!map)return;
@@ -5045,7 +5085,11 @@ if(maptilersdk && maptilersdk.config){
 }
 #arkanMap .arkan-location-controls .arkan-map-compass.arkan-map-3d-active{background:#f0b429!important;box-shadow:inset 0 0 0 2px #fff7!important}
 #arkanMap .arkan-location-controls .arkan-map-compass.arkan-map-3d-active svg{transform:rotate(45deg) scale(.92)}
-#arkanMap .arkan-location-controls .arkan-map-locate{display:none!important}
+#arkanMap .arkan-map-location-stack{display:flex!important;flex-direction:column!important;gap:4px!important;margin:8px 8px 0 0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+#arkanMap .arkan-map-location-stack button{display:flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;margin:0!important;padding:5px!important;border:1px solid #c8102e!important;border-radius:7px!important;background:#343a40!important;color:#ffd400!important;box-shadow:0 2px 6px #0006!important;cursor:pointer!important}
+#arkanMap .arkan-map-location-stack button svg{display:block!important;width:21px!important;height:21px!important}
+#arkanMap .arkan-map-location-stack button:active{background:#252a2e!important}
+#arkanMap .arkan-map-location-stack button:focus-visible{outline:2px solid #ffd400!important;outline-offset:2px!important}
 </style>
 
 <style id="ARKAN_REMOVE_RED_UI_ACCENTS_V1">
